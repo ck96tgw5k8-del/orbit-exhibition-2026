@@ -270,7 +270,6 @@ function showHeroText() {
   let driftMax = 90;                   // 최대 거리(px): 표지 아래 남은 자리의 0.8배(measure에서 계산)
   const PULL = 48, PULL_SPAN = 180;    // 그림이 다 가려질 무렵 글씨를 살짝 위로 당겨 올리는 거리와 그 스크롤 구간(px)
   let artEnd = 0;                      // 그림 아래 끝이 화면 위로 다 올라가는 스크롤 위치
-  const aboutTitle = document.querySelector("#about-title");
   const SPAN = 150, GAP = 45;          // 한 줄이 다 떠오르는 스크롤 거리, 줄 사이 거리(px)
   let starts = null;
   const measure = () => {
@@ -300,9 +299,8 @@ function showHeroText() {
     let shift = 0, fade = 0;
     if (!still) {
       shift = Math.min(Math.min(y, artEnd) * DRIFT, driftMax) - PULL * ramp((y - artEnd * 0.85) / PULL_SPAN);
-      // 서문 제목이 화면에 들어오면, 표지 글씨는 위로 올라가며 흐려집니다(스크롤을 되돌리면 다시 나타남).
-      const vh = window.innerHeight;
-      fade = ramp((vh * 0.9 - aboutTitle.getBoundingClientRect().top) / (vh * 0.3));
+      // 서문 제목이 나타나기 시작하면, 표지 글씨는 위로 올라가며 흐려집니다(스크롤을 되돌리면 다시 나타남).
+      fade = ramp(statementProgress() / 0.6);   // 서문 글이 가운데에 오기 전에 다 사라집니다.
       shift -= fade * 60;
     }
     copyBlock.style.transform = moreBlock.style.transform = shift ? `translateY(${shift.toFixed(1)}px)` : "";
@@ -747,6 +745,23 @@ window.addEventListener("DOMContentLoaded", () => {
 // 문장은 흐릿한 분홍빛에서 또렷한 먹색으로 한 줄씩 떠오릅니다.
 // 물감은 칸 크기의 1/6로 계산해 부드럽게 늘려 깔고, 번짐이 바뀔 때만 다시 그립니다.
 // ---------------------------------------------------------------------------
+// 서문 진행도(0~1): 서문 제목이 화면 아래 3분의 1 지점에 닿을 때 0, 서문 글 묶음의 가운데가 화면 가운데에 올 때 1.
+// 표지 글씨가 사라지는 때와 서문 글이 드러나는 때를 이 값 하나로 맞춥니다.
+function statementProgress() {
+  const title = document.querySelector("#about-title");
+  const body = document.querySelector("#about .statement");
+  if (!title || !body) return 1;
+  const vh = window.innerHeight;
+  const t = title.getBoundingClientRect().top;
+  const mid = (t + body.getBoundingClientRect().bottom) / 2;
+  const start = vh * (2 / 3);
+  // 지금 제목 위치에서, 글 묶음 가운데가 화면 가운데로 오려면 얼마나 더 올라가야 하는지
+  const toCenter = mid - vh / 2;
+  const travel = (start - t) + toCenter;   // 시작점부터 가운데까지의 전체 거리(스크롤과 무관하게 일정)
+  if (travel <= 0) return 1;
+  return Math.max(0, Math.min(1, (start - t) / travel));
+}
+
 const statementWash = document.querySelector("#statement-wash");
 if (statementWash) {
   const about = document.querySelector("#about");
@@ -884,11 +899,13 @@ if (statementWash) {
     // 서문 칸 위끝이 화면 아래에 닿을 때 0, 칸이 화면을 거의 채울 때 1
     const p = Math.max(0, Math.min(1, (vh - rect.top) / (vh * 0.95)));
     paint(reduceMotion.matches ? 1 : p);
+    // 서문 진행도 P: 서문 제목이 화면 아래 3분의 1 지점에 닿을 때 0, 서문 글이 화면 가운데에 올 때 1.
+    // 제목은 P 0~0.22 동안 번지듯 나타나고, 본문은 P 0.25~1 동안 한 줄씩 차례로 드러납니다.
+    const P = statementProgress();
     lines.forEach((el, i) => {
-      // 본문 줄: 화면 아래 90% 높이에 닿으면 드러나기 시작해, 화면 높이의 24%만큼 스크롤하는 동안 다 드러납니다.
-      // 제목(첫 줄): 조금 먼저, 더 짧게 페이드인해 본문이 드러나기 전에 다 떠오릅니다.
-      const [from, span] = i === 0 ? [0.97, 0.12] : [0.9, 0.24];
-      const t = reduceMotion.matches ? 1 : Math.max(0, Math.min(1, (vh * from - el.getBoundingClientRect().top) / (vh * span)));
+      const t = reduceMotion.matches ? 1 : i === 0
+        ? Math.max(0, Math.min(1, P / 0.22))
+        : Math.max(0, Math.min(1, (P - 0.25 - (i - 1) * 0.095) / 0.18));
       const v = t.toFixed(2);
       if (lineT[i] === v) return;   // 바뀐 줄만 다시 칠합니다.
       lineT[i] = v;
