@@ -188,6 +188,7 @@ a { color: inherit; text-decoration: none; }
 .hero h1 { opacity: 1; }
 .hero-line { display: inline-block; white-space: nowrap; }
 .hero .is-in:not(.hero-rule) { animation: ink-in 1.7s cubic-bezier(.25,.6,.25,1) var(--d, 0s) both; }
+.hero-eyebrow.is-in, .hero-line.is-in { animation-duration: 2.3s; }
 .hero-rule.is-in { animation: draw-rule 1s cubic-bezier(.6,0,.2,1) var(--d, 0s) both; }
 
 @keyframes ink-in {
@@ -507,10 +508,12 @@ dialog:not(.has-many) .ring-nav, dialog:not(.has-many) .ring-dots { display: non
   /* 폰 첫 화면: 그림이 화면 위쪽을 가득 채우며 번지고, 글씨는 그 아래 물감 얼룩 위에 놓입니다. */
   .topbar { position: absolute; left: 0; right: 0; top: 0; text-shadow: 0 0 8px var(--paper), 0 0 3px var(--paper); }
   .brand-mark { background: rgb(244 241 232 / .7); }
-  .hero { min-height: auto; display: flex; flex-direction: column; gap: 0; padding: 0 0 64px; }
+  .hero { min-height: auto; display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0 0 64px; }
   /* 첫 화면: 그림 + "제3회 오르빛 회원전"까지 한 화면에 꼭 맞게 */
   .hero-art { order: -1; width: 100%; aspect-ratio: auto; height: max(280px, calc((100svh - 236px) * .9)); max-height: none; }
-  .hero-copy { padding: 20px 20px 0; }
+  /* 글씨는 왼쪽 정렬, 그림 아래 번진 가장자리에 한 줄쯤 올라가 걸칩니다. */
+  .hero-copy, .hero-more { align-self: stretch; }
+  .hero-copy { padding: 0 20px; margin-top: -24px; }
   .hero-more { padding: 22px 20px 0; }
   .hero-eyebrow { margin-bottom: 14px; }
   .hero h1 { font-size: clamp(44px, 13vw, 58px); line-height: 1.25; letter-spacing: -.035em; }
