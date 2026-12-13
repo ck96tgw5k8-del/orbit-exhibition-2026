@@ -266,13 +266,16 @@ function showHeroText() {
   const moreBlock = hero.querySelector(".hero-more");
   const moreItems = [...hero.querySelectorAll(".subtitle, .meta-line, .hero-more .primary-button")];
   const rule = hero.querySelector(".hero-rule");
-  const DRIFT = 0.3, DRIFT_MAX = 90;   // 글씨가 따라 내려오는 비율과 최대 거리(px)
+  const DRIFT = 0.55;                  // 글씨가 스크롤을 따라 내려오는 비율
+  let driftMax = 90;                   // 최대 거리(px): 표지 아래 남은 자리만큼(measure에서 계산)
   const SPAN = 150, GAP = 45;          // 한 줄이 다 떠오르는 스크롤 거리, 줄 사이 거리(px)
   let starts = null;
   const measure = () => {
     // 화면 높이의 5분의 1만큼 스크롤한 뒤부터, 각 줄이 화면 아래에서 5분의 1쯤 올라온 자리에서 페이드인이 시작됩니다.
     copyBlock.style.transform = moreBlock.style.transform = "";
     const vh = window.innerHeight;
+    const last = moreItems[moreItems.length - 1].getBoundingClientRect().bottom;
+    driftMax = Math.max(60, hero.getBoundingClientRect().bottom - last - 40);
     let prev = -Infinity;
     starts = moreItems.map((el) => {
       const top = el.getBoundingClientRect().top + window.scrollY;
@@ -288,7 +291,7 @@ function showHeroText() {
     if (y === last) return;
     last = y;
     const still = reduceMotion.matches;
-    const shift = still ? 0 : Math.min(y * DRIFT, DRIFT_MAX);
+    const shift = still ? 0 : Math.min(y * DRIFT, driftMax);
     copyBlock.style.transform = moreBlock.style.transform = shift ? `translateY(${shift.toFixed(1)}px)` : "";
     moreItems.forEach((el, i) => {
       const t = still ? 1 : ramp((y - starts[i]) / SPAN);
