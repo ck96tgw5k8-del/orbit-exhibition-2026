@@ -184,8 +184,9 @@ a { color: inherit; text-decoration: none; }
 .hero-caption.is-hidden { opacity: 0; }
 
 /* 첫 화면 글씨: 그림이 거의 다 번진 뒤에, 물감이 스미듯 흐릿한 분홍빛에서 또렷한 먹색으로 한 줄씩 떠오릅니다. */
-.hero-copy > *, .hero-more > *, .hero-line { opacity: 0; }
-.hero h1 { opacity: 1; }
+.hero-copy > *, .hero-more > *, .hero-line, .meta-line { opacity: 0; }
+.hero h1, .hero .hero-meta { opacity: 1; }
+.meta-line { display: block; }
 .hero-line { display: inline-block; white-space: nowrap; }
 .hero .is-in:not(.hero-rule) { animation: ink-in 1.7s cubic-bezier(.25,.6,.25,1) var(--d, 0s) both; }
 .hero-eyebrow.is-in, .hero-line.is-in { animation-duration: 2.3s; }
@@ -243,19 +244,22 @@ a { color: inherit; text-decoration: none; }
    전시 서문: 물감이 번진 배경 아래로 문장이 한 줄씩 스며듭니다(시안 1).
    --t(0→1)는 스크롤에 따라 script.js가 줄마다 정합니다.
    --------------------------------------------------------------------------- */
-.about { position: relative; max-width: none; padding: 0; min-height: 100svh; overflow: hidden; }
+.about { position: relative; max-width: none; padding: 0; min-height: 100svh; overflow-x: clip; overflow-y: visible; }
 .statement-wash {
   position: absolute;
-  inset: 0;
+  /* 칸 위아래로 넉넉히 넘쳐 표지와 작가 소개 쪽으로 옅게 스며들어, 칸의 경계가 보이지 않습니다. */
+  left: 0;
+  top: -28vh;
   width: 100%;
-  height: 100%;
+  height: calc(100% + 56vh);
+  z-index: -1;
   pointer-events: none;
   /* 물감 자국과 하얀 자리의 경계가 또렷하지 않도록 넓게 흐립니다. */
   filter: blur(16px);
   transform: scale(1.06);
   /* 위끝은 표지 쪽으로 옅게 사라지게 해, 두 칸이 경계 없이 이어집니다. */
-  -webkit-mask-image: linear-gradient(transparent, #000 16%, #000 90%, transparent);
-  mask-image: linear-gradient(transparent, #000 16%, #000 90%, transparent);
+  -webkit-mask-image: linear-gradient(transparent, #000 32%, #000 70%, transparent);
+  mask-image: linear-gradient(transparent, #000 32%, #000 70%, transparent);
 }
 .statement-copy { position: relative; max-width: 560px; margin: 0 auto; padding: 22vh 28px 22vh; }
 .statement-copy .section-label { color: var(--leaf); }
