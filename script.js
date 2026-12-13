@@ -72,8 +72,7 @@ const artists = [
 
 // ---------------------------------------------------------------------------
 // 「색을 담다」
-// 그림을 작게 줄여 색을 읽고, 가장 선명한 색이 놓인 자리를 찾습니다.
-// 흑백으로 놓인 그림은 그 자리에서부터 물감이 번지듯 색이 차오릅니다.
+// 그림을 작게 줄여 주된 색과 분위기를 읽고, 그 분위기를 배경에 차오르게 합니다.
 // ---------------------------------------------------------------------------
 const PAPER = [244, 241, 232];
 const colorCache = new Map();
@@ -149,16 +148,15 @@ function readColors(img) {
   try {
     data = ctx.getImageData(0, 0, w, h).data;
   } catch {
-    return null; // file:// 등에서 캔버스 읽기가 막히면 기본 연출만 씁니다.
+    return null; // file:// 등에서 캔버스 읽기가 막히면 기본 배경을 유지합니다.
   }
 
   const bins = new Map();
-  for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+  for (let i = 0; i < data.length; i += 4) {
     const r = data[i], g = data[i + 1], b = data[i + 2];
     const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
-    const bin = bins.get(key) || { r: 0, g: 0, b: 0, x: 0, y: 0, n: 0 };
-    bin.r += r; bin.g += g; bin.b += b;
-    bin.x += p % w; bin.y += Math.floor(p / w); bin.n += 1;
+    const bin = bins.get(key) || { r: 0, g: 0, b: 0, n: 0 };
+    bin.r += r; bin.g += g; bin.b += b; bin.n += 1;
     bins.set(key, bin);
   }
 
@@ -168,31 +166,58 @@ function readColors(img) {
     const rgb = [bin.r / bin.n, bin.g / bin.n, bin.b / bin.n].map(Math.round);
     const [, s, l] = rgbToHsl(rgb);
     const tonal = l < 0.14 || l > 0.9 ? 0.2 : 1;
-    const c = {
-      rgb,
-      // 번짐이 시작될 자리: 이 색이 모여 있는 곳의 중심(%)
-      x: ((bin.x / bin.n + 0.5) / w) * 100,
-      y: ((bin.y / bin.n + 0.5) / h) * 100,
-      weight: bin.n * tonal,
-      vividness: bin.n ** 0.5 * s * s * tonal
-    };
+    const c = { rgb, weight: bin.n * tonal, vividness: bin.n ** 0.5 * s * s * tonal };
     if (!dominant || c.weight > dominant.weight) dominant = c;
     if (!vivid || c.vividness > vivid.vividness) vivid = c;
   }
 
-  const tint = mix(dominant.rgb, PAPER, 0.8);
+  const tint = mix(dominant.rgb, PAPER, 0.78);
   const result = {
-    origin: `${vivid.x.toFixed(1)}% ${vivid.y.toFixed(1)}%`,
     tint,
     accent: readableOn(vivid.rgb, tint),
     heroAccent: readableOn(vivid.rgb, PAPER, 3.2),
-    glow: mix(vivid.rgb, PAPER, 0.35),
     deep: mix(dominant.rgb, [18, 18, 16], 0.8),
-    // 작게 줄인 그림 자체를 흐린 배경 빛으로 씁니다 (가볍습니다).
-    blurUrl: canvas.toDataURL("image/jpeg", 0.7)
+    mood: paintMood(img)
   };
   colorCache.set(key, result);
   return result;
+}
+
+// 작품의 분위기 그림: 그림을 손톱만 하게 줄였다가 여러 번에 걸쳐 키워
+// 형태는 사라지고 색의 흐름만 남은, 물에 풀린 듯한 배경을 만듭니다.
+// 미리 흐리게 만들어 두므로 화면에서는 CSS blur 없이 가볍게 움직입니다.
+function paintMood(img) {
+  const ratio = img.naturalWidth / img.naturalHeight;
+  let w = 9;
+  let h = Math.max(6, Math.round(w / ratio));
+  let canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  let ctx = canvas.getContext("2d");
+  ctx.drawImage(img, 0, 0, w, h);
+
+  // 색을 조금 더 머금게 채도를 살짝 올립니다.
+  const px = ctx.getImageData(0, 0, w, h);
+  for (let i = 0; i < px.data.length; i += 4) {
+    const [hh, s, l] = rgbToHsl([px.data[i], px.data[i + 1], px.data[i + 2]]);
+    const [r, g, b] = hslToRgb([hh, Math.min(1, s * 1.18), l]);
+    px.data[i] = r; px.data[i + 1] = g; px.data[i + 2] = b;
+  }
+  ctx.putImageData(px, 0, 0);
+
+  while (w < 220) {
+    const next = document.createElement("canvas");
+    next.width = w * 2;
+    next.height = h * 2;
+    const nctx = next.getContext("2d");
+    nctx.imageSmoothingEnabled = true;
+    nctx.imageSmoothingQuality = "high";
+    nctx.drawImage(canvas, 0, 0, next.width, next.height);
+    canvas = next;
+    w = next.width;
+    h = next.height;
+  }
+  return canvas.toDataURL("image/jpeg", 0.82);
 }
 
 function whenLoaded(img) {
@@ -203,36 +228,26 @@ function whenLoaded(img) {
   });
 }
 
-// 그림 위에 같은 그림을 한 장 더 얹고, 아래는 흑백·위는 색으로 둡니다.
-// 위 그림의 마스크가 넓어지며 색이 번집니다.
-function makeBloom(img) {
-  const wrap = document.createElement("span");
-  wrap.className = "bloom";
-  img.replaceWith(wrap);
-  img.classList.add("bloom-base");
-  const color = img.cloneNode();
-  color.removeAttribute("id");
-  color.className = "bloom-color";
-  color.alt = "";
-  color.setAttribute("aria-hidden", "true");
-  wrap.append(img, color);
-  return wrap;
-}
-
-async function bloomFrom(wrap) {
-  const img = wrap.querySelector(".bloom-base");
-  if (await whenLoaded(img)) {
-    const colors = readColors(img);
-    if (colors) wrap.style.setProperty("--origin", colors.origin);
-  }
-  return wrap;
+// 배경 그림 한 겹을 만들어 container에 얹고, 아래에서부터 차오르게 합니다.
+// 이전 겹은 새 겹이 다 차오른 뒤 치웁니다.
+function fillMood(container, colors, delay = 0) {
+  const layer = document.createElement("span");
+  layer.className = "mood-layer";
+  layer.style.backgroundImage = `url("${colors.mood}")`;
+  layer.style.setProperty("--veil", css(colors.tint));
+  container.append(layer);
+  const older = [...container.querySelectorAll(".mood-layer")].slice(0, -1);
+  setTimeout(() => {
+    requestAnimationFrame(() => requestAnimationFrame(() => layer.classList.add("is-filled")));
+    setTimeout(() => older.forEach((old) => old.remove()), 2600);
+  }, delay);
 }
 
 const themeColorMeta = document.querySelector('meta[name="theme-color"]');
 const defaultThemeColor = themeColorMeta ? themeColorMeta.content : "#f3eee6";
 
 // ---------------------------------------------------------------------------
-// 스크롤 등장 효과 + 작가 목록 그림에 색 담기
+// 스크롤 등장 효과 + 작가 목록: 작품 분위기가 이름 칸에 차오릅니다.
 // ---------------------------------------------------------------------------
 const revealTargets = document.querySelectorAll(
   ".about-grid, .artist-row, .info-panel, .qr-panel"
@@ -248,27 +263,31 @@ revealTargets.forEach((element) => {
   revealObserver.observe(element);
 });
 
-const colorObserver = new IntersectionObserver((entries) => {
-  entries.forEach((entry) => {
+const moodObserver = new IntersectionObserver((entries) => {
+  entries.forEach(async (entry) => {
     if (!entry.isIntersecting) return;
-    colorObserver.unobserve(entry.target);
-    bloomFrom(entry.target).then((wrap) => {
-      setTimeout(() => wrap.classList.add("is-colored"), 350);
-    });
+    moodObserver.unobserve(entry.target);
+    const img = entry.target.querySelector(".artist-image");
+    if (!(await whenLoaded(img))) return;
+    const colors = readColors(img);
+    if (colors) fillMood(entry.target.querySelector(".mood"), colors, 300);
   });
-}, { threshold: 0.55 });
+}, { threshold: 0.45 });
 
-document.querySelectorAll(".artist-image").forEach((img) => {
-  const wrap = makeBloom(img);
-  wrap.classList.add("artist-image-bloom");
-  colorObserver.observe(wrap);
+document.querySelectorAll(".artist-row").forEach((row) => {
+  const mood = document.createElement("span");
+  mood.className = "mood";
+  mood.setAttribute("aria-hidden", "true");
+  row.querySelector(".artist-meta").prepend(mood);
+  moodObserver.observe(row);
 });
 
 // ---------------------------------------------------------------------------
-// 첫 화면: 무작위 대표작품이 흑백으로 펼쳐진 뒤 색이 차오릅니다.
+// 첫 화면: 무작위 대표작품이 펼쳐진 뒤, 그 작품의 분위기가 화면에 차오릅니다.
 // ---------------------------------------------------------------------------
 const hero = document.querySelector(".hero");
 const heroArtImage = document.querySelector("#hero-art-image");
+const heroMood = document.querySelector("#hero-mood");
 if (hero && heroArtImage) {
   let opened = false;
   const openCover = () => {
@@ -280,99 +299,131 @@ if (hero && heroArtImage) {
   const work = pick.works[0];
   heroArtImage.alt = `${pick.name}의 ${work.title}`;
   heroArtImage.src = work.src;
-  const heroBloom = makeBloom(heroArtImage);
-  whenLoaded(heroArtImage).then(async (ok) => {
-    if (ok) {
-      await bloomFrom(heroBloom);
-      const colors = readColors(heroArtImage);
-      if (colors) {
-        hero.style.setProperty("--hero-accent", css(colors.heroAccent));
-        hero.style.setProperty("--hero-glow", css(colors.glow, 0.5));
-        hero.classList.add("has-color");
-      }
+  whenLoaded(heroArtImage).then((ok) => {
+    const colors = ok && readColors(heroArtImage);
+    if (colors) {
+      hero.style.setProperty("--hero-accent", css(colors.heroAccent));
+      if (heroMood) fillMood(heroMood, colors, 1300);
     }
     openCover();
-    // 펼침 애니메이션이 끝날 즈음 색을 담기 시작합니다.
-    setTimeout(() => heroBloom.classList.add("is-colored"), 1500);
   });
   setTimeout(openCover, 2500);
 }
 
 // ---------------------------------------------------------------------------
-// 작가 상세 보기
+// 작가 상세 보기: 작품을 옆으로 밀어 넘겨 봅니다.
 // ---------------------------------------------------------------------------
 const dialog = document.querySelector("#work-dialog");
-const dialogArt = document.querySelector("#dialog-art");
-const dialogAmbient = document.querySelector("#dialog-ambient");
+const workTrack = document.querySelector("#work-track");
+const workDots = document.querySelector("#work-dots");
+const workPrev = document.querySelector("#work-prev");
+const workNext = document.querySelector("#work-next");
+const dialogMood = document.querySelector("#dialog-mood");
+const dialogCopy = document.querySelector(".dialog-copy");
 const dialogTitle = document.querySelector("#dialog-title");
 const dialogArtist = document.querySelector("#dialog-artist");
 const dialogDescription = document.querySelector("#dialog-description");
 const dialogSize = document.querySelector("#dialog-size");
 const artistWorks = document.querySelector("#artist-works");
+let currentArtist = null;
+let currentIndex = -1;
 let showToken = 0;
 
 function applyDialogColors(colors) {
   dialog.style.setProperty("--art-tint", css(colors.tint));
   dialog.style.setProperty("--art-accent", css(colors.accent));
   document.documentElement.style.setProperty("--art-backdrop", css(colors.deep, 0.8));
-  const layer = document.createElement("span");
-  layer.style.backgroundImage = `url("${colors.blurUrl}")`;
-  dialogAmbient.append(layer);
-  requestAnimationFrame(() => requestAnimationFrame(() => layer.classList.add("is-shown")));
-  // 이전 배경은 새 배경이 덮은 뒤 치웁니다.
-  [...dialogAmbient.children].slice(0, -1).forEach((old) => {
-    old.classList.remove("is-shown");
-    setTimeout(() => old.remove(), 1200);
-  });
+  fillMood(dialogMood, colors, 60);
   if (themeColorMeta) themeColorMeta.content = hex(colors.deep);
 }
 
-async function showWork(artist, workIndex) {
-  const work = artist.works[workIndex];
-  const token = ++showToken;
+function writeCopy(artist, work) {
   dialogTitle.textContent = work.title;
   dialogArtist.textContent = artist.name;
   dialogDescription.textContent = work.description || "";
   dialogDescription.hidden = !dialogDescription.textContent;
   dialogSize.textContent = [work.size, work.medium].filter(Boolean).join(" · ");
   dialogSize.hidden = !dialogSize.textContent;
-
-  const img = new Image();
-  img.src = work.src;
-  img.alt = `${artist.name}의 ${work.title}`;
-  dialogArt.replaceChildren(img);
-  const wrap = makeBloom(img);
-
-  artistWorks.querySelectorAll(".work-thumb").forEach((thumb, i) => {
-    thumb.classList.toggle("is-active", i === workIndex);
-    thumb.setAttribute("aria-current", i === workIndex ? "true" : "false");
-  });
-
-  if (!(await whenLoaded(img)) || token !== showToken) return;
-  await bloomFrom(wrap);
-  const colors = readColors(img);
-  if (colors) applyDialogColors(colors);
-  setTimeout(() => wrap.classList.add("is-colored"), 250);
 }
 
-function openArtist(artist) {
-  if (artist.works.length > 1) {
-    artistWorks.innerHTML =
-      `<p>${artist.name} 작가의 작품 ${artist.works.length}점</p>` +
-      artist.works.map((work, i) => `
-        <button class="work-thumb" type="button" data-index="${i}" aria-label="${work.title} 보기">
-          <img src="${work.src}" alt="" loading="lazy">
-          <span>${i === 0 ? "대표작품" : work.title}</span>
-        </button>`).join("");
-    artistWorks.querySelectorAll(".work-thumb").forEach((thumb) => {
-      thumb.addEventListener("click", () => showWork(artist, Number(thumb.dataset.index)));
-    });
+async function showWork(index, { instant = false } = {}) {
+  if (!currentArtist || index === currentIndex) return;
+  const artist = currentArtist;
+  const work = artist.works[index];
+  const token = ++showToken;
+  currentIndex = index;
+
+  if (instant) {
+    writeCopy(artist, work);
   } else {
-    artistWorks.innerHTML = `<p>${artist.name} 작가의 다른 작품이 곧 이곳에 함께 걸립니다.</p>`;
+    // 글은 살짝 사라졌다가 새 작품 이야기로 다시 떠오릅니다.
+    dialogCopy.classList.add("is-changing");
+    setTimeout(() => {
+      if (token !== showToken) return;
+      writeCopy(artist, work);
+      dialogCopy.classList.remove("is-changing");
+    }, 220);
   }
-  dialogAmbient.replaceChildren();
-  showWork(artist, 0);
+
+  workDots.querySelectorAll("button").forEach((dot, i) => {
+    dot.classList.toggle("is-active", i === index);
+    dot.setAttribute("aria-current", i === index ? "true" : "false");
+  });
+  workPrev.disabled = index === 0;
+  workNext.disabled = index === artist.works.length - 1;
+
+  const img = workTrack.children[index].querySelector("img");
+  if (!(await whenLoaded(img)) || token !== showToken) return;
+  const colors = readColors(img);
+  if (colors) applyDialogColors(colors);
+}
+
+function goTo(index) {
+  const slide = workTrack.children[index];
+  if (slide) workTrack.scrollTo({ left: slide.offsetLeft, behavior: "smooth" });
+}
+
+// 손가락을 떼고 넘김이 멈춘 자리의 작품을 보여 줍니다.
+let scrollTimer = null;
+workTrack.addEventListener("scroll", () => {
+  clearTimeout(scrollTimer);
+  scrollTimer = setTimeout(() => {
+    const index = Math.round(workTrack.scrollLeft / workTrack.clientWidth);
+    showWork(Math.max(0, Math.min(index, workTrack.children.length - 1)));
+  }, 90);
+}, { passive: true });
+workPrev.addEventListener("click", () => goTo(currentIndex - 1));
+workNext.addEventListener("click", () => goTo(currentIndex + 1));
+dialog.addEventListener("keydown", (event) => {
+  if (event.key === "ArrowLeft") goTo(currentIndex - 1);
+  if (event.key === "ArrowRight") goTo(currentIndex + 1);
+});
+
+function openArtist(artist) {
+  currentArtist = artist;
+  currentIndex = -1;
+  const many = artist.works.length > 1;
+  dialog.classList.toggle("has-many", many);
+
+  workTrack.innerHTML = artist.works.map((work, i) => `
+    <figure class="work-slide" aria-label="${artist.works.length}점 중 ${i + 1}번째">
+      <img src="${work.src}" alt="${artist.name}의 ${work.title}" ${i ? 'loading="lazy"' : ""}>
+    </figure>`).join("");
+  workDots.innerHTML = many
+    ? artist.works.map((work, i) =>
+        `<button type="button" aria-label="${work.title} 보기" data-index="${i}"></button>`).join("")
+    : "";
+  workDots.querySelectorAll("button").forEach((dot) => {
+    dot.addEventListener("click", () => goTo(Number(dot.dataset.index)));
+  });
+  artistWorks.innerHTML = many
+    ? `<p>${artist.name} 작가의 작품 ${artist.works.length}점 · 그림을 옆으로 넘겨 보세요</p>`
+    : `<p>${artist.name} 작가의 다른 작품이 곧 이곳에 함께 걸립니다.</p>`;
+
+  dialogMood.replaceChildren();
   dialog.showModal();
+  workTrack.scrollLeft = 0;
+  showWork(0, { instant: true });
 }
 
 document.querySelectorAll(".artist-row").forEach((card, index) => {

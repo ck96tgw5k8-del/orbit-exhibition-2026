@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=10">
+  <link rel="stylesheet" href="styles.css?v=11">
 </head>
 <body>
   <header class="topbar">
@@ -38,6 +38,7 @@
 
   <main id="top">
     <section class="hero" aria-labelledby="exhibition-title">
+      <div class="mood hero-mood" id="hero-mood" aria-hidden="true"></div>
       <div class="hero-copy">
         <p class="hero-eyebrow">Exhibition 2026</p>
         <h1 id="exhibition-title">제3회<br>오르빛 회원전</h1>
@@ -126,9 +127,14 @@
   </footer>
 
   <dialog id="work-dialog" aria-labelledby="dialog-title">
-    <div class="dialog-ambient" id="dialog-ambient" aria-hidden="true"></div>
+    <div class="mood dialog-mood" id="dialog-mood" aria-hidden="true"></div>
     <button class="dialog-close" type="button" aria-label="닫기">×</button>
-    <div class="dialog-art" id="dialog-art" aria-hidden="true"></div>
+    <div class="dialog-art">
+      <div class="work-track" id="work-track"></div>
+      <button class="work-nav work-prev" id="work-prev" type="button" aria-label="이전 작품">‹</button>
+      <button class="work-nav work-next" id="work-next" type="button" aria-label="다음 작품">›</button>
+      <div class="work-dots" id="work-dots"></div>
+    </div>
     <div class="dialog-copy">
       <p class="section-label" id="dialog-artist">작가명</p>
       <h2 id="dialog-title">작품명</h2>
@@ -139,6 +145,6 @@
   </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-  <script src="script.js?v=7"></script>
+  <script src="script.js?v=8"></script>
 </body>
 </html>
