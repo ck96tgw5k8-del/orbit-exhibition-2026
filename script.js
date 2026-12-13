@@ -258,22 +258,35 @@ function showHeroText() {
   }, { threshold: 0.35 });
   titleItems.forEach((el) => io.observe(el));
 
-  // 부제부터: 폰에서는 스크롤해서 화면에 들어올 때, PC에서는 제목에 이어서
-  const moreItems = [...hero.querySelectorAll(".hero-more > *")];
+  // 부제 → 전시 기간 → 전시장 → 버튼 순으로 위에서 한 줄씩 떠오르고,
+  // 모든 줄이 다 떠오른 뒤 마지막에 부제 아래 바가 그어집니다.
+  const moreItems = [...hero.querySelectorAll(".subtitle, .meta-line, .hero-more .primary-button")];
+  const rule = hero.querySelector(".hero-rule");
+  const STEP = 0.5, INK = 1.7;
+  const revealMore = () => {
+    moreItems.forEach((el, i) => {
+      el.style.setProperty("--d", `${(i * STEP).toFixed(2)}s`);
+      el.classList.add("is-in");
+    });
+    if (rule) {
+      rule.style.setProperty("--d", `${((moreItems.length - 1) * STEP + INK).toFixed(2)}s`);
+      rule.classList.add("is-in");
+    }
+  };
   if (window.innerWidth > 780) {
-    setTimeout(() => reveal(moreItems), 900);
+    setTimeout(revealMore, 900);
   } else {
+    // 폰: 첫 화면에 걸쳐 보이더라도, 스크롤해서 부제가 화면에 들어올 때 시작합니다.
+    const subtitle = hero.querySelector(".subtitle");
     const moreIo = new IntersectionObserver((entries) => {
-      const entering = entries.filter((e) => e.isIntersecting).map((e) => e.target)
-        .sort((a, b) => moreItems.indexOf(a) - moreItems.indexOf(b));
-      entering.forEach((el) => moreIo.unobserve(el));
-      reveal(entering);
+      if (!entries.some((e) => e.isIntersecting)) return;
+      moreIo.disconnect();
+      revealMore();
     }, { threshold: 0.6, rootMargin: "0px 0px -8% 0px" });
-    // 첫 화면에 걸쳐 보이더라도, 스크롤을 시작한 뒤에야 떠오릅니다.
     const startWatching = () => {
       if (window.scrollY < 8) return;
       window.removeEventListener("scroll", startWatching);
-      moreItems.forEach((el) => moreIo.observe(el));
+      moreIo.observe(subtitle);
     };
     window.addEventListener("scroll", startWatching, { passive: true });
     startWatching();
@@ -303,7 +316,7 @@ if (hero && bleedCanvas) {
   ];
   const SPREAD = 1.7;      // 한 방울이 다 번지는 데 걸리는 시간(초)
   const END = Math.max(...DROPS.map((d) => d.at)) + SPREAD;
-  const TEXT_AT = END - 0.15; // 번짐이 더 이어질 곳 없이 다 차오른 뒤, 제목이 위에서부터 서서히 떠오릅니다.
+  const TEXT_AT = 1.45; // 그림이 번지기 시작한 지 1.45초 뒤에 제목이 위에서부터 떠오릅니다(그림 진행과 무관한 고정 시간).
 
   // 물 번짐의 고르지 않은 결: 부드러운 물결 몇 개를 겹쳐 종이에 스미는 정도를 바꿉니다.
   const grain = Array.from({ length: 6 }, (_, i) => ({
@@ -701,7 +714,10 @@ if (statementWash) {
   let drawnAt = -1;
 
   function size() {
-    const rect = about.getBoundingClientRect();
+    // 캔버스는 서문 칸보다 위아래로 28vh씩 더 큽니다(CSS와 같은 값).
+    const sec = about.getBoundingClientRect();
+    const ext = window.innerHeight * 0.28;
+    const rect = { left: sec.left, top: sec.top - ext, width: sec.width, height: sec.height + ext * 2 };
     const w = Math.max(60, Math.round(rect.width / 6));
     const h = Math.max(80, Math.round(rect.height / 6));
     if (w === W && h === H) return;
