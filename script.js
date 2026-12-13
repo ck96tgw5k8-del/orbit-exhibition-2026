@@ -28,8 +28,19 @@ revealTargets.forEach((element) => {
   revealObserver.observe(element);
 });
 
+const hero = document.querySelector(".hero");
 const heroArtImage = document.querySelector("#hero-art-image");
-if (heroArtImage) {
+if (hero && heroArtImage) {
+  // Pick a random artist's work, then start the opening animation once it has loaded.
+  let opened = false;
+  const openCover = () => {
+    if (opened) return;
+    opened = true;
+    hero.classList.add("is-open");
+  };
+  heroArtImage.addEventListener("load", openCover, { once: true });
+  heroArtImage.addEventListener("error", openCover, { once: true });
+  setTimeout(openCover, 2500);
   heroArtImage.src = imageSources[Math.floor(Math.random() * imageSources.length)];
 }
 
