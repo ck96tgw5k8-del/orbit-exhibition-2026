@@ -22,9 +22,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=21">
+  <link rel="stylesheet" href="styles.css?v=23">
 </head>
 <body>
+  <!-- 페이지 전체에 남는 수채 물감 얼룩. 색은 첫 화면 작품에서 읽어 옵니다. -->
+  <div class="page-wash" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
   <header class="topbar">
     <a class="brand" href="#top" aria-label="홈으로 이동">
       <span class="brand-mark" aria-hidden="true"></span>
@@ -50,8 +52,7 @@
       </div>
       <figure class="hero-art" aria-label="전시 대표 이미지">
         <!-- 대표작품이 수채 물감처럼 번지며 차례로 나타납니다 (script.js 「첫 화면」) -->
-        <svg class="bleed" id="hero-bleed" viewBox="0 0 500 425" preserveAspectRatio="xMidYMid slice" role="img" aria-label="오르빛 회원전 참여 작품">
-        </svg>
+        <canvas class="bleed" id="hero-bleed" role="img" aria-label="오르빛 회원전 참여 작품"></canvas>
         <figcaption class="hero-caption is-hidden" id="hero-caption" aria-live="polite"></figcaption>
       </figure>
     </section>
@@ -147,6 +148,6 @@
   </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-  <script src="script.js?v=17"></script>
+  <script src="script.js?v=19"></script>
 </body>
 </html>
