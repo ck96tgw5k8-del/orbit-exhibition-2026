@@ -242,19 +242,41 @@ function showHeroText() {
   if (heroTextStarted || !hero) return;
   heroTextStarted = true;
   hero.classList.add("show-text");
-  const items = [...hero.querySelectorAll(".hero-eyebrow, .hero-line, .subtitle, .hero-rule, .hero-meta, .primary-button")];
+  const reveal = (els) => els.forEach((el, i) => {
+    el.style.setProperty("--d", `${(i * 0.3).toFixed(2)}s`);
+    el.classList.add("is-in");
+  });
+
+  // 제목: 화면에 보이는 줄부터 위에서 차례로
+  const titleItems = [...hero.querySelectorAll(".hero-eyebrow, .hero-line")];
   const io = new IntersectionObserver((entries) => {
-    const entering = entries
-      .filter((entry) => entry.isIntersecting)
-      .map((entry) => entry.target)
-      .sort((a, b) => items.indexOf(a) - items.indexOf(b));
-    entering.forEach((el, i) => {
-      el.style.setProperty("--d", `${(i * 0.3).toFixed(2)}s`);
-      el.classList.add("is-in");
-      io.unobserve(el);
-    });
-  }, { threshold: 0.35, rootMargin: "0px 0px -6% 0px" });
-  items.forEach((el) => io.observe(el));
+    const entering = entries.filter((e) => e.isIntersecting).map((e) => e.target)
+      .sort((a, b) => titleItems.indexOf(a) - titleItems.indexOf(b));
+    entering.forEach((el) => io.unobserve(el));
+    reveal(entering);
+  }, { threshold: 0.35 });
+  titleItems.forEach((el) => io.observe(el));
+
+  // 부제부터: 폰에서는 스크롤해서 그림이 3분의 2 넘게 가려질 때, PC에서는 제목에 이어서
+  const moreItems = [...hero.querySelectorAll(".hero-more > *")];
+  const art = hero.querySelector(".hero-art");
+  let moreShown = false;
+  const showMore = () => {
+    if (moreShown) return;
+    moreShown = true;
+    window.removeEventListener("scroll", check);
+    reveal(moreItems);
+  };
+  const check = () => {
+    const rect = art.getBoundingClientRect();
+    if (-rect.top >= rect.height * (2 / 3)) showMore();
+  };
+  if (window.innerWidth > 780) {
+    setTimeout(showMore, 900);
+  } else {
+    window.addEventListener("scroll", check, { passive: true });
+    check();
+  }
 }
 
 if (hero && bleedCanvas) {
@@ -272,29 +294,15 @@ if (hero && bleedCanvas) {
   // at: 떨어지는 때(초), r: 다 번졌을 때 크기(설계 좌표). 처음 네 방울은 천천히, 그다음은 여기저기 잇달아 떨어집니다.
   // 다 번지고 나면 위와 양옆은 그림이 가득하고, 아래 가장자리는 물이 번진 모양 그대로 남습니다.
   const rand = (a, b) => a + Math.random() * (b - a);
+  // 큰 물방울 세 개가 차례로 떨어져 번지다가 맞닿아 하나로 합쳐집니다.
   const DROPS = [
-    { x: 250, y: 140, r: 95, at: 0 },
-    { x: 110, y: 90, r: 85, at: 0.32 },
-    { x: 385, y: 110, r: 90, at: 0.58 },
-    { x: 180, y: 245, r: 72, at: 0.82 }
+    { x: 135, y: 115, r: 190, at: 0 },
+    { x: 375, y: 135, r: 190, at: 0.4 },
+    { x: 250, y: 240, r: 150, at: 0.8 }
   ];
-  const later = [];
-  [-10, 90, 190, 285].forEach((y, row) => {
-    [40, 140, 250, 360, 460].forEach((x) => {
-      later.push({
-        x: x + rand(-28, 28),
-        y: y + rand(-22, 22),
-        r: row === 3 ? rand(52, 80) : rand(82, 108)
-      });
-    });
-  });
-  later.sort(() => Math.random() - 0.5).forEach((d, i) => {
-    d.at = 0.98 + i * 0.09 + rand(0, 0.08);
-    DROPS.push(d);
-  });
-  const SPREAD = 2.2;      // 한 방울이 다 번지는 데 걸리는 시간(초)
+  const SPREAD = 1.7;      // 한 방울이 다 번지는 데 걸리는 시간(초)
   const END = Math.max(...DROPS.map((d) => d.at)) + SPREAD;
-  const TEXT_AT = END - 1.2; // 그림이 거의 다 차고 아래로 번져 갈 때, 글씨가 위에서부터 떠오릅니다.
+  const TEXT_AT = END - 0.9; // 그림이 거의 다 차고 아래로 번져 갈 때, 글씨가 위에서부터 떠오릅니다.
 
   // 물 번짐의 고르지 않은 결: 부드러운 물결 몇 개를 겹쳐 종이에 스미는 정도를 바꿉니다.
   const grain = Array.from({ length: 6 }, (_, i) => ({
