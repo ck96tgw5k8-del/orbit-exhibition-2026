@@ -430,12 +430,13 @@ if (hero && bleedCanvas) {
       draw(END);
       heroCaption.innerHTML = `<b>${escapeHtml(work.name)}</b>${escapeHtml(work.title)}`;
       heroCaption.classList.remove("is-hidden");
+      hero.dispatchEvent(new Event("bled")); // 다 번진 그림을 「찢어져 떨어지는 그림」에 알립니다.
     };
     // 화면 크기가 바뀌면 다 번진 모양으로 다시 그립니다.
     let resizeTimer = null;
     window.addEventListener("resize", () => {
       clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(() => { if (done) { fit(3); draw(END); } }, 150);
+      resizeTimer = setTimeout(() => { if (done) { fit(3); draw(END); hero.dispatchEvent(new Event("bled")); } }, 150);
     });
 
     if (reduceMotion.matches) {
@@ -681,72 +682,276 @@ window.addEventListener("DOMContentLoaded", () => {
 });
 
 // ---------------------------------------------------------------------------
-// 전시 서문: 기울이는 카드
-// 폰을 기울이면 카드가 따라 기울고(데스크톱은 마우스 위치), 아래 안내의 폰 그림도 함께 기웁니다.
-// 아이폰은 기울기 센서를 쓰려면 한 번 허락을 받아야 해서, 안내를 누르면 허락을 묻습니다.
-// 동작 줄이기 설정에서는 가만히 서 있습니다.
+// 찢어져 떨어지는 그림
+// 표지에서 다 번진 그림이, 스크롤을 내리면 아래 가장자리부터 조각조각 찢어져
+// 꽃잎처럼 팔랑이며 떨어집니다. 스크롤을 올리면 다시 제자리로 붙습니다.
+// 조각은 다 번진 그림에서 한 번만 잘라 두고, 화면에 보일 때만 겹쳐 그립니다.
 // ---------------------------------------------------------------------------
-const tiltWindow = document.querySelector("#tilt-window");
-if (tiltWindow && !reduceMotion.matches) {
-  const MAX_Y = 10;   // 좌우로 기우는 최대 각도
-  const MAX_X = 6;    // 앞뒤로 기우는 최대 각도
-  const stage = tiltWindow.parentElement;
-  const hint = document.querySelector("#tilt-hint");
-  const touch = window.matchMedia("(pointer: coarse)").matches;
-  const target = { x: 0, y: 0 };
-  const now = { x: 0, y: 0 };
-  let frame = null;
-  let visible = false;
+if (hero && bleedCanvas && !reduceMotion.matches) {
+  const overlay = document.createElement("canvas");
+  overlay.className = "petal-layer";
+  overlay.setAttribute("aria-hidden", "true");
+  document.body.append(overlay);
+  const octx = overlay.getContext("2d");
+  let pieces = [];
+  let origin = null;     // 그림의 페이지 위치(CSS px)
+  let firstTear = 0;
+  let lastFall = 0;
+  let ticking = false;
+  let showing = false;
 
-  function tick() {
-    now.x += (target.x - now.x) * 0.12;
-    now.y += (target.y - now.y) * 0.12;
-    tiltWindow.style.setProperty("--rx", `${now.x.toFixed(2)}deg`);
-    tiltWindow.style.setProperty("--ry", `${now.y.toFixed(2)}deg`);
-    hint.style.setProperty("--phone", `${(now.y * 2.2).toFixed(1)}deg`);
-    const moving = Math.abs(target.x - now.x) > 0.02 || Math.abs(target.y - now.y) > 0.02;
-    frame = moving ? requestAnimationFrame(tick) : null;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+
+  // 찢긴 가장자리: 두 점 사이를 몇 번 꺾어, 이웃 조각과 똑같은 선을 나눠 씁니다.
+  function tornEdge(a, b, cell) {
+    const pts = [a];
+    const n = 4;
+    const nx = -(b[1] - a[1]), ny = b[0] - a[0];
+    const len = Math.hypot(nx, ny) || 1;
+    for (let i = 1; i < n; i += 1) {
+      const t = i / n;
+      const j = rnd(-0.09, 0.09) * cell;
+      pts.push([a[0] + (b[0] - a[0]) * t + (nx / len) * j, a[1] + (b[1] - a[1]) * t + (ny / len) * j]);
+    }
+    pts.push(b);
+    return pts;
   }
 
-  function aim(x, y) {
-    target.x = Math.max(-MAX_X, Math.min(MAX_X, x));
-    target.y = Math.max(-MAX_Y, Math.min(MAX_Y, y));
-    if (visible && !frame) frame = requestAnimationFrame(tick);
-  }
+  function build() {
+    const rect = bleedCanvas.getBoundingClientRect();
+    if (!rect.width || !bleedCanvas.width) return;
+    origin = { x: rect.left + window.scrollX, y: rect.top + window.scrollY, w: rect.width, h: rect.height };
+    const k = bleedCanvas.width / rect.width;            // 그림 캔버스의 화소 배율
+    const alpha = bleedCanvas.getContext("2d").getImageData(0, 0, bleedCanvas.width, bleedCanvas.height).data;
+    const cols = Math.max(4, Math.round(rect.width / 62));
+    const rows = Math.max(4, Math.round(rect.height / 58));
+    const cw = rect.width / cols, ch = rect.height / rows;
+    const cell = Math.min(cw, ch);
 
-  new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
-    if (visible) aim(target.x, target.y);
-  }).observe(stage);
-
-  // 폰 기울기: 들고 있는 자세를 기준으로, 거기서 얼마나 더 기울였는지만 봅니다.
-  let base = null;
-  window.addEventListener("deviceorientation", (event) => {
-    if (event.beta === null || event.gamma === null) return;
-    const portrait = !window.screen.orientation || window.screen.orientation.type.startsWith("portrait");
-    const lr = portrait ? event.gamma : event.beta;
-    const fb = portrait ? event.beta : -event.gamma;
-    if (!base) base = fb;
-    base += (fb - base) * 0.02; // 자세가 천천히 바뀌면 기준도 따라갑니다.
-    aim((fb - base) * -0.35, lr * 0.35);
-  });
-
-  if (touch) {
-    hint.hidden = false;
-    hint.addEventListener("click", async () => {
-      if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
-        try { await DeviceOrientationEvent.requestPermission(); } catch { /* 거절하면 카드는 그대로 서 있습니다. */ }
+    // 격자 꼭짓점을 흔들어 조각마다 모양이 다르게 합니다(테두리 꼭짓점은 테두리에 둡니다).
+    const V = [];
+    for (let r = 0; r <= rows; r += 1) {
+      V.push([]);
+      for (let c = 0; c <= cols; c += 1) {
+        const ex = c === 0 || c === cols ? 0 : rnd(-0.32, 0.32) * cw;
+        const ey = r === 0 || r === rows ? 0 : rnd(-0.32, 0.32) * ch;
+        V[r].push([c * cw + ex, r * ch + ey]);
       }
-    });
-  } else {
-    // 마우스가 있는 기기: 마우스 위치를 따라 기웁니다.
-    const about = document.querySelector("#about");
-    about.addEventListener("pointermove", (event) => {
-      const r = stage.getBoundingClientRect();
-      const px = (event.clientX - (r.left + r.width / 2)) / (r.width / 2);
-      const py = (event.clientY - (r.top + r.height / 2)) / (r.height / 2);
-      aim(-py * MAX_X, px * MAX_Y);
-    });
-    about.addEventListener("pointerleave", () => aim(0, 0));
+    }
+    const H = V.map((row, r) => row.slice(0, -1).map((p, c) => tornEdge(p, V[r][c + 1], cell)));
+    const Vt = [];
+    for (let r = 0; r < rows; r += 1) Vt.push(V[r].map((p, c) => tornEdge(p, V[r + 1][c], cell)));
+
+    pieces = [];
+    for (let r = 0; r < rows; r += 1) {
+      for (let c = 0; c < cols; c += 1) {
+        const poly = [
+          ...H[r][c],
+          ...Vt[r][c + 1].slice(1),
+          ...H[r + 1][c].slice().reverse().slice(1),
+          ...Vt[r][c].slice().reverse().slice(1, -1)
+        ];
+        const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]);
+        const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+        const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+        // 물감이 거의 닿지 않은 조각은 건너뜁니다.
+        const sample = (x, y) => alpha[(Math.min(bleedCanvas.height - 1, Math.round(y * k)) * bleedCanvas.width + Math.min(bleedCanvas.width - 1, Math.round(x * k))) * 4 + 3];
+        const ink = [[cx, cy], [minX + 4, minY + 4], [maxX - 4, minY + 4], [minX + 4, maxY - 4], [maxX - 4, maxY - 4]]
+          .reduce((sum, [x, y]) => sum + (sample(x, y) > 40 ? 1 : 0), 0);
+        if (ink < 2) continue;
+
+        const sprite = document.createElement("canvas");
+        sprite.width = Math.ceil((maxX - minX) * k) + 2;
+        sprite.height = Math.ceil((maxY - minY) * k) + 2;
+        const sctx = sprite.getContext("2d");
+        sctx.beginPath();
+        poly.forEach(([x, y], i) => (i ? sctx.lineTo : sctx.moveTo).call(sctx, (x - minX) * k + 1, (y - minY) * k + 1));
+        sctx.closePath();
+        sctx.clip();
+        sctx.drawImage(bleedCanvas, -minX * k + 1, -minY * k + 1);
+
+        const fromBottom = rows - 1 - r;
+        pieces.push({
+          sprite, k,
+          w: sprite.width / k, h: sprite.height / k,
+          cx, cy, ox: minX - cx, oy: minY - cy,
+          tear: 12 + fromBottom * 34 + rnd(0, 70),      // 이만큼 스크롤하면 찢어져 떨어지기 시작
+          fall: rnd(0.28, 0.62),                          // 화면에서 내려가는 빠르기
+          drift: rnd(-0.18, 0.18),                        // 옆으로 흘러가는 정도
+          sway: rnd(12, 34), swayRate: rnd(0.008, 0.016), phase: rnd(0, 6.3),
+          spin: rnd(-0.006, 0.006), flip: rnd(0.012, 0.026), flipPhase: rnd(0, 6.3)
+        });
+      }
+    }
+    firstTear = Math.min(...pieces.map((p) => p.tear));
+    lastFall = Math.max(...pieces.map((p) => p.tear)) + window.innerHeight * 1.6;
+    resize();
+    update();
   }
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    overlay.width = Math.round(window.innerWidth * dpr);
+    overlay.height = Math.round(window.innerHeight * dpr);
+    octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function update() {
+    ticking = false;
+    if (!origin) return;
+    const s = window.scrollY;
+    const vh = window.innerHeight;
+    const torn = s > firstTear - 24 && s < lastFall;
+    if (torn !== showing) {
+      showing = torn;
+      bleedCanvas.style.visibility = torn ? "hidden" : "";
+      heroCaption.style.opacity = torn ? "0" : "";
+      if (!torn) octx.clearRect(0, 0, overlay.width, overlay.height);
+    }
+    if (!torn) return;
+    octx.clearRect(0, 0, window.innerWidth, vh);
+    const left = origin.x - window.scrollX;
+    for (const p of pieces) {
+      const d = s - p.tear;
+      let x = left + p.cx;
+      let y = origin.y + p.cy - s;
+      let rot = 0, sx = 1, sc = 1, alpha = 1;
+      if (d > -24 && d < 0) {
+        // 찢어지기 직전: 살짝 들썩입니다.
+        const q = (d + 24) / 24;
+        x += Math.sin(p.phase + s * 0.3) * q * 1.2;
+        y += q * 1.5;
+      } else if (d >= 0) {
+        // 찢어진 뒤: 화면 아래로 천천히 떨어지며 좌우로 흔들리고, 꽃잎처럼 뒤집히며 돕니다.
+        const ease = Math.min(1, d / 90);
+        y = origin.y + p.cy - p.tear + d * p.fall + d * d * 0.00012 * vh;
+        x += Math.sin(d * p.swayRate + p.phase) * p.sway * ease + d * p.drift;
+        rot = d * p.spin + Math.sin(d * p.swayRate + p.phase) * 0.35 * ease;
+        sx = Math.cos(d * p.flip + p.flipPhase) * ease + (1 - ease);
+        if (Math.abs(sx) < 0.12) sx = sx < 0 ? -0.12 : 0.12;
+        sc = 1 - Math.min(0.35, d / vh * 0.3);
+        alpha = 1 - Math.max(0, Math.min(1, (d - vh * 0.9) / (vh * 0.6)));
+        if (alpha <= 0 || y > vh + 120) continue;
+      }
+      if (y < -200 || y > vh + 200) continue;
+      octx.save();
+      octx.globalAlpha = alpha;
+      octx.translate(x, y);
+      octx.rotate(rot);
+      octx.scale(sx * sc, sc);
+      octx.drawImage(p.sprite, p.ox, p.oy, p.w, p.h);
+      octx.restore();
+    }
+  }
+
+  window.addEventListener("scroll", () => {
+    if (!ticking && pieces.length) { ticking = true; requestAnimationFrame(update); }
+  }, { passive: true });
+  window.addEventListener("resize", () => { if (origin) { resize(); update(); } });
+  hero.addEventListener("bled", () => { showing = false; bleedCanvas.style.visibility = ""; build(); });
+}
+
+// ---------------------------------------------------------------------------
+// 전시 서문: 물감이 번진 배경 아래로 문장이 한 줄씩 스며듭니다.
+// 서문 칸이 화면에 들어오는 만큼 첫 화면 작품 색의 물감이 번지고,
+// 그 아래 문장이 흐릿한 분홍빛에서 또렷한 먹색으로 한 줄씩 떠오릅니다.
+// 물감은 작은 캔버스에 계산해 부드럽게 키워 깔고, 번짐이 바뀔 때만 다시 그립니다.
+// ---------------------------------------------------------------------------
+const statementWash = document.querySelector("#statement-wash");
+if (statementWash) {
+  const about = document.querySelector("#about");
+  const lines = [...about.querySelectorAll(".st-line")];
+  const wctx = statementWash.getContext("2d");
+  // 물감은 서문 칸 크기의 1/6로 계산해 부드럽게 늘려 씁니다. 좌표는 가로 100 기준입니다.
+  let W = 100, H = 160, data = null, grain = null, scale = 1;
+  const r = (a, b) => a + Math.random() * (b - a);
+  // 물방울: 위쪽은 넓게 번진 물감 덩어리, 아래쪽(글씨 뒤)은 옅은 얼룩. c: 색 번호, at: 번지기 시작하는 진행도.
+  const drops = [];
+  for (let i = 0; i < 11; i += 1) drops.push({ x: r(0, 100), y: r(16, 50), r: r(12, 22), c: i % 3, at: i * 0.04 });
+  for (let i = 0; i < 6; i += 1) drops.push({ x: r(-5, 105), y: r(70, 150), r: r(12, 22), c: (i + 1) % 3, at: 0.18 + i * 0.05, faint: true });
+  const waves = Array.from({ length: 7 }, (_, i) => [r(0.05, 0.16) * (i < 4 ? 1 : 2.6), r(0.05, 0.16) * (i < 4 ? 1 : 2.6), r(0, 6.3), r(0, 6.3), i < 4 ? 0.2 : 0.07]);
+
+  function size() {
+    const rect = about.getBoundingClientRect();
+    const w = Math.max(60, Math.round(rect.width / 6));
+    const h = Math.max(80, Math.round(rect.height / 6));
+    if (w === statementWash.width && h === statementWash.height) return;
+    statementWash.width = w;
+    statementWash.height = h;
+    scale = w / 100;
+    W = w; H = h;
+    data = wctx.createImageData(W, H);
+    grain = new Float32Array(W * H);
+    for (let y = 0; y < H; y += 1) {
+      for (let x = 0; x < W; x += 1) {
+        let n = 1;
+        for (const [fx, fy, px, py, amp] of waves) n += amp * Math.sin((x / scale) * fx + px) * Math.sin((y / scale) * fy + py);
+        grain[y * W + x] = n;
+      }
+    }
+    drawnAt = -1;
+  }
+
+  function colorsNow() {
+    const st = getComputedStyle(document.documentElement);
+    return ["--wash-1", "--wash-2", "--wash-3"].map((v, i) => {
+      const m = (st.getPropertyValue(v) || ["rgb(207 146 125)", "rgb(233 194 122)", "rgb(155 167 141)"][i]).match(/\d+/g);
+      return m ? m.slice(0, 3).map(Number) : [207, 146, 125];
+    });
+  }
+
+  let drawnAt = -1;
+  function paint(p) {
+    size();
+    const g = Math.round(p * 40) / 40;   // 아주 작은 변화에는 다시 그리지 않습니다.
+    if (g === drawnAt) return;
+    drawnAt = g;
+    const cols = colorsNow();
+    const px = data.data;
+    for (let y = 0; y < H; y += 1) {
+      for (let x = 0; x < W; x += 1) {
+        const f = [0, 0, 0];
+        let faint = 0;
+        for (const d of drops) {
+          const t = Math.max(0, Math.min(1, (g - d.at) / 0.55));
+          if (t <= 0) continue;
+          const reach = d.r * (0.25 + 0.75 * (1 - (1 - t) * (1 - t))) * 1.7;
+          const q = ((x / scale - d.x) ** 2 + (y / scale - d.y) ** 2) / (reach * reach);
+          if (q < 1) { const v = (1 - q) * (1 - q); f[d.c] += v; if (d.faint) faint += v; }
+        }
+        const i = y * W + x;
+        let a = 0;
+        for (let c = 0; c < 3; c += 1) {
+          const v = Math.max(0, Math.min(1, (f[c] * grain[i] - 0.1) / 0.6));
+          if (v > a) a = v;
+        }
+        const sum = f[0] + f[1] + f[2] || 1;
+        // 색이 맞닿는 곳은 서로 섞이고, 아래쪽 얼룩은 더 옅게 둡니다.
+        for (let k = 0; k < 3; k += 1) px[i * 4 + k] = Math.round((cols[0][k] * f[0] + cols[1][k] * f[1] + cols[2][k] * f[2]) / sum);
+        const soft = a * a * (3 - 2 * a);
+        px[i * 4 + 3] = Math.round(soft * (faint > sum * 0.5 ? 120 : 200));
+      }
+    }
+    wctx.putImageData(data, 0, 0);
+  }
+
+  let ticking = false;
+  function update() {
+    ticking = false;
+    const rect = about.getBoundingClientRect();
+    const vh = window.innerHeight;
+    if (rect.bottom < 0 || rect.top > vh) return;
+    // 서문 칸 위끝이 화면 아래에 닿을 때 0, 서문 글씨가 화면 가운데쯤 올 때 1
+    const p = Math.max(0, Math.min(1, (vh - rect.top) / (vh * 0.95)));
+    paint(reduceMotion.matches ? 1 : p);
+    lines.forEach((el, i) => {
+      const t = reduceMotion.matches ? 1 : Math.max(0, Math.min(1, (p - 0.32 - i * 0.075) / 0.16));
+      el.style.setProperty("--t", t.toFixed(3));
+    });
+  }
+  window.addEventListener("scroll", () => {
+    if (!ticking) { ticking = true; requestAnimationFrame(update); }
+  }, { passive: true });
+  window.addEventListener("resize", update);
+  update();
 }
