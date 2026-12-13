@@ -219,6 +219,18 @@ revealTargets.forEach((element) => {
   revealObserver.observe(element);
 });
 
+// 전시 서문: 스크롤해서 화면에 들어오면 한 번 페이드인합니다.
+const aboutSection = document.querySelector("#about");
+if (aboutSection) {
+  aboutSection.classList.add("fade-in");
+  const aboutObserver = new IntersectionObserver((entries) => {
+    if (!entries.some((e) => e.isIntersecting)) return;
+    aboutSection.classList.add("is-shown");
+    aboutObserver.disconnect();
+  }, { threshold: 0.25 });
+  aboutObserver.observe(aboutSection);
+}
+
 // ---------------------------------------------------------------------------
 // 첫 화면: 페이지를 열 때 고른 대표작품 하나가 물방울처럼 똑똑 떨어져 번지며 나타납니다.
 // SVG 필터 대신 캔버스에 직접 그려 폰에서도 가볍게 돌아갑니다.
@@ -257,25 +269,25 @@ function showHeroText() {
   }, { threshold: 0.35 });
   titleItems.forEach((el) => io.observe(el));
 
-  // 부제부터: 폰에서는 스크롤해서 그림이 3분의 2 넘게 가려질 때, PC에서는 제목에 이어서
+  // 부제부터: 폰에서는 스크롤해서 화면에 들어올 때, PC에서는 제목에 이어서
   const moreItems = [...hero.querySelectorAll(".hero-more > *")];
-  const art = hero.querySelector(".hero-art");
-  let moreShown = false;
-  const showMore = () => {
-    if (moreShown) return;
-    moreShown = true;
-    window.removeEventListener("scroll", check);
-    reveal(moreItems);
-  };
-  const check = () => {
-    const rect = art.getBoundingClientRect();
-    if (-rect.top >= rect.height * (2 / 3)) showMore();
-  };
   if (window.innerWidth > 780) {
-    setTimeout(showMore, 900);
+    setTimeout(() => reveal(moreItems), 900);
   } else {
-    window.addEventListener("scroll", check, { passive: true });
-    check();
+    const moreIo = new IntersectionObserver((entries) => {
+      const entering = entries.filter((e) => e.isIntersecting).map((e) => e.target)
+        .sort((a, b) => moreItems.indexOf(a) - moreItems.indexOf(b));
+      entering.forEach((el) => moreIo.unobserve(el));
+      reveal(entering);
+    }, { threshold: 0.6, rootMargin: "0px 0px -8% 0px" });
+    // 첫 화면에 걸쳐 보이더라도, 스크롤을 시작한 뒤에야 떠오릅니다.
+    const startWatching = () => {
+      if (window.scrollY < 8) return;
+      window.removeEventListener("scroll", startWatching);
+      moreItems.forEach((el) => moreIo.observe(el));
+    };
+    window.addEventListener("scroll", startWatching, { passive: true });
+    startWatching();
   }
 }
 
@@ -302,7 +314,7 @@ if (hero && bleedCanvas) {
   ];
   const SPREAD = 1.7;      // 한 방울이 다 번지는 데 걸리는 시간(초)
   const END = Math.max(...DROPS.map((d) => d.at)) + SPREAD;
-  const TEXT_AT = END - 0.9; // 그림이 거의 다 차고 아래로 번져 갈 때, 글씨가 위에서부터 떠오릅니다.
+  const TEXT_AT = END - 0.15; // 번짐이 더 이어질 곳 없이 다 차오른 뒤, 제목이 위에서부터 서서히 떠오릅니다.
 
   // 물 번짐의 고르지 않은 결: 부드러운 물결 몇 개를 겹쳐 종이에 스미는 정도를 바꿉니다.
   const grain = Array.from({ length: 6 }, (_, i) => ({
