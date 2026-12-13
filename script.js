@@ -237,139 +237,168 @@ if (hero && heroArtImage) {
 }
 
 // ---------------------------------------------------------------------------
-// 작가 상세 보기: 작품을 옆으로 밀어 넘겨 봅니다.
+// 작가 상세 보기: 작품마다 창이 하나씩 입체적으로 둘러서 있고,
+// 손가락으로 돌리듯 넘깁니다. 가운데 창만 색을 띠고 옆 창은 흑백으로 바랩니다.
 // ---------------------------------------------------------------------------
 const dialog = document.querySelector("#work-dialog");
-const workTrack = document.querySelector("#work-track");
-const workDots = document.querySelector("#work-dots");
-const workPrev = document.querySelector("#work-prev");
-const workNext = document.querySelector("#work-next");
-const dialogCopy = document.querySelector(".dialog-copy");
-const dialogTitle = document.querySelector("#dialog-title");
-const dialogArtist = document.querySelector("#dialog-artist");
-const dialogDescription = document.querySelector("#dialog-description");
-const dialogSize = document.querySelector("#dialog-size");
-const artistWorks = document.querySelector("#artist-works");
-let currentArtist = null;
-let currentIndex = -1;
-let showToken = 0;
+const ring = document.querySelector("#ring");
+const ringDots = document.querySelector("#ring-dots");
+const ringPrev = document.querySelector("#ring-prev");
+const ringNext = document.querySelector("#ring-next");
+let cards = [];
+let current = 0;
 
-function applyDialogColors(colors) {
-  dialog.style.setProperty("--art-bg", css(colors.bg));
-  dialog.style.setProperty("--art-title", css(colors.title));
-  dialog.style.setProperty("--art-accent", css(colors.accent));
-  dialog.style.setProperty("--art-muted", css(colors.muted));
-  document.documentElement.style.setProperty("--art-backdrop", css(colors.deep, 0.8));
-  if (themeColorMeta) themeColorMeta.content = hex(colors.deep);
+const escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => (
+  { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]
+));
+
+function cardHtml(artist, work, i) {
+  const size = [work.size, work.medium].filter(Boolean).join(" · ");
+  const note = artist.works.length === 1
+    ? `<p class="card-note">${escapeHtml(artist.name)} 작가의 다른 작품이 곧 이곳에 함께 걸립니다.</p>` : "";
+  return `
+    <article class="ring-card" data-index="${i}" aria-label="${escapeHtml(work.title)}">
+      <div class="card-art"><img src="${work.src}" alt="${escapeHtml(artist.name)}의 ${escapeHtml(work.title)}" draggable="false"></div>
+      <div class="card-copy">
+        <p class="section-label">${escapeHtml(artist.name)}</p>
+        <h2>${escapeHtml(work.title)}</h2>
+        ${work.description ? `<p class="card-desc">${escapeHtml(work.description)}</p>` : ""}
+        ${size ? `<p class="filename">${escapeHtml(size)}</p>` : ""}
+        ${note}
+      </div>
+    </article>`;
 }
 
-function writeCopy(artist, work) {
-  dialogTitle.textContent = work.title;
-  dialogArtist.textContent = artist.name;
-  dialogDescription.textContent = work.description || "";
-  dialogDescription.hidden = !dialogDescription.textContent;
-  dialogSize.textContent = [work.size, work.medium].filter(Boolean).join(" · ");
-  dialogSize.hidden = !dialogSize.textContent;
-}
-
-async function showWork(index, { instant = false } = {}) {
-  if (!currentArtist || index === currentIndex) return;
-  const artist = currentArtist;
-  const work = artist.works[index];
-  const token = ++showToken;
-  currentIndex = index;
-
-  if (instant) {
-    writeCopy(artist, work);
-  } else {
-    // 글은 살짝 사라졌다가 새 작품 이야기로 다시 떠오릅니다.
-    dialogCopy.classList.add("is-changing");
-    setTimeout(() => {
-      if (token !== showToken) return;
-      writeCopy(artist, work);
-      dialogCopy.classList.remove("is-changing");
-    }, 220);
-  }
-
-  workDots.querySelectorAll("button").forEach((dot, i) => {
-    dot.classList.toggle("is-active", i === index);
-    dot.setAttribute("aria-current", i === index ? "true" : "false");
-  });
-  workPrev.disabled = index === 0;
-  workNext.disabled = index === artist.works.length - 1;
-
-  const img = workTrack.children[index].querySelector("img");
-  if (!(await whenLoaded(img)) || token !== showToken) return;
+// 창마다 자기 작품의 색으로 칠합니다.
+async function paintCard(card) {
+  const img = card.querySelector("img");
+  if (!(await whenLoaded(img))) return;
   const colors = readColors(img);
-  if (colors) applyDialogColors(colors);
+  if (!colors) return;
+  card.colors = colors;
+  card.style.setProperty("--card-bg", css(colors.bg));
+  card.style.setProperty("--card-title", css(colors.title));
+  card.style.setProperty("--card-accent", css(colors.accent));
+  card.style.setProperty("--card-muted", css(colors.muted));
+  if (Number(card.dataset.index) === current) applyBackdrop(card);
+}
+
+function applyBackdrop(card) {
+  if (!card.colors) return;
+  document.documentElement.style.setProperty("--art-backdrop", css(card.colors.deep, 0.82));
+  if (themeColorMeta) themeColorMeta.content = hex(card.colors.deep);
+}
+
+// offset: 가운데에서 몇 칸 떨어졌는지 (드래그 중에는 소수)
+function layout(drag = 0) {
+  const narrow = window.innerWidth <= 780;
+  const step = ring.clientWidth * (narrow ? 0.8 : 0.5);
+  cards.forEach((card, i) => {
+    const o = i - current + drag;
+    const a = Math.abs(o);
+    const angle = Math.max(-70, Math.min(70, -o * 42));
+    const depth = -Math.min(a, 3) * (narrow ? 180 : 260);
+    card.style.transform =
+      `translateX(${o * step}px) translateZ(${depth}px) rotateY(${angle}deg)`;
+    card.style.opacity = a < 1 ? 1 - a * 0.5 : Math.max(0, 0.5 - (a - 1) * 0.35);
+    card.style.filter = `grayscale(${Math.min(1, a * 1.2)}) brightness(${1 - Math.min(a, 1) * 0.08})`;
+    card.style.zIndex = String(100 - Math.round(a * 10));
+    const centered = i === current && drag === 0;
+    card.classList.toggle("is-center", centered);
+    card.setAttribute("aria-hidden", i === current ? "false" : "true");
+  });
 }
 
 function goTo(index) {
-  const slide = workTrack.children[index];
-  if (slide) {
-    const left = slide.offsetLeft - (workTrack.clientWidth - slide.offsetWidth) / 2;
-    workTrack.scrollTo({ left, behavior: "smooth" });
-  }
-}
-
-// 가운데에 가장 가까이 온 그림을 찾습니다.
-function nearestSlide() {
-  const center = workTrack.scrollLeft + workTrack.clientWidth / 2;
-  let best = 0;
-  let bestDistance = Infinity;
-  [...workTrack.children].forEach((slide, i) => {
-    const distance = Math.abs(slide.offsetLeft + slide.offsetWidth / 2 - center);
-    if (distance < bestDistance) { bestDistance = distance; best = i; }
+  current = Math.max(0, Math.min(index, cards.length - 1));
+  layout();
+  ringDots.querySelectorAll("button").forEach((dot, i) => {
+    dot.classList.toggle("is-active", i === current);
+    dot.setAttribute("aria-current", i === current ? "true" : "false");
   });
-  return best;
+  ringPrev.disabled = current === 0;
+  ringNext.disabled = current === cards.length - 1;
+  applyBackdrop(cards[current]);
 }
 
-// 넘기는 동안 가운데 그림은 또렷하게, 양옆 그림은 흐리게 둡니다.
-function markCentered() {
-  const index = nearestSlide();
-  [...workTrack.children].forEach((slide, i) => slide.classList.toggle("is-center", i === index));
+// 끌어서 돌리기
+let dragStart = null;
+let dragDelta = 0;
+let dragged = false;
+ring.addEventListener("pointerdown", (event) => {
+  if (cards.length < 2 || event.button !== 0) return;
+  dragStart = { x: event.clientX, y: event.clientY, id: event.pointerId };
+  dragDelta = 0;
+  dragged = false;
+});
+ring.addEventListener("pointermove", (event) => {
+  if (!dragStart || event.pointerId !== dragStart.id) return;
+  const dx = event.clientX - dragStart.x;
+  if (!dragged) {
+    if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(event.clientY - dragStart.y)) return;
+    dragged = true;
+    ring.classList.add("is-dragging");
+    ring.setPointerCapture(event.pointerId);
+  }
+  const step = ring.clientWidth * (window.innerWidth <= 780 ? 0.8 : 0.5);
+  dragDelta = dx / step;
+  // 양 끝에서는 살짝만 끌리게 합니다.
+  const edge = (current === 0 && dragDelta > 0) || (current === cards.length - 1 && dragDelta < 0);
+  layout(edge ? dragDelta * 0.3 : dragDelta);
+});
+function endDrag(event) {
+  if (!dragStart || (event && event.pointerId !== dragStart.id)) return;
+  dragStart = null;
+  ring.classList.remove("is-dragging");
+  if (!dragged) return;
+  const moves = Math.abs(dragDelta) > 0.18 ? -Math.sign(dragDelta) * Math.max(1, Math.round(Math.abs(dragDelta))) : 0;
+  goTo(current + moves);
 }
+ring.addEventListener("pointerup", endDrag);
+ring.addEventListener("pointercancel", endDrag);
 
-// 손가락을 떼고 넘김이 멈춘 자리의 작품을 보여 줍니다.
-let scrollTimer = null;
-workTrack.addEventListener("scroll", () => {
-  requestAnimationFrame(markCentered);
-  clearTimeout(scrollTimer);
-  scrollTimer = setTimeout(() => {
-    showWork(nearestSlide());
-  }, 90);
-}, { passive: true });
-workPrev.addEventListener("click", () => goTo(currentIndex - 1));
-workNext.addEventListener("click", () => goTo(currentIndex + 1));
-dialog.addEventListener("keydown", (event) => {
-  if (event.key === "ArrowLeft") goTo(currentIndex - 1);
-  if (event.key === "ArrowRight") goTo(currentIndex + 1);
+ring.addEventListener("click", (event) => {
+  if (dragged) { dragged = false; return; }
+  const card = event.target.closest(".ring-card");
+  if (!card) return dialog.close(); // 창 밖을 누르면 닫습니다.
+  const index = Number(card.dataset.index);
+  if (index !== current) goTo(index);
 });
 
+ringPrev.addEventListener("click", () => goTo(current - 1));
+ringNext.addEventListener("click", () => goTo(current + 1));
+dialog.addEventListener("keydown", (event) => {
+  if (event.key === "ArrowLeft") goTo(current - 1);
+  if (event.key === "ArrowRight") goTo(current + 1);
+});
+window.addEventListener("resize", () => { if (dialog.open) layout(); });
+
 function openArtist(artist) {
-  currentArtist = artist;
-  currentIndex = -1;
   const many = artist.works.length > 1;
   dialog.classList.toggle("has-many", many);
-
-  workTrack.innerHTML = artist.works.map((work, i) => `
-    <figure class="work-slide" aria-label="${artist.works.length}점 중 ${i + 1}번째">
-      <img src="${work.src}" alt="${artist.name}의 ${work.title}" ${i ? 'loading="lazy"' : ""}>
-    </figure>`).join("");
-  workDots.innerHTML = many
+  ring.classList.toggle("is-single", !many);
+  ring.innerHTML = artist.works.map((work, i) => cardHtml(artist, work, i)).join("");
+  cards = [...ring.children];
+  ringDots.innerHTML = many
     ? artist.works.map((work, i) =>
-        `<button type="button" aria-label="${work.title} 보기" data-index="${i}"></button>`).join("")
+        `<button type="button" aria-label="${escapeHtml(work.title)} 보기" data-index="${i}"></button>`).join("")
     : "";
-  workDots.querySelectorAll("button").forEach((dot) => {
+  ringDots.querySelectorAll("button").forEach((dot) => {
     dot.addEventListener("click", () => goTo(Number(dot.dataset.index)));
   });
-  artistWorks.innerHTML = many ? "" : `<p>${artist.name} 작가의 다른 작품이 곧 이곳에 함께 걸립니다.</p>`;
-  artistWorks.hidden = many;
-
+  current = 0;
   dialog.showModal();
-  workTrack.scrollLeft = 0;
-  markCentered();
-  showWork(0, { instant: true });
+  // 처음엔 창들이 가운데에 모여 있다가 둘러서며 펼쳐집니다.
+  cards.forEach((card) => {
+    card.style.transition = "none";
+    card.style.transform = "translateZ(-400px)";
+    card.style.opacity = "0";
+  });
+  requestAnimationFrame(() => {
+    cards.forEach((card) => { card.style.transition = ""; });
+    requestAnimationFrame(() => goTo(0));
+  });
+  cards.forEach(paintCard);
 }
 
 document.querySelectorAll(".artist-row").forEach((card, index) => {
