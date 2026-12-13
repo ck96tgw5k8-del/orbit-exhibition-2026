@@ -262,7 +262,7 @@ function showHeroText() {
   // 초록 선은 부제가 다 떠오르고 0.3초 뒤에 쭉 그어집니다.
   const moreItems = [...hero.querySelectorAll(".subtitle, .meta-line, .hero-more .primary-button")];
   const rule = hero.querySelector(".hero-rule");
-  const STEP = 0.5, FADE = 2.2;   // 줄 사이 간격, 한 줄이 떠오르는 시간(초) — CSS와 같은 값
+  const STEP = 0.5, FADE = 1.83;   // 줄 사이 간격, 한 줄이 떠오르는 시간(초) — CSS와 같은 값
   const revealMore = () => {
     if (window.scrollY < 8) return;
     window.removeEventListener("scroll", revealMore);
