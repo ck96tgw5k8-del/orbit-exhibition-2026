@@ -71,10 +71,12 @@ const artists = [
 ];
 
 // ---------------------------------------------------------------------------
-// 색 추출: 작품을 작게 줄여 픽셀 색을 모은 뒤, 많이 쓰였고 서로 다른 색 다섯 가지를 고릅니다.
+// 「색을 담다」
+// 그림을 작게 줄여 색을 읽고, 가장 선명한 색이 놓인 자리를 찾습니다.
+// 흑백으로 놓인 그림은 그 자리에서부터 물감이 번지듯 색이 차오릅니다.
 // ---------------------------------------------------------------------------
 const PAPER = [244, 241, 232];
-const paletteCache = new Map();
+const colorCache = new Map();
 
 function rgbToHsl([r, g, b]) {
   r /= 255; g /= 255; b /= 255;
@@ -116,7 +118,8 @@ function contrast(a, b) {
 
 // 글자로 써도 읽히도록 배경과의 대비가 충분해질 때까지 어둡게 만듭니다.
 function readableOn(rgb, background, ratio = 4.5) {
-  let [h, s, l] = rgbToHsl(rgb);
+  const [h, s] = rgbToHsl(rgb);
+  let l = rgbToHsl(rgb)[2];
   let out = rgb;
   while (contrast(out, background) < ratio && l > 0.05) {
     l -= 0.03;
@@ -131,9 +134,10 @@ const css = (rgb, alpha) => alpha === undefined
   : `rgb(${rgb.join(" ")} / ${alpha})`;
 const hex = (rgb) => "#" + rgb.map((v) => v.toString(16).padStart(2, "0")).join("");
 
-function extractPalette(img, count = 5) {
-  if (paletteCache.has(img.currentSrc || img.src)) return paletteCache.get(img.currentSrc || img.src);
-  const scale = 64 / Math.max(img.naturalWidth, img.naturalHeight);
+function readColors(img) {
+  const key = img.currentSrc || img.src;
+  if (colorCache.has(key)) return colorCache.get(key);
+  const scale = 48 / Math.max(img.naturalWidth, img.naturalHeight);
   const w = Math.max(1, Math.round(img.naturalWidth * scale));
   const h = Math.max(1, Math.round(img.naturalHeight * scale));
   const canvas = document.createElement("canvas");
@@ -145,60 +149,50 @@ function extractPalette(img, count = 5) {
   try {
     data = ctx.getImageData(0, 0, w, h).data;
   } catch {
-    return null; // file:// 등에서 캔버스 읽기가 막히면 기본 색을 유지합니다.
+    return null; // file:// 등에서 캔버스 읽기가 막히면 기본 연출만 씁니다.
   }
 
   const bins = new Map();
-  for (let i = 0; i < data.length; i += 4) {
+  for (let i = 0, p = 0; i < data.length; i += 4, p++) {
     const r = data[i], g = data[i + 1], b = data[i + 2];
     const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
-    const bin = bins.get(key) || [0, 0, 0, 0];
-    bin[0] += r; bin[1] += g; bin[2] += b; bin[3] += 1;
+    const bin = bins.get(key) || { r: 0, g: 0, b: 0, x: 0, y: 0, n: 0 };
+    bin.r += r; bin.g += g; bin.b += b;
+    bin.x += p % w; bin.y += Math.floor(p / w); bin.n += 1;
     bins.set(key, bin);
   }
 
-  const candidates = [...bins.values()].map(([r, g, b, n]) => {
-    const rgb = [r / n, g / n, b / n].map(Math.round);
+  let dominant = null;
+  let vivid = null;
+  for (const bin of bins.values()) {
+    const rgb = [bin.r / bin.n, bin.g / bin.n, bin.b / bin.n].map(Math.round);
     const [, s, l] = rgbToHsl(rgb);
-    const tonal = l < 0.12 || l > 0.92 ? 0.25 : 1;
-    return { rgb, n, s, score: n * (0.2 + s * 1.5) * tonal };
-  }).sort((a, b) => b.score - a.score);
-
-  const picked = [];
-  for (const c of candidates) {
-    const distinct = picked.every((p) =>
-      Math.hypot(p.rgb[0] - c.rgb[0], p.rgb[1] - c.rgb[1], p.rgb[2] - c.rgb[2]) > 52
-    );
-    if (distinct) picked.push(c);
-    if (picked.length === count) break;
+    const tonal = l < 0.14 || l > 0.9 ? 0.2 : 1;
+    const c = {
+      rgb,
+      // 번짐이 시작될 자리: 이 색이 모여 있는 곳의 중심(%)
+      x: ((bin.x / bin.n + 0.5) / w) * 100,
+      y: ((bin.y / bin.n + 0.5) / h) * 100,
+      weight: bin.n * tonal,
+      vividness: bin.n ** 0.5 * s * s * tonal
+    };
+    if (!dominant || c.weight > dominant.weight) dominant = c;
+    if (!vivid || c.vividness > vivid.vividness) vivid = c;
   }
-  const result = picked.map((p) => ({ rgb: p.rgb, s: p.s }));
-  paletteCache.set(img.currentSrc || img.src, result);
-  return result;
-}
 
-// 추출한 색으로 배경·포인트 색을 정합니다.
-function themeFromPalette(palette) {
-  const dominant = palette[0].rgb;
-  const vivid = [...palette].sort((a, b) => b.s - a.s)[0].rgb;
-  const tint = mix(dominant, PAPER, 0.84);
-  return {
-    swatches: palette.map((p) => p.rgb),
-    vivid,
+  const tint = mix(dominant.rgb, PAPER, 0.8);
+  const result = {
+    origin: `${vivid.x.toFixed(1)}% ${vivid.y.toFixed(1)}%`,
     tint,
-    accent: readableOn(vivid, tint),
-    glow: mix(vivid, PAPER, 0.35),
-    deep: mix(dominant, [18, 18, 16], 0.78)
+    accent: readableOn(vivid.rgb, tint),
+    heroAccent: readableOn(vivid.rgb, PAPER, 3.2),
+    glow: mix(vivid.rgb, PAPER, 0.35),
+    deep: mix(dominant.rgb, [18, 18, 16], 0.8),
+    // 작게 줄인 그림 자체를 흐린 배경 빛으로 씁니다 (가볍습니다).
+    blurUrl: canvas.toDataURL("image/jpeg", 0.7)
   };
-}
-
-function renderSwatches(container, swatches) {
-  container.innerHTML = swatches
-    .map((rgb, i) => `<span class="swatch" style="--swatch:${css(rgb)};--i:${i}" title="${hex(rgb)}"></span>`)
-    .join("");
-  // 다음 프레임에 클래스를 붙여 하나씩 담기는 애니메이션을 시작합니다.
-  container.classList.remove("is-filled");
-  requestAnimationFrame(() => requestAnimationFrame(() => container.classList.add("is-filled")));
+  colorCache.set(key, result);
+  return result;
 }
 
 function whenLoaded(img) {
@@ -209,11 +203,36 @@ function whenLoaded(img) {
   });
 }
 
+// 그림 위에 같은 그림을 한 장 더 얹고, 아래는 흑백·위는 색으로 둡니다.
+// 위 그림의 마스크가 넓어지며 색이 번집니다.
+function makeBloom(img) {
+  const wrap = document.createElement("span");
+  wrap.className = "bloom";
+  img.replaceWith(wrap);
+  img.classList.add("bloom-base");
+  const color = img.cloneNode();
+  color.removeAttribute("id");
+  color.className = "bloom-color";
+  color.alt = "";
+  color.setAttribute("aria-hidden", "true");
+  wrap.append(img, color);
+  return wrap;
+}
+
+async function bloomFrom(wrap) {
+  const img = wrap.querySelector(".bloom-base");
+  if (await whenLoaded(img)) {
+    const colors = readColors(img);
+    if (colors) wrap.style.setProperty("--origin", colors.origin);
+  }
+  return wrap;
+}
+
 const themeColorMeta = document.querySelector('meta[name="theme-color"]');
 const defaultThemeColor = themeColorMeta ? themeColorMeta.content : "#f3eee6";
 
 // ---------------------------------------------------------------------------
-// 스크롤 등장 효과
+// 스크롤 등장 효과 + 작가 목록 그림에 색 담기
 // ---------------------------------------------------------------------------
 const revealTargets = document.querySelectorAll(
   ".about-grid, .artist-row, .info-panel, .qr-panel"
@@ -229,12 +248,27 @@ revealTargets.forEach((element) => {
   revealObserver.observe(element);
 });
 
+const colorObserver = new IntersectionObserver((entries) => {
+  entries.forEach((entry) => {
+    if (!entry.isIntersecting) return;
+    colorObserver.unobserve(entry.target);
+    bloomFrom(entry.target).then((wrap) => {
+      setTimeout(() => wrap.classList.add("is-colored"), 350);
+    });
+  });
+}, { threshold: 0.55 });
+
+document.querySelectorAll(".artist-image").forEach((img) => {
+  const wrap = makeBloom(img);
+  wrap.classList.add("artist-image-bloom");
+  colorObserver.observe(wrap);
+});
+
 // ---------------------------------------------------------------------------
-// 첫 화면: 무작위 대표작품 + 그 작품에서 담은 색
+// 첫 화면: 무작위 대표작품이 흑백으로 펼쳐진 뒤 색이 차오릅니다.
 // ---------------------------------------------------------------------------
 const hero = document.querySelector(".hero");
 const heroArtImage = document.querySelector("#hero-art-image");
-const heroPalette = document.querySelector("#hero-palette");
 if (hero && heroArtImage) {
   let opened = false;
   const openCover = () => {
@@ -245,26 +279,23 @@ if (hero && heroArtImage) {
   const pick = artists[Math.floor(Math.random() * artists.length)];
   const work = pick.works[0];
   heroArtImage.alt = `${pick.name}의 ${work.title}`;
-  heroArtImage.addEventListener("load", () => {
-    const palette = extractPalette(heroArtImage);
-    if (palette && palette.length) {
-      const theme = themeFromPalette(palette);
-      hero.style.setProperty("--hero-accent", css(readableOn(theme.vivid, PAPER, 3.2)));
-      hero.style.setProperty("--hero-glow-1", css(theme.glow, 0.55));
-      hero.style.setProperty("--hero-glow-2", css(mix(theme.swatches[1] || theme.glow, PAPER, 0.4), 0.45));
-      hero.classList.add("has-palette");
-      if (heroPalette) {
-        heroPalette.innerHTML = theme.swatches
-          .map((rgb, i) => `<span class="swatch" style="--swatch:${css(rgb)};--i:${i}"></span>`)
-          .join("");
-        heroPalette.setAttribute("aria-label", `${pick.name}의 「${work.title}」에서 담은 색`);
+  heroArtImage.src = work.src;
+  const heroBloom = makeBloom(heroArtImage);
+  whenLoaded(heroArtImage).then(async (ok) => {
+    if (ok) {
+      await bloomFrom(heroBloom);
+      const colors = readColors(heroArtImage);
+      if (colors) {
+        hero.style.setProperty("--hero-accent", css(colors.heroAccent));
+        hero.style.setProperty("--hero-glow", css(colors.glow, 0.5));
+        hero.classList.add("has-color");
       }
     }
     openCover();
-  }, { once: true });
-  heroArtImage.addEventListener("error", openCover, { once: true });
+    // 펼침 애니메이션이 끝날 즈음 색을 담기 시작합니다.
+    setTimeout(() => heroBloom.classList.add("is-colored"), 1500);
+  });
   setTimeout(openCover, 2500);
-  heroArtImage.src = work.src;
 }
 
 // ---------------------------------------------------------------------------
@@ -272,21 +303,28 @@ if (hero && heroArtImage) {
 // ---------------------------------------------------------------------------
 const dialog = document.querySelector("#work-dialog");
 const dialogArt = document.querySelector("#dialog-art");
+const dialogAmbient = document.querySelector("#dialog-ambient");
 const dialogTitle = document.querySelector("#dialog-title");
 const dialogArtist = document.querySelector("#dialog-artist");
 const dialogDescription = document.querySelector("#dialog-description");
 const dialogSize = document.querySelector("#dialog-size");
-const dialogPalette = document.querySelector("#dialog-palette");
 const artistWorks = document.querySelector("#artist-works");
 let showToken = 0;
 
-function applyDialogTheme(theme) {
-  dialog.style.setProperty("--art-tint", css(theme.tint));
-  dialog.style.setProperty("--art-accent", css(theme.accent));
-  document.documentElement.style.setProperty("--art-backdrop", css(theme.deep, 0.78));
-  dialog.classList.add("has-palette");
-  renderSwatches(dialogPalette, theme.swatches);
-  if (themeColorMeta) themeColorMeta.content = hex(theme.deep);
+function applyDialogColors(colors) {
+  dialog.style.setProperty("--art-tint", css(colors.tint));
+  dialog.style.setProperty("--art-accent", css(colors.accent));
+  document.documentElement.style.setProperty("--art-backdrop", css(colors.deep, 0.8));
+  const layer = document.createElement("span");
+  layer.style.backgroundImage = `url("${colors.blurUrl}")`;
+  dialogAmbient.append(layer);
+  requestAnimationFrame(() => requestAnimationFrame(() => layer.classList.add("is-shown")));
+  // 이전 배경은 새 배경이 덮은 뒤 치웁니다.
+  [...dialogAmbient.children].slice(0, -1).forEach((old) => {
+    old.classList.remove("is-shown");
+    setTimeout(() => old.remove(), 1200);
+  });
+  if (themeColorMeta) themeColorMeta.content = hex(colors.deep);
 }
 
 async function showWork(artist, workIndex) {
@@ -295,14 +333,15 @@ async function showWork(artist, workIndex) {
   dialogTitle.textContent = work.title;
   dialogArtist.textContent = artist.name;
   dialogDescription.textContent = work.description || "";
+  dialogDescription.hidden = !dialogDescription.textContent;
   dialogSize.textContent = [work.size, work.medium].filter(Boolean).join(" · ");
   dialogSize.hidden = !dialogSize.textContent;
-  dialogDescription.hidden = !dialogDescription.textContent;
 
   const img = new Image();
   img.src = work.src;
   img.alt = `${artist.name}의 ${work.title}`;
   dialogArt.replaceChildren(img);
+  const wrap = makeBloom(img);
 
   artistWorks.querySelectorAll(".work-thumb").forEach((thumb, i) => {
     thumb.classList.toggle("is-active", i === workIndex);
@@ -310,8 +349,10 @@ async function showWork(artist, workIndex) {
   });
 
   if (!(await whenLoaded(img)) || token !== showToken) return;
-  const palette = extractPalette(img);
-  if (palette && palette.length) applyDialogTheme(themeFromPalette(palette));
+  await bloomFrom(wrap);
+  const colors = readColors(img);
+  if (colors) applyDialogColors(colors);
+  setTimeout(() => wrap.classList.add("is-colored"), 250);
 }
 
 function openArtist(artist) {
@@ -329,8 +370,7 @@ function openArtist(artist) {
   } else {
     artistWorks.innerHTML = `<p>${artist.name} 작가의 다른 작품이 곧 이곳에 함께 걸립니다.</p>`;
   }
-  dialogPalette.innerHTML = "";
-  dialogPalette.classList.remove("is-filled");
+  dialogAmbient.replaceChildren();
   showWork(artist, 0);
   dialog.showModal();
 }

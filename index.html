@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=9">
+  <link rel="stylesheet" href="styles.css?v=10">
 </head>
 <body>
   <header class="topbar">
@@ -43,7 +43,6 @@
         <h1 id="exhibition-title">제3회<br>오르빛 회원전</h1>
         <p class="subtitle">「색을 담다」</p>
         <span class="hero-rule" aria-hidden="true"></span>
-        <div class="hero-palette palette" id="hero-palette" role="img" aria-label="대표 작품에서 담은 색"></div>
         <p class="hero-meta">2026. 12. 22. – 12. 27.<br>금강문화관 세종보 갤러리</p>
         <a class="primary-button" href="#works">작품 둘러보기 <span aria-hidden="true">↓</span></a>
       </div>
@@ -127,22 +126,19 @@
   </footer>
 
   <dialog id="work-dialog" aria-labelledby="dialog-title">
+    <div class="dialog-ambient" id="dialog-ambient" aria-hidden="true"></div>
     <button class="dialog-close" type="button" aria-label="닫기">×</button>
     <div class="dialog-art" id="dialog-art" aria-hidden="true"></div>
     <div class="dialog-copy">
       <p class="section-label" id="dialog-artist">작가명</p>
       <h2 id="dialog-title">작품명</h2>
       <p id="dialog-description"></p>
-      <div class="dialog-palette-wrap">
-        <p class="palette-label">이 작품에서 담은 색</p>
-        <div class="palette" id="dialog-palette"></div>
-      </div>
       <p class="filename" id="dialog-size"></p>
       <div class="artist-works" id="artist-works"></div>
     </div>
   </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-  <script src="script.js?v=6"></script>
+  <script src="script.js?v=7"></script>
 </body>
 </html>
