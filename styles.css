@@ -146,6 +146,15 @@ a { color: inherit; text-decoration: none; }
   letter-spacing: -.05em;
   font-weight: 500;
 }
+#about-title,
+#works-title,
+.artist-meta b {
+  font-family: "Gowun Batang", "Batang", serif;
+  letter-spacing: -.025em;
+}
+#about-title,
+#works-title { line-height: 1.08; }
+#about-title { letter-spacing: .005em; }
 .statement { max-width: 440px; font-size: 20px; }
 .statement p { margin: 0 0 12px; }
 .statement .muted { color: #77736a; font-size: 14px; }
@@ -294,7 +303,7 @@ dialog[open] { display: grid; grid-template-columns: 55% 45%; }
   .topbar { height: 64px; padding: 0 20px; }
   .nav { display: none; }
   .hero { min-height: auto; grid-template-columns: 1fr; padding: 56px 20px 80px; }
-  .hero h1 { font-size: clamp(58px, 18vw, 78px); line-height: 1.3; }
+  .hero h1 { font-size: clamp(48px, 15vw, 64px); line-height: 1.34; letter-spacing: -.035em; }
   .hero-art { width: 78vw; height: 330px; margin: 70px 20px 0 auto; }
   .paper-a { width: 220px; height: 230px; }
   .section { padding: 72px 20px; }
