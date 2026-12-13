@@ -235,6 +235,28 @@ function preload(src) {
   return (img.decode ? img.decode() : whenLoaded(img)).then(() => img, () => null);
 }
 
+// 첫 화면 글씨: 위에서부터 차례로 떠오릅니다. 화면 밖에 있는 줄은 숨어 있다가
+// 스크롤해서 화면에 들어올 때 같은 방식으로 떠오릅니다.
+let heroTextStarted = false;
+function showHeroText() {
+  if (heroTextStarted || !hero) return;
+  heroTextStarted = true;
+  hero.classList.add("show-text");
+  const items = [...hero.querySelectorAll(".hero-eyebrow, .hero-line, .subtitle, .hero-rule, .hero-meta, .primary-button")];
+  const io = new IntersectionObserver((entries) => {
+    const entering = entries
+      .filter((entry) => entry.isIntersecting)
+      .map((entry) => entry.target)
+      .sort((a, b) => items.indexOf(a) - items.indexOf(b));
+    entering.forEach((el, i) => {
+      el.style.setProperty("--d", `${(i * 0.3).toFixed(2)}s`);
+      el.classList.add("is-in");
+      io.unobserve(el);
+    });
+  }, { threshold: 0.35, rootMargin: "0px 0px -6% 0px" });
+  items.forEach((el) => io.observe(el));
+}
+
 if (hero && bleedCanvas) {
   // 설계 좌표(500×425)에서 물방울 자리를 정하고, 실제 화면 크기에 '꽉 채우기'로 맞춥니다.
   const W = 500, H = 425;
@@ -244,7 +266,7 @@ if (hero && bleedCanvas) {
 
   // 그림을 끝내 불러오지 못해도 글씨는 보이도록 합니다.
   setTimeout(() => hero.classList.add("is-open"), 2500);
-  setTimeout(() => hero.classList.add("show-text"), 4000);
+  setTimeout(showHeroText, 6500);
 
   // 물방울이 여러 곳에 똑, 똑 떨어져 번지다가 서로 맞닿으면 하나로 합쳐집니다.
   // at: 떨어지는 때(초), r: 다 번졌을 때 크기(설계 좌표). 처음 네 방울은 천천히, 그다음은 여기저기 잇달아 떨어집니다.
@@ -271,8 +293,8 @@ if (hero && bleedCanvas) {
     DROPS.push(d);
   });
   const SPREAD = 2.2;      // 한 방울이 다 번지는 데 걸리는 시간(초)
-  const TEXT_AT = 1.0;     // 물방울 서너 개가 떨어진 뒤, 번지는 동안 글씨가 떠오릅니다.
   const END = Math.max(...DROPS.map((d) => d.at)) + SPREAD;
+  const TEXT_AT = END - 1.2; // 그림이 거의 다 차고 아래로 번져 갈 때, 글씨가 위에서부터 떠오릅니다.
 
   // 물 번짐의 고르지 않은 결: 부드러운 물결 몇 개를 겹쳐 종이에 스미는 정도를 바꿉니다.
   const grain = Array.from({ length: 6 }, (_, i) => ({
@@ -380,7 +402,7 @@ if (hero && bleedCanvas) {
 
   async function show() {
     img = await preload(work.src);
-    if (!img) { hero.classList.add("is-open", "show-text"); return; }
+    if (!img) { hero.classList.add("is-open"); showHeroText(); return; }
     const colors = readColors(img);
     if (colors) {
       const root = document.documentElement.style;
@@ -409,7 +431,7 @@ if (hero && bleedCanvas) {
     });
 
     if (reduceMotion.matches) {
-      hero.classList.add("show-text");
+      showHeroText();
       finish();
       return;
     }
@@ -418,7 +440,7 @@ if (hero && bleedCanvas) {
     const frame = (now) => {
       const sec = (now - start) / 1000;
       draw(Math.min(sec, END));
-      if (sec > TEXT_AT) hero.classList.add("show-text");
+      if (sec > TEXT_AT) showHeroText();
       if (sec < END) requestAnimationFrame(frame);
       else finish();
     };
