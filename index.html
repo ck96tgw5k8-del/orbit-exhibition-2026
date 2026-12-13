@@ -33,8 +33,8 @@
       <span>오르빛 회원전</span>
     </a>
     <nav class="nav" aria-label="주요 메뉴">
-      <a href="#works">작품</a>
       <a href="#about">전시 소개</a>
+      <a href="#works">작품</a>
       <a href="#info">전시 정보</a>
     </nav>
   </header>
@@ -55,6 +55,23 @@
         <canvas class="bleed" id="hero-bleed" role="img" aria-label="오르빛 회원전 참여 작품"></canvas>
         <figcaption class="hero-caption is-hidden" id="hero-caption" aria-live="polite"></figcaption>
       </figure>
+    </section>
+
+    <section class="about section" id="about" aria-labelledby="about-title">
+      <!-- 서문 카드: 폰을 기울이면(데스크톱은 마우스) 카드가 따라 기웁니다 (script.js 「전시 서문」) -->
+      <div class="tilt-stage">
+        <div class="tilt-window" id="tilt-window">
+          <div class="tilt-face">
+            <p class="section-label">Exhibition Statement</p>
+            <h2 id="about-title">계절의 빛을<br>그림에 담다.</h2>
+            <div class="statement">
+              <p>꽃은 피고 지며 나무는 계절을 품습니다. 오르빛 회원들이 바라본 일상의 풍경을 다섯 점의 작품으로 이어드립니다.</p>
+              <p>익어가는 과일의 빛, 햇살에 흔들리는 나뭇잎, 고요한 장미와 들꽃의 여백 속에서 기억과 따뜻함을 만나보시기 바랍니다.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <button class="tilt-hint" id="tilt-hint" type="button" hidden><b aria-hidden="true"></b><span>폰을 기울이면 서문이 움직여요</span></button>
     </section>
 
     <section class="works section" id="works" aria-labelledby="works-title">
@@ -80,7 +97,7 @@
           <span class="artist-meta"><small>03 · 대표작품</small><b>박정숙</b><em>달콤한 계절 →</em></span>
         </button>
         <button class="artist-row" type="button" aria-label="심인희의 대표작품과 작품 모음 보기">
-          <img class="artist-image" src="assets/sim-inhee-you-and-me.jpeg" width="972" height="768" loading="lazy" decoding="async" alt="심인희의 그대 그리고 나">
+          <img class="artist-image" src="assets/sim-inhee-you-and-me.jpeg?v=2" width="972" height="747" loading="lazy" decoding="async" alt="심인희의 그대 그리고 나">
           <span class="artist-meta"><small>04 · 대표작품</small><b>심인희</b><em>그대 그리고 나 →</em></span>
         </button>
         <button class="artist-row" type="button" aria-label="이경희의 대표작품과 작품 모음 보기">
@@ -88,23 +105,6 @@
           <span class="artist-meta"><small>05 · 대표작품</small><b>이경희</b><em>수줍게 피어나다 →</em></span>
         </button>
       </div>
-    </section>
-
-    <section class="about section" id="about" aria-labelledby="about-title">
-      <!-- 서문 카드: 폰을 기울이면(데스크톱은 마우스) 카드가 따라 기웁니다 (script.js 「전시 서문」) -->
-      <div class="tilt-stage">
-        <div class="tilt-window" id="tilt-window">
-          <div class="tilt-face">
-            <p class="section-label">Exhibition Statement</p>
-            <h2 id="about-title">계절의 빛을<br>그림에 담다.</h2>
-            <div class="statement">
-              <p>꽃은 피고 지며 나무는 계절을 품습니다. 오르빛 회원들이 바라본 일상의 풍경을 다섯 점의 작품으로 이어드립니다.</p>
-              <p>익어가는 과일의 빛, 햇살에 흔들리는 나뭇잎, 고요한 장미와 들꽃의 여백 속에서 기억과 따뜻함을 만나보시기 바랍니다.</p>
-            </div>
-          </div>
-        </div>
-      </div>
-      <button class="tilt-hint" id="tilt-hint" type="button" hidden><b aria-hidden="true"></b><span>폰을 기울이면 서문이 움직여요</span></button>
     </section>
 
     <section class="info section" id="info" aria-labelledby="info-title">
@@ -146,6 +146,6 @@
   </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-  <script src="script.js?v=21"></script>
+  <script src="script.js?v=22"></script>
 </body>
 </html>
