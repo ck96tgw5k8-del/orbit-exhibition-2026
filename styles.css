@@ -14,7 +14,7 @@ body {
   margin: 0;
   color: var(--ink);
   background: var(--paper);
-  font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  font-family: "Pretendard Variable", "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
   line-height: 1.6;
   background-image: radial-gradient(circle at 12% 18%, #ffffffcc 0 1px, transparent 2px), radial-gradient(circle at 86% 74%, #dde2d4 0 1px, transparent 2px);
   background-size: 34px 34px, 48px 48px;
