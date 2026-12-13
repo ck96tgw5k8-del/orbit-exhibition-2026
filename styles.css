@@ -263,7 +263,7 @@ a { color: inherit; text-decoration: none; }
   -webkit-mask-image: linear-gradient(transparent, #000 32%, #000 70%, transparent);
   mask-image: linear-gradient(transparent, #000 32%, #000 70%, transparent);
 }
-.statement-copy { position: relative; max-width: 560px; margin: 0 auto; padding: max(0px, calc(12vh - 66px)) 28px 12vh; }
+.statement-copy { position: relative; max-width: 560px; margin: 0 auto; padding: max(0px, calc(12vh - 66px)) 28px 24vh; }
 .statement-copy .section-label { color: var(--leaf); }
 .statement-copy #about-title { margin: 12px 0 44px; font-size: clamp(34px, 6vw, 52px); line-height: 1.3; }
 .statement-copy .statement { max-width: none; font-family: "Gowun Batang", "Batang", serif; font-size: clamp(17px, 2vw, 20px); line-height: 1.85; word-break: keep-all; }
@@ -276,6 +276,8 @@ a { color: inherit; text-decoration: none; }
   color: color-mix(in srgb, var(--ink) calc(var(--t) * 100%), var(--petal));
 }
 .st-line.is-clear { filter: none; }
+/* 서문 제목은 물감이 번지듯 더 흐릿한 데서부터 또렷해집니다. */
+#about-title.st-line:not(.is-clear) { filter: blur(calc((1 - var(--t)) * 14px)); }
 /* 서문 본문: 붓으로 쓸어내듯 왼쪽부터 부드럽게 드러나며, 분홍빛 물감색에서 먹색으로 마릅니다. */
 .statement .st-line {
   opacity: 1;
@@ -285,7 +287,7 @@ a { color: inherit; text-decoration: none; }
 }
 .statement .st-line.is-clear { -webkit-mask-image: none; mask-image: none; }
 @media (max-width: 780px) {
-  .statement-copy { padding: max(0px, calc(10vh - 44px)) 26px 10vh; }
+  .statement-copy { padding: max(0px, calc(10vh - 44px)) 26px 22svh; }
   .statement-copy #about-title { font-size: 34px; }
   .statement-copy .statement { font-size: 17px; }
 }
@@ -525,14 +527,14 @@ dialog:not(.has-many) .ring-nav, dialog:not(.has-many) .ring-dots { display: non
   .topbar { position: absolute; left: 0; right: 0; top: 0; text-shadow: 0 0 8px var(--paper), 0 0 3px var(--paper); }
   .brand-mark { background: rgb(244 241 232 / .7); }
   /* 표지 = 그림 + 한 화면 높이. 그림이 스크롤로 다 가려질 때까지 서문은 화면에 들어오지 않습니다. */
-  .hero { min-height: calc(max(280px, (100svh - 236px) * .9) + 108svh); display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; }
+  .hero { min-height: calc(max(280px, (100svh - 236px) * .9) + 108svh + 31px); display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; }
   /* 첫 화면: 그림 + "제3회 오르빛 회원전"까지 한 화면에 꼭 맞게 */
   .hero-art { order: -1; width: 100%; aspect-ratio: auto; height: max(280px, calc((100svh - 236px) * .9)); max-height: none; }
   /* 글씨는 왼쪽 정렬, 그림 아래 번진 가장자리에 한 줄쯤 올라가 걸칩니다. */
   .hero-copy, .hero-more { align-self: stretch; }
   .hero-copy { padding: 0 20px; margin-top: -24px; }
   /* 부제부터는 제목 바로 아래에 붙여 놓고, 남은 아래 자리는 스크롤할 때 글씨가 내려올 공간으로 씁니다. */
-  .hero-more { flex: 1; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; padding: 31px 20px 0; }
+  .hero-more { flex: 1; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; padding: 62px 20px 0; }
   .hero-eyebrow { margin-bottom: 14px; }
   .hero h1 { font-size: clamp(44px, 13vw, 58px); line-height: 1.25; letter-spacing: -.035em; }
   /* 폰 부제: 크기·굵기 1.5배 */
