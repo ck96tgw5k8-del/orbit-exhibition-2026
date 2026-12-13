@@ -682,72 +682,152 @@ window.addEventListener("DOMContentLoaded", () => {
 });
 
 // ---------------------------------------------------------------------------
-// 전시 서문: 기울이는 카드
-// 폰을 기울이면 카드가 따라 기울고(데스크톱은 마우스 위치), 아래 안내의 폰 그림도 함께 기웁니다.
-// 아이폰은 기울기 센서를 쓰려면 한 번 허락을 받아야 해서, 안내를 누르면 허락을 묻습니다.
-// 동작 줄이기 설정에서는 가만히 서 있습니다.
+// 전시 서문: 수채 물감이 번진 바탕 한가운데, 하얗게 번져 남은 자리에 서문을 씁니다.
+// 서문 칸이 화면에 들어오는 만큼 첫 화면 작품 색의 물감이 번지고,
+// 문장은 흐릿한 분홍빛에서 또렷한 먹색으로 한 줄씩 떠오릅니다.
+// 물감은 칸 크기의 1/6로 계산해 부드럽게 늘려 깔고, 번짐이 바뀔 때만 다시 그립니다.
 // ---------------------------------------------------------------------------
-const tiltWindow = document.querySelector("#tilt-window");
-if (tiltWindow && !reduceMotion.matches) {
-  const MAX_Y = 10;   // 좌우로 기우는 최대 각도
-  const MAX_X = 6;    // 앞뒤로 기우는 최대 각도
-  const stage = tiltWindow.parentElement;
-  const hint = document.querySelector("#tilt-hint");
-  const touch = window.matchMedia("(pointer: coarse)").matches;
-  const target = { x: 0, y: 0 };
-  const now = { x: 0, y: 0 };
-  let frame = null;
-  let visible = false;
+const statementWash = document.querySelector("#statement-wash");
+if (statementWash) {
+  const about = document.querySelector("#about");
+  const copy = about.querySelector(".statement-copy");
+  const lines = [...about.querySelectorAll(".st-line")];
+  const wctx = statementWash.getContext("2d");
+  const PAPER = [251, 249, 243];
+  const r = (a, b) => a + Math.random() * (b - a);
+  const waves = Array.from({ length: 7 }, (_, i) => [r(0.05, 0.16) * (i < 4 ? 1 : 2.6), r(0.05, 0.16) * (i < 4 ? 1 : 2.6), r(0, 6.3), r(0, 6.3), i < 4 ? 0.2 : 0.07]);
+  // 좌표는 가로 100 기준. 세로 길이는 칸 비율에 따라 정해집니다.
+  let W = 0, H = 0, scale = 1, data = null, grain = null, drops = [], reserve = [];
+  let drawnAt = -1;
 
-  function tick() {
-    now.x += (target.x - now.x) * 0.12;
-    now.y += (target.y - now.y) * 0.12;
-    tiltWindow.style.setProperty("--rx", `${now.x.toFixed(2)}deg`);
-    tiltWindow.style.setProperty("--ry", `${now.y.toFixed(2)}deg`);
-    hint.style.setProperty("--phone", `${(now.y * 2.2).toFixed(1)}deg`);
-    const moving = Math.abs(target.x - now.x) > 0.02 || Math.abs(target.y - now.y) > 0.02;
-    frame = moving ? requestAnimationFrame(tick) : null;
-  }
-
-  function aim(x, y) {
-    target.x = Math.max(-MAX_X, Math.min(MAX_X, x));
-    target.y = Math.max(-MAX_Y, Math.min(MAX_Y, y));
-    if (visible && !frame) frame = requestAnimationFrame(tick);
-  }
-
-  new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
-    if (visible) aim(target.x, target.y);
-  }).observe(stage);
-
-  // 폰 기울기: 들고 있는 자세를 기준으로, 거기서 얼마나 더 기울였는지만 봅니다.
-  let base = null;
-  window.addEventListener("deviceorientation", (event) => {
-    if (event.beta === null || event.gamma === null) return;
-    const portrait = !window.screen.orientation || window.screen.orientation.type.startsWith("portrait");
-    const lr = portrait ? event.gamma : event.beta;
-    const fb = portrait ? event.beta : -event.gamma;
-    if (!base) base = fb;
-    base += (fb - base) * 0.02; // 자세가 천천히 바뀌면 기준도 따라갑니다.
-    aim((fb - base) * -0.35, lr * 0.35);
-  });
-
-  if (touch) {
-    hint.hidden = false;
-    hint.addEventListener("click", async () => {
-      if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
-        try { await DeviceOrientationEvent.requestPermission(); } catch { /* 거절하면 카드는 그대로 서 있습니다. */ }
+  function size() {
+    const rect = about.getBoundingClientRect();
+    const w = Math.max(60, Math.round(rect.width / 6));
+    const h = Math.max(80, Math.round(rect.height / 6));
+    if (w === W && h === H) return;
+    W = statementWash.width = w;
+    H = statementWash.height = h;
+    scale = w / 100;
+    const tall = h / scale;
+    data = wctx.createImageData(W, H);
+    grain = new Float32Array(W * H);
+    for (let y = 0; y < H; y += 1) {
+      for (let x = 0; x < W; x += 1) {
+        let n = 1;
+        for (const [fx, fy, px, py, amp] of waves) n += amp * Math.sin((x / scale) * fx + px) * Math.sin((y / scale) * fy + py);
+        grain[y * W + x] = n;
       }
-    });
-  } else {
-    // 마우스가 있는 기기: 마우스 위치를 따라 기웁니다.
-    const about = document.querySelector("#about");
-    about.addEventListener("pointermove", (event) => {
-      const r = stage.getBoundingClientRect();
-      const px = (event.clientX - (r.left + r.width / 2)) / (r.width / 2);
-      const py = (event.clientY - (r.top + r.height / 2)) / (r.height / 2);
-      aim(-py * MAX_X, px * MAX_Y);
-    });
-    about.addEventListener("pointerleave", () => aim(0, 0));
+    }
+    // 물방울: 칸 전체에 고르게 흩어 떨어뜨립니다. c: 색 번호, at: 번지기 시작하는 진행도.
+    drops = [];
+    const rows = Math.max(3, Math.round(tall / 34));
+    for (let row = 0; row < rows; row += 1) {
+      for (let col = 0; col < 4; col += 1) {
+        drops.push({ x: col * 33 + r(-10, 10), y: (row + 0.5) * (tall / rows) + r(-10, 10), r: r(16, 26), c: (row + col) % 3, at: Math.min(0.45, row * 0.08 + r(0, 0.08)) });
+      }
+    }
+    // 하얗게 남길 자리: 서문 글씨를 넉넉히 감싸는 물방울 몇 개(가장자리는 물이 번진 듯 흐릿하게).
+    const top = copy.firstElementChild.getBoundingClientRect();
+    const bottom = copy.lastElementChild.getBoundingClientRect();
+    const box = { left: Math.min(top.left, bottom.left), width: Math.max(top.width, bottom.width), top: top.top, height: bottom.bottom - top.top };
+    const bx = (box.left - rect.left) / rect.width * 100;
+    const bw = box.width / rect.width * 100;
+    const by = (box.top - rect.top) / rect.width * 100;
+    const bh = box.height / rect.width * 100;
+    reserve = [];
+    const across = 3, down = Math.max(2, Math.round(bh / 30));
+    for (let yy = 0; yy < down; yy += 1) {
+      for (let xx = 0; xx < across; xx += 1) {
+        reserve.push({
+          x: bx + bw * ((xx + 0.5) / across) + r(-4, 4),
+          y: by + bh * ((yy + 0.5) / down) + r(-4, 4),
+          r: Math.max(bw / across, bh / down) * r(0.62, 0.78)
+        });
+      }
+    }
+    drawnAt = -1;
   }
+
+  function colorsNow() {
+    const st = getComputedStyle(document.documentElement);
+    return ["--wash-1", "--wash-2", "--wash-3"].map((v, i) => {
+      const m = (st.getPropertyValue(v) || ["rgb(207 146 125)", "rgb(233 194 122)", "rgb(155 167 141)"][i]).match(/\d+/g);
+      return m ? m.slice(0, 3).map(Number) : [207, 146, 125];
+    });
+  }
+
+  const field = (list, x, y, grow) => {
+    let f = 0;
+    for (const d of list) {
+      const reach = d.r * grow(d) * 1.7;
+      if (reach <= 0) continue;
+      const q = ((x - d.x) ** 2 + (y - d.y) ** 2) / (reach * reach);
+      if (q < 1) f += (1 - q) * (1 - q);
+    }
+    return f;
+  };
+  const smooth = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v));
+
+  function paint(p) {
+    size();
+    const g = Math.round(p * 40) / 40;   // 아주 작은 변화에는 다시 그리지 않습니다.
+    if (g === drawnAt) return;
+    drawnAt = g;
+    const cols = colorsNow();
+    const px = data.data;
+    const growDrop = (d) => {
+      const t = Math.max(0, Math.min(1, (g - d.at) / 0.5));
+      return t <= 0 ? 0 : 0.25 + 0.75 * (1 - (1 - t) * (1 - t));
+    };
+    const growWhite = () => 0.4 + 0.6 * smooth((g - 0.15) / 0.5);
+    for (let y = 0; y < H; y += 1) {
+      const dy = y / scale;
+      for (let x = 0; x < W; x += 1) {
+        const dx = x / scale;
+        const i = y * W + x;
+        const f = [0, 0, 0];
+        for (const d of drops) {
+          const reach = d.r * growDrop(d) * 1.7;
+          if (reach <= 0) continue;
+          const q = ((dx - d.x) ** 2 + (dy - d.y) ** 2) / (reach * reach);
+          if (q < 1) f[d.c] += (1 - q) * (1 - q);
+        }
+        const sum = f[0] + f[1] + f[2];
+        const paint = smooth((sum * grain[i] - 0.02) / 1.15);
+        const white = smooth((field(reserve, dx, dy, growWhite) * (2 - grain[i]) - 0.02) / 1.1);
+        let rr = PAPER[0], gg = PAPER[1], bb = PAPER[2];
+        if (sum > 0) {
+          rr = (cols[0][0] * f[0] + cols[1][0] * f[1] + cols[2][0] * f[2]) / sum;
+          gg = (cols[0][1] * f[0] + cols[1][1] * f[1] + cols[2][1] * f[2]) / sum;
+          bb = (cols[0][2] * f[0] + cols[1][2] * f[1] + cols[2][2] * f[2]) / sum;
+        }
+        // 물감 위로 하얀 자리가 흐릿하게 번져 덮습니다(경계가 드러나지 않게).
+        px[i * 4] = Math.round(rr + (PAPER[0] - rr) * white);
+        px[i * 4 + 1] = Math.round(gg + (PAPER[1] - gg) * white);
+        px[i * 4 + 2] = Math.round(bb + (PAPER[2] - bb) * white);
+        px[i * 4 + 3] = Math.round(Math.max(paint * 185 * (1 - 0.92 * white), white * 150));
+      }
+    }
+    wctx.putImageData(data, 0, 0);
+  }
+
+  let ticking = false;
+  function update() {
+    ticking = false;
+    const rect = about.getBoundingClientRect();
+    const vh = window.innerHeight;
+    if (rect.bottom < 0 || rect.top > vh) return;
+    // 서문 칸 위끝이 화면 아래에 닿을 때 0, 칸이 화면을 거의 채울 때 1
+    const p = Math.max(0, Math.min(1, (vh - rect.top) / (vh * 0.95)));
+    paint(reduceMotion.matches ? 1 : p);
+    lines.forEach((el, i) => {
+      const t = reduceMotion.matches ? 1 : Math.max(0, Math.min(1, (p - 0.32 - i * 0.075) / 0.16));
+      el.style.setProperty("--t", t.toFixed(3));
+    });
+  }
+  window.addEventListener("scroll", () => {
+    if (!ticking) { ticking = true; requestAnimationFrame(update); }
+  }, { passive: true });
+  window.addEventListener("resize", () => { W = 0; update(); });
+  update();
 }
