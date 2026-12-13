@@ -270,25 +270,35 @@ function showHeroText() {
   let driftMax = 90;                   // 최대 거리(px): 표지 아래 남은 자리의 0.8배(measure에서 계산)
   const PULL = 48, PULL_SPAN = 180;    // 그림이 다 가려질 무렵 글씨를 살짝 위로 당겨 올리는 거리와 그 스크롤 구간(px)
   let artEnd = 0;                      // 그림 아래 끝이 화면 위로 다 올라가는 스크롤 위치
-  const SPAN = 150, GAP = 45;          // 한 줄이 다 떠오르는 스크롤 거리, 줄 사이 거리(px)
+  // 서문 진행도가 이 값에 이르면 표지 글씨가 다 사라집니다(0.6 → 1.1배 빠르게).
+  const FADE_OUT = 0.6 / 1.1;
   let starts = null;
+  const ramp = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v);
+  // 스크롤 위치 y에서 글씨 묶음이 내려와 있는 거리(서문 쪽 페이드아웃 몫은 빼고).
+  const driftAt = (y) => Math.min(Math.min(y, artEnd) * DRIFT, driftMax) - PULL * ramp((y - artEnd * 0.85) / PULL_SPAN);
+  let ruleFrom = 0, ruleTo = 1;
   const measure = () => {
-    // 화면 높이의 5분의 1만큼 스크롤한 뒤부터, 각 줄이 화면 아래에서 5분의 1쯤 올라온 자리에서 페이드인이 시작됩니다.
+    // 부제는 그림이 위로 반쯤 가려졌을 때 떠오르기 시작하고, 부제가 화면 가운데에 올 때까지
+    // 기간·장소·버튼이 차례로 다 떠오른 뒤 초록 선까지 다 그어집니다.
     copyBlock.style.transform = moreBlock.style.transform = "";
     const vh = window.innerHeight;
-    const last = moreItems[moreItems.length - 1].getBoundingClientRect().bottom;
-    driftMax = Math.max(60, (hero.getBoundingClientRect().bottom - last - 40) * 0.8);
+    const lastEl = moreItems[moreItems.length - 1].getBoundingClientRect().bottom;
+    driftMax = Math.max(60, (hero.getBoundingClientRect().bottom - lastEl - 40) * 0.8);
     artEnd = document.querySelector(".hero-art").getBoundingClientRect().bottom + window.scrollY;
-    let prev = -Infinity;
-    starts = moreItems.map((el) => {
-      const top = el.getBoundingClientRect().top + window.scrollY;
-      // 부제는 그림이 거의 다 가려진 뒤에야 떠오르기 시작합니다.
-      const s = Math.max(vh * 0.2, artEnd * 0.92, top - vh * 0.8, prev + GAP);
-      prev = s;
-      return s;
-    });
+    const sub = moreItems[0].getBoundingClientRect();
+    const subMid = sub.top + window.scrollY + sub.height / 2;
+    let center = artEnd;   // 부제 가운데가 화면 가운데에 오는 스크롤 위치
+    for (let y = 0; y < subMid + vh; y += 4) {
+      if (subMid - y + driftAt(y) <= vh / 2) { center = y; break; }
+    }
+    const from = artEnd * 0.5;
+    const span = Math.max(120, center - from);
+    starts = moreItems.map((el, i) => from + span * i * 0.15);
+    itemSpan = span * 0.35;
+    ruleFrom = from + span * 0.82;
+    ruleTo = from + span;
   };
-  const ramp = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v);
+  let itemSpan = 150;
   let last = -1;
   const onScroll = () => {
     const y = window.scrollY;
@@ -298,20 +308,20 @@ function showHeroText() {
     // 따라 내려오다가, 그림이 다 가려질 무렵 살짝 위로 당겨 올라갑니다.
     let shift = 0, fade = 0;
     if (!still) {
-      shift = Math.min(Math.min(y, artEnd) * DRIFT, driftMax) - PULL * ramp((y - artEnd * 0.85) / PULL_SPAN);
+      shift = driftAt(y);
       // 서문 제목이 나타나기 시작하면, 표지 글씨는 위로 올라가며 흐려집니다(스크롤을 되돌리면 다시 나타남).
-      fade = ramp(statementProgress() / 0.6);   // 서문 글이 가운데에 오기 전에 다 사라집니다.
+      fade = ramp(statementProgress() / FADE_OUT);
       shift -= fade * 60;
     }
     copyBlock.style.transform = moreBlock.style.transform = shift ? `translateY(${shift.toFixed(1)}px)` : "";
     copyBlock.style.opacity = moreBlock.style.opacity = fade ? (1 - fade).toFixed(3) : "";
     moreItems.forEach((el, i) => {
-      const t = still ? 1 : ramp((y - starts[i]) / SPAN);
+      const t = still ? 1 : ramp((y - starts[i]) / itemSpan);
       el.style.opacity = t.toFixed(3);
       el.style.filter = t > 0 && t < 1 ? `blur(${((1 - t) * 4).toFixed(2)}px)` : "";
     });
     if (rule) {
-      const t = still ? 1 : ramp((y - starts[0] - SPAN - 20) / 70);
+      const t = still ? 1 : ramp((y - ruleFrom) / (ruleTo - ruleFrom));
       rule.style.opacity = t > 0 ? "1" : "0";
       rule.style.transform = `scaleX(${t.toFixed(3)})`;
     }
@@ -900,12 +910,12 @@ if (statementWash) {
     const p = Math.max(0, Math.min(1, (vh - rect.top) / (vh * 0.95)));
     paint(reduceMotion.matches ? 1 : p);
     // 서문 진행도 P: 서문 제목이 화면 아래 3분의 1 지점에 닿을 때 0, 서문 글이 화면 가운데에 올 때 1.
-    // 제목은 P 0~0.22 동안 번지듯 나타나고, 본문은 P 0.25~1 동안 한 줄씩 차례로 드러납니다.
+    // 제목은 P 0~0.275 동안 번지듯 나타나고, 본문은 표지 글씨가 다 사라진 뒤(P 0.55)부터 1까지 한 줄씩 차례로 드러납니다.
     const P = statementProgress();
     lines.forEach((el, i) => {
       const t = reduceMotion.matches ? 1 : i === 0
-        ? Math.max(0, Math.min(1, P / 0.22))
-        : Math.max(0, Math.min(1, (P - 0.25 - (i - 1) * 0.095) / 0.18));
+        ? Math.max(0, Math.min(1, P / 0.275))
+        : Math.max(0, Math.min(1, (P - 0.55 - (i - 1) * 0.055) / 0.12));
       const v = t.toFixed(2);
       if (lineT[i] === v) return;   // 바뀐 줄만 다시 칠합니다.
       lineT[i] = v;
