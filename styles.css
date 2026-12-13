@@ -250,6 +250,9 @@ a { color: inherit; text-decoration: none; }
   width: 100%;
   height: 100%;
   pointer-events: none;
+  /* 물감 자국과 하얀 자리의 경계가 또렷하지 않도록 넓게 흐립니다. */
+  filter: blur(16px);
+  transform: scale(1.06);
   /* 위끝은 표지 쪽으로 옅게 사라지게 해, 두 칸이 경계 없이 이어집니다. */
   -webkit-mask-image: linear-gradient(transparent, #000 16%, #000 90%, transparent);
   mask-image: linear-gradient(transparent, #000 16%, #000 90%, transparent);

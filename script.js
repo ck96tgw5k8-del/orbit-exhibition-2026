@@ -793,19 +793,19 @@ if (statementWash) {
           if (q < 1) f[d.c] += (1 - q) * (1 - q);
         }
         const sum = f[0] + f[1] + f[2];
-        const paint = smooth((sum * grain[i] - 0.1) / 0.6);
-        const white = smooth((field(reserve, dx, dy, growWhite) * (2 - grain[i]) - 0.12) / 0.55);
+        const paint = smooth((sum * grain[i] - 0.02) / 1.15);
+        const white = smooth((field(reserve, dx, dy, growWhite) * (2 - grain[i]) - 0.02) / 1.1);
         let rr = PAPER[0], gg = PAPER[1], bb = PAPER[2];
         if (sum > 0) {
           rr = (cols[0][0] * f[0] + cols[1][0] * f[1] + cols[2][0] * f[2]) / sum;
           gg = (cols[0][1] * f[0] + cols[1][1] * f[1] + cols[2][1] * f[2]) / sum;
           bb = (cols[0][2] * f[0] + cols[1][2] * f[1] + cols[2][2] * f[2]) / sum;
         }
-        // 물감 위로 하얀 자리가 번져 덮습니다.
+        // 물감 위로 하얀 자리가 흐릿하게 번져 덮습니다(경계가 드러나지 않게).
         px[i * 4] = Math.round(rr + (PAPER[0] - rr) * white);
         px[i * 4 + 1] = Math.round(gg + (PAPER[1] - gg) * white);
         px[i * 4 + 2] = Math.round(bb + (PAPER[2] - bb) * white);
-        px[i * 4 + 3] = Math.round(Math.max(paint * 205 * (1 - white), white * 235));
+        px[i * 4 + 3] = Math.round(Math.max(paint * 185 * (1 - 0.92 * white), white * 150));
       }
     }
     wctx.putImageData(data, 0, 0);
