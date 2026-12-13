@@ -824,10 +824,9 @@ if (statementWash) {
     // 서문 칸 위끝이 화면 아래에 닿을 때 0, 칸이 화면을 거의 채울 때 1
     const p = Math.max(0, Math.min(1, (vh - rect.top) / (vh * 0.95)));
     paint(reduceMotion.matches ? 1 : p);
-    const q = Math.max(0, Math.min(1, (vh - rect.top) / (vh * 1.35)));
     lines.forEach((el, i) => {
-      // 글줄은 배경보다 1.35배 긴 스크롤 거리에 걸쳐 천천히 드러납니다.
-      const t = reduceMotion.matches ? 1 : Math.max(0, Math.min(1, (q - 0.32 - i * 0.075) / 0.16));
+      // 줄마다 화면 아래 90% 높이에 닿으면 드러나기 시작해, 화면 높이의 24%만큼 스크롤하는 동안 다 드러납니다.
+      const t = reduceMotion.matches ? 1 : Math.max(0, Math.min(1, (vh * 0.9 - el.getBoundingClientRect().top) / (vh * 0.24)));
       const v = t.toFixed(2);
       if (lineT[i] === v) return;   // 바뀐 줄만 다시 칠합니다.
       lineT[i] = v;
