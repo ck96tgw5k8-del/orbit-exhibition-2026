@@ -192,7 +192,7 @@ a { color: inherit; text-decoration: none; }
 .hero-line { display: inline-block; white-space: nowrap; }
 .hero .is-in:not(.hero-rule) { animation: ink-in 1.7s cubic-bezier(.25,.6,.25,1) var(--d, 0s) both; }
 /* 부제 아래 글씨는 스크롤에 맞춰 조금 더 빠르게 */
-.hero-more .is-in:not(.hero-rule) { animation-duration: .85s; }
+.hero-more .is-in:not(.hero-rule) { animation-duration: 1.6s; }
 .hero-eyebrow.is-in, .hero-line.is-in { animation-duration: 2.3s; }
 .hero-rule.is-in { animation: draw-rule .6s cubic-bezier(.5,0,.2,1) var(--d, 0s) both; }
 

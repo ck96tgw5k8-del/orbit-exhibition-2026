@@ -259,10 +259,10 @@ function showHeroText() {
   titleItems.forEach((el) => io.observe(el));
 
   // 부제부터: 첫 화면에서는 숨어 있다가, 스크롤을 시작하면 화면에 들어온 줄만 빠르게 떠오릅니다.
-  // 초록 선은 부제가 다 떠오르고 0.2초 뒤에 쭉 그어집니다.
+  // 초록 선은 부제가 다 떠오르고 0.8초 뒤에 쭉 그어집니다.
   const moreItems = [...hero.querySelectorAll(".subtitle, .meta-line, .hero-more .primary-button")];
   const rule = hero.querySelector(".hero-rule");
-  const STEP = 0.12, FADE = 0.85;
+  const STEP = 0.3, FADE = 1.6;
   const moreIo = new IntersectionObserver((entries) => {
     const entering = entries.filter((e) => e.isIntersecting).map((e) => e.target)
       .sort((a, b) => moreItems.indexOf(a) - moreItems.indexOf(b));
@@ -271,7 +271,7 @@ function showHeroText() {
       el.style.setProperty("--d", `${(i * STEP).toFixed(2)}s`);
       el.classList.add("is-in");
       if (rule && el.classList.contains("subtitle")) {
-        rule.style.setProperty("--d", `${(i * STEP + FADE + 0.2).toFixed(2)}s`);
+        rule.style.setProperty("--d", `${(i * STEP + FADE + 0.8).toFixed(2)}s`);
         rule.classList.add("is-in");
       }
     });
@@ -830,8 +830,10 @@ if (statementWash) {
     // 서문 칸 위끝이 화면 아래에 닿을 때 0, 칸이 화면을 거의 채울 때 1
     const p = Math.max(0, Math.min(1, (vh - rect.top) / (vh * 0.95)));
     paint(reduceMotion.matches ? 1 : p);
+    const q = Math.max(0, Math.min(1, (vh - rect.top) / (vh * 1.35)));
     lines.forEach((el, i) => {
-      const t = reduceMotion.matches ? 1 : Math.max(0, Math.min(1, (p - 0.32 - i * 0.075) / 0.16));
+      // 글줄은 배경보다 1.35배 긴 스크롤 거리에 걸쳐 천천히 드러납니다.
+      const t = reduceMotion.matches ? 1 : Math.max(0, Math.min(1, (q - 0.32 - i * 0.075) / 0.16));
       const v = t.toFixed(2);
       if (lineT[i] === v) return;   // 바뀐 줄만 다시 칠합니다.
       lineT[i] = v;
