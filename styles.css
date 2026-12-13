@@ -56,7 +56,6 @@ a { color: inherit; text-decoration: none; }
   align-items: center;
   overflow: hidden;
 }
-.hero { position: relative; }
 .hero-copy { position: relative; z-index: 2; }
 
 .eyebrow, .section-label {
@@ -87,17 +86,15 @@ a { color: inherit; text-decoration: none; }
   font-family: "Gowun Batang", "Batang", serif;
   font-size: clamp(26px, 3.2vw, 40px);
   letter-spacing: -.02em;
-  color: var(--hero-accent, var(--bark));
-  transition: color 1.2s ease;
+  color: var(--bark);
 }
 .hero-rule {
   display: block;
   width: 80px;
   height: 2px;
   margin: 30px 0 26px;
-  background: var(--hero-accent, var(--sage));
+  background: var(--sage);
   transform-origin: left center;
-  transition: background-color 1.2s ease;
 }
 .hero-meta {
   margin: 0 0 34px;
@@ -335,8 +332,11 @@ dialog {
   box-shadow: 0 24px 80px #0004;
 }
 dialog::backdrop { background: var(--art-backdrop, #1d1d1abb); backdrop-filter: blur(8px); transition: background-color .9s ease; }
-dialog { background: var(--art-tint, #f8f5ed); transition: background-color .9s ease; overflow: hidden; }
+dialog { background: var(--art-bg, #f8f5ed); transition: background-color .9s ease; overflow: hidden; }
 dialog .section-label { color: var(--art-accent, var(--ink)); transition: color .9s ease; }
+dialog h2 { color: var(--art-title, var(--ink)); transition: color .9s ease; }
+dialog #dialog-description { color: var(--art-title, var(--ink)); transition: color .9s ease; }
+dialog .filename, dialog .artist-works p { color: var(--art-muted, #77736a); border-color: currentColor; transition: color .9s ease; }
 dialog[open] { display: grid; grid-template-columns: 55% 45%; }
 .dialog-close { position: absolute; right: 16px; top: 12px; z-index: 2; width: 40px; height: 40px; border: 0; background: #fff; border-radius: 50%; font-size: 24px; cursor: pointer; }
 .dialog-art { min-height: 520px; height: 100%; min-width: 0; }
@@ -349,9 +349,26 @@ dialog[open] { display: grid; grid-template-columns: 55% 45%; }
   overscroll-behavior-x: contain;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
+  /* 양옆 그림은 가장자리로 갈수록 사라집니다. */
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 13%, #000 87%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 13%, #000 87%, transparent);
+  padding-inline: 13%;
+  scroll-padding-inline: 13%;
 }
+dialog:not(.has-many) .work-track { -webkit-mask-image: none; mask-image: none; padding-inline: 0; }
 .work-track::-webkit-scrollbar { display: none; }
-.work-slide { flex: 0 0 100%; margin: 0; scroll-snap-align: center; scroll-snap-stop: always; display: grid; place-items: center; padding: 18px; }
+.work-slide {
+  flex: 0 0 100%;
+  margin: 0;
+  scroll-snap-align: center;
+  display: grid;
+  place-items: center;
+  padding: 18px 6px;
+  opacity: .42;
+  transform: scale(.9);
+  transition: opacity .45s ease, transform .55s cubic-bezier(.2,.7,.2,1);
+}
+.work-slide.is-center { opacity: 1; transform: scale(1); }
 .work-slide img { width: 100%; height: 100%; display: block; object-fit: contain; filter: drop-shadow(0 10px 24px #0003); animation: art-fade .6s ease both; }
 .work-dots { position: absolute; left: 0; right: 0; bottom: 10px; display: flex; justify-content: center; gap: 4px; }
 .work-dots button { width: 22px; height: 22px; padding: 0; border: 0; background: transparent; cursor: pointer; display: grid; place-items: center; }
@@ -397,43 +414,7 @@ dialog.has-many .work-nav { display: block; }
 }
 
 
-/* 「색을 담다」: 작품을 녹여 만든 분위기 그림이 아래에서부터 차오르고, 천천히 일렁입니다. */
-@property --fill {
-  syntax: "<percentage>";
-  inherits: false;
-  initial-value: -40%;
-}
-.mood { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
-.mood-layer {
-  position: absolute;
-  inset: -18%;
-  background-size: cover;
-  background-position: center;
-  --fill: -40%;
-  /* 물이 그릇에 담기듯, 부드러운 수면이 아래에서 위로 올라옵니다. */
-  -webkit-mask-image: linear-gradient(to top, #000 var(--fill), #0008 calc(var(--fill) + 14%), transparent calc(var(--fill) + 34%));
-  mask-image: linear-gradient(to top, #000 var(--fill), #0008 calc(var(--fill) + 14%), transparent calc(var(--fill) + 34%));
-  transition: --fill 3s cubic-bezier(.45,.05,.2,1);
-  animation: mood-drift 26s ease-in-out infinite alternate;
-  will-change: transform;
-}
-.mood-layer.is-filled { --fill: 100%; }
-/* 작품의 주된 색으로 엷게 덮어 글자가 잘 읽히게 합니다. */
-.mood-layer::after { content: ""; position: absolute; inset: 0; background: var(--veil); opacity: var(--veil-opacity, .5); }
-@keyframes mood-drift {
-  0% { transform: scale(1) translate(0, 0); }
-  50% { transform: scale(1.08) translate(2.5%, -2%); }
-  100% { transform: scale(1.04) translate(-2%, 1.5%); }
-}
-
-.hero-mood { --veil-opacity: .58; }
-.hero-art { z-index: 1; }
-
-.artist-meta { position: relative; overflow: hidden; }
-.artist-meta > :not(.mood) { position: relative; z-index: 1; }
-.artist-meta .mood { --veil-opacity: .42; }
-
-.dialog-mood { --veil-opacity: .52; }
+/* 「색을 담다」: 작가 상세 화면은 작품에서 뽑은 단색으로 물듭니다. */
 .dialog-art, .dialog-copy { position: relative; z-index: 1; }
 
 @media (max-width: 780px) {
@@ -476,7 +457,7 @@ dialog.has-many .work-nav { display: block; }
   dialog[open] { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); height: min(88vh, 720px); max-height: 88vh; overflow: hidden; }
   dialog { max-height: 88vh; }
   .dialog-art { min-height: 0; height: 44vh; max-height: 380px; }
-  .work-slide { padding: 14px 14px 30px; }
+  .work-slide { padding: 14px 4px 30px; }
   /* 휴대폰은 손가락으로 넘기므로 화살표를 숨깁니다. */
   dialog.has-many .work-nav { display: none; }
   .dialog-copy { padding: 22px 22px 24px; overflow-y: auto; }
