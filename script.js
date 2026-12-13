@@ -258,93 +258,70 @@ function showHeroText() {
   }, { threshold: 0.35 });
   titleItems.forEach((el) => io.observe(el));
 
-  // 스크롤에 맞춰 움직이는 표지 글씨
-  // - 제목과 그 아래 글씨 묶음은 그림보다 천천히 올라가, 스크롤할수록 아래로 내려오는 듯 보입니다.
-  // - 부제부터는 첫 화면에서 숨어 있다가, 스크롤을 시작하면 각 줄이 화면에 보이기 시작하는 자리에서부터
-  //   스크롤한 만큼 페이드인됩니다(위에서부터 차례로). 초록 선은 부제가 다 떠오른 뒤 이어서 그어집니다.
+  // 표지 글씨의 움직임
+  // - 제목 묶음은 스크롤을 따라 천천히 내려오는데, 스크롤 위치에 바로 붙지 않고 물에 뜬 듯
+  //   부드럽게 뒤따라가 멈춥니다(스크롤을 빠르게 내려도 끊기지 않게).
+  // - 부제부터는 스크롤 위치에 묶지 않고, 그림이 반쯤 가려지면 시간에 맞춰 위에서부터 차례로
+  //   천천히 떠오릅니다. 초록 선은 부제가 다 떠오른 뒤 그어집니다.
+  // - 서문 제목이 나타나면 표지 글씨는 천천히 위로 흐려지고, 되돌아가면 다시 나타납니다.
   const copyBlock = hero.querySelector(".hero-copy");
   const moreBlock = hero.querySelector(".hero-more");
   const moreItems = [...hero.querySelectorAll(".subtitle, .meta-line, .hero-more .primary-button")];
   const rule = hero.querySelector(".hero-rule");
+  const STEP = 0.6, FADE = 2.2;   // 줄 사이 간격(초), 한 줄이 떠오르는 시간(초)
+  const revealMore = () => {
+    moreItems.forEach((el, i) => {
+      el.style.setProperty("--d", `${(i * STEP).toFixed(2)}s`);
+      el.classList.add("is-in");
+    });
+    if (rule) {
+      rule.style.setProperty("--d", `${(FADE * 0.8).toFixed(2)}s`);
+      rule.classList.add("is-in");
+    }
+  };
+  // PC: 스크롤과 상관없이, 제목에 이어 차례로 떠오릅니다.
+  if (window.matchMedia("(min-width: 781px)").matches) {
+    setTimeout(revealMore, 1200);
+    return;
+  }
+
   const DRIFT = 0.53;                  // 글씨가 스크롤을 따라 내려오는 비율
-  let driftMax = 90;                   // 최대 거리(px): 표지 아래 남은 자리의 0.8배(measure에서 계산)
-  const PULL = 48, PULL_SPAN = 180;    // 그림이 다 가려질 무렵 글씨를 살짝 위로 당겨 올리는 거리와 그 스크롤 구간(px)
-  let artEnd = 0;                      // 그림 아래 끝이 화면 위로 다 올라가는 스크롤 위치
-  // 서문 진행도가 이 값에 이르면 표지 글씨가 다 사라집니다(0.6 → 1.1배 빠르게).
-  const FADE_OUT = 0.6 / 1.1;
-  let starts = null;
+  let driftMax = 90;
+  const PULL = 48, PULL_SPAN = 180;
+  let artEnd = 0;
   const ramp = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v);
-  // 스크롤 위치 y에서 글씨 묶음이 내려와 있는 거리(서문 쪽 페이드아웃 몫은 빼고).
   const driftAt = (y) => Math.min(Math.min(y, artEnd) * DRIFT, driftMax) - PULL * ramp((y - artEnd * 0.85) / PULL_SPAN);
-  let ruleFrom = 0, ruleTo = 1;
   const measure = () => {
-    // 부제는 그림이 위로 반쯤 가려졌을 때 떠오르기 시작하고, 부제가 화면 가운데에 올 때까지
-    // 기간·장소·버튼이 차례로 다 떠오른 뒤 초록 선까지 다 그어집니다.
     copyBlock.style.transform = moreBlock.style.transform = "";
-    const vh = window.innerHeight;
     const lastEl = moreItems[moreItems.length - 1].getBoundingClientRect().bottom;
     driftMax = Math.max(60, (hero.getBoundingClientRect().bottom - lastEl - 40) * 0.8);
     artEnd = document.querySelector(".hero-art").getBoundingClientRect().bottom + window.scrollY;
-    const sub = moreItems[0].getBoundingClientRect();
-    const subMid = sub.top + window.scrollY + sub.height / 2;
-    let center = artEnd;   // 부제 가운데가 화면 가운데에 오는 스크롤 위치
-    for (let y = 0; y < subMid + vh; y += 4) {
-      if (subMid - y + driftAt(y) <= vh / 2) { center = y; break; }
-    }
-    const from = artEnd * 0.5;
-    const span = Math.max(120, center - from);
-    starts = moreItems.map((el, i) => from + span * i * 0.15);
-    itemSpan = span * 0.35;
-    ruleFrom = from + span * 0.82;
-    ruleTo = from + span;
   };
-  let itemSpan = 150;
-  let last = -1;
-  const onScroll = () => {
-    const y = window.scrollY;
-    if (y === last) return;
-    last = y;
-    const still = reduceMotion.matches;
-    // 따라 내려오다가, 그림이 다 가려질 무렵 살짝 위로 당겨 올라갑니다.
-    let shift = 0, fade = 0;
-    if (!still) {
-      shift = driftAt(y);
-      // 서문 제목이 나타나기 시작하면, 표지 글씨는 위로 올라가며 흐려집니다(스크롤을 되돌리면 다시 나타남).
-      fade = ramp(statementProgress() / FADE_OUT);
-      shift -= fade * 60;
-    }
-    copyBlock.style.transform = moreBlock.style.transform = shift ? `translateY(${shift.toFixed(1)}px)` : "";
-    copyBlock.style.opacity = moreBlock.style.opacity = fade ? (1 - fade).toFixed(3) : "";
-    moreItems.forEach((el, i) => {
-      const t = still ? 1 : ramp((y - starts[i]) / itemSpan);
-      el.style.opacity = t.toFixed(3);
-      el.style.filter = t > 0 && t < 1 ? `blur(${((1 - t) * 4).toFixed(2)}px)` : "";
-    });
-    if (rule) {
-      const t = still ? 1 : ramp((y - ruleFrom) / (ruleTo - ruleFrom));
-      rule.style.opacity = t > 0 ? "1" : "0";
-      rule.style.transform = `scaleX(${t.toFixed(3)})`;
-    }
-  };
-  // PC: 스크롤과 상관없이, 제목에 이어 부제 → 초록 선 → 기간 → 장소 → 버튼 순으로 차례로 떠오릅니다.
-  if (window.matchMedia("(min-width: 781px)").matches) {
-    const STEP = 0.5, FADE = 1.83;
-    setTimeout(() => {
-      moreItems.forEach((el, i) => {
-        el.style.setProperty("--d", `${(i * STEP).toFixed(2)}s`);
-        el.classList.add("is-in");
-      });
-      if (rule) {
-        rule.style.setProperty("--d", `${(FADE + 0.3).toFixed(2)}s`);
-        rule.classList.add("is-in");
-      }
-    }, 1200);
-    return;
-  }
   measure();
-  window.addEventListener("scroll", () => requestAnimationFrame(onScroll), { passive: true });
-  window.addEventListener("resize", () => { measure(); last = -1; onScroll(); });
-  onScroll();
+  if (reduceMotion.matches) { revealMore(); return; }
+
+  copyBlock.style.transition = moreBlock.style.transition = "opacity 1.6s cubic-bezier(.33,0,.2,1)";
+  let shown = false, faded = false, cur = 0, running = false, lastT = 0;
+  const frame = (now) => {
+    const dt = Math.min(0.05, (now - (lastT || now)) / 1000);
+    lastT = now;
+    const y = window.scrollY;
+    if (!shown && y > artEnd * 0.5) { shown = true; revealMore(); }
+    const P = statementProgress();
+    if (!faded && P > 0.22) { faded = true; copyBlock.style.opacity = moreBlock.style.opacity = "0"; }
+    else if (faded && P < 0.12) { faded = false; copyBlock.style.opacity = moreBlock.style.opacity = ""; }
+    const target = driftAt(y) - (faded ? 60 : 0);
+    // 목표 위치로 부드럽게 다가갑니다(약 0.5초에 걸쳐 따라붙음).
+    cur += (target - cur) * (1 - Math.exp(-dt * 5));
+    if (Math.abs(target - cur) < 0.2) cur = target;
+    copyBlock.style.transform = moreBlock.style.transform = cur ? `translate3d(0,${cur.toFixed(2)}px,0)` : "";
+    if (cur !== target) requestAnimationFrame(frame);
+    else { running = false; lastT = 0; }
+  };
+  const kick = () => { if (!running) { running = true; requestAnimationFrame(frame); } };
+  window.addEventListener("scroll", kick, { passive: true });
+  window.addEventListener("resize", () => { measure(); kick(); });
+  kick();
 }
 
 if (hero && bleedCanvas) {
@@ -901,42 +878,58 @@ if (statementWash) {
     wctx.putImageData(data, 0, 0);
   }
 
-  const lineT = [];
+  // 서문은 스크롤 위치에 바로 묶지 않고, 정해진 자리에 이르면 시간에 맞춰 천천히 나타납니다.
+  // - 물감 번짐(p)은 스크롤을 부드럽게 뒤따라갑니다.
+  // - 제목: 서문 제목이 화면 아래 3분의 1 지점에 오면 2.4초 동안 번지듯 또렷해집니다.
+  // - 본문: 조금 더 올라오면(진행도 0.45), 뒤 배경이 밝아지는 것과 함께 3초 동안
+  //   아래에서 살짝 당겨 올라오며 나타납니다. 스크롤을 되돌리면 천천히 다시 사라집니다.
+  const title = lines[0];
   const body = about.querySelector(".statement");
-  let bodyT = "";
-  let ticking = false;
-  function update() {
-    ticking = false;
+  const TITLE_IN = 2.4, BODY_IN = 3.0, OUT = 1.2;
+  let pNow = 0, tNow = 0, bNow = 0, titleOn = false, bodyOn = false;
+  let running = false, lastT = 0, lastTitle = "", lastBody = "";
+  const easeOut = (v) => 1 - (1 - v) ** 3;
+  const easeInOut = (v) => (v < 0.5 ? 4 * v * v * v : 1 - (-2 * v + 2) ** 3 / 2);
+  function frame(now) {
+    const dt = Math.min(0.05, (now - (lastT || now)) / 1000);
+    lastT = now;
     const rect = about.getBoundingClientRect();
     const vh = window.innerHeight;
-    if (rect.bottom < 0 || rect.top > vh) return;
-    // 서문 칸 위끝이 화면 아래에 닿을 때 0, 칸이 화면을 거의 채울 때 1
-    const p = Math.max(0, Math.min(1, (vh - rect.top) / (vh * 0.95)));
-    // 서문 진행도 P: 서문 제목이 화면 아래 3분의 1 지점에 닿을 때 0, 서문 글이 화면 가운데에 올 때 1.
-    // 제목은 P 0~0.275 동안 번지듯 나타나고, 본문은 P 0.65~1 동안 뒤 배경이 밝아지는 것과 함께
-    // 한 덩어리로 아래에서 살짝 당겨 올라오며 나타나, 가운데에 오면 온전히 보입니다.
-    const P = reduceMotion.matches ? 1 : statementProgress();
-    const B = Math.max(0, Math.min(1, (P - 0.65) / 0.35));
-    const eB = 1 - (1 - B) * (1 - B);
-    paint(reduceMotion.matches ? 1 : p, B);
-    const bv = eB.toFixed(3);
-    if (bodyT !== bv) {
-      bodyT = bv;
-      body.style.opacity = bv;
-      body.style.transform = eB < 1 ? `translateY(${((1 - eB) * 32).toFixed(1)}px)` : "";
+    const pTarget = Math.max(0, Math.min(1, (vh - rect.top) / (vh * 0.95)));
+    const P = statementProgress();
+    if (P > 0.02) titleOn = true; else if (P <= 0) titleOn = false;
+    if (P > 0.45 && tNow > 0.4) bodyOn = true; else if (P < 0.2) bodyOn = false;
+    pNow += (pTarget - pNow) * (1 - Math.exp(-dt * 3));
+    if (Math.abs(pTarget - pNow) < 0.002) pNow = pTarget;
+    tNow = titleOn ? Math.min(1, tNow + dt / TITLE_IN) : Math.max(0, tNow - dt / OUT);
+    bNow = bodyOn ? Math.min(1, bNow + dt / BODY_IN) : Math.max(0, bNow - dt / OUT);
+    const eB = easeOut(bNow);
+    if (rect.bottom > -vh && rect.top < vh * 2) paint(pNow, easeInOut(bNow));
+    const tv = easeInOut(tNow).toFixed(3);
+    if (tv !== lastTitle) {
+      lastTitle = tv;
+      title.style.setProperty("--t", tv);
+      title.classList.toggle("is-clear", tNow >= 1);
     }
-    lines.forEach((el, i) => {
-      const t = i === 0 ? Math.max(0, Math.min(1, P / 0.275)) : 1;
-      const v = t.toFixed(2);
-      if (lineT[i] === v) return;   // 바뀐 줄만 다시 칠합니다.
-      lineT[i] = v;
-      el.style.setProperty("--t", v);
-      el.classList.toggle("is-clear", t >= 1);
-    });
+    const bv = eB.toFixed(3);
+    if (bv !== lastBody) {
+      lastBody = bv;
+      body.style.opacity = bv;
+      body.style.transform = eB < 1 ? `translate3d(0,${((1 - eB) * 36).toFixed(1)}px,0)` : "";
+    }
+    const done = pNow === pTarget && tNow === (titleOn ? 1 : 0) && bNow === (bodyOn ? 1 : 0);
+    if (done) { running = false; lastT = 0; } else requestAnimationFrame(frame);
   }
-  window.addEventListener("scroll", () => {
-    if (!ticking) { ticking = true; requestAnimationFrame(update); }
-  }, { passive: true });
-  window.addEventListener("resize", () => { W = 0; update(); });
-  update();
+  const kick = () => { if (!running) { running = true; requestAnimationFrame(frame); } };
+  lines.slice(1).forEach((el) => { el.style.setProperty("--t", "1"); el.classList.add("is-clear"); });
+  if (reduceMotion.matches) {
+    paint(1, 1);
+    title.style.setProperty("--t", "1");
+    title.classList.add("is-clear");
+  } else {
+    body.style.opacity = "0";
+    window.addEventListener("scroll", kick, { passive: true });
+    window.addEventListener("resize", () => { W = 0; drawnAt = -1; kick(); });
+    kick();
+  }
 }
