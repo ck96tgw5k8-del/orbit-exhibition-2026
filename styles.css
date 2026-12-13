@@ -522,19 +522,23 @@ dialog:not(.has-many) .ring-nav, dialog:not(.has-many) .ring-dots { display: non
   /* 폰 첫 화면: 그림이 화면 위쪽을 가득 채우며 번지고, 글씨는 그 아래 물감 얼룩 위에 놓입니다. */
   .topbar { position: absolute; left: 0; right: 0; top: 0; text-shadow: 0 0 8px var(--paper), 0 0 3px var(--paper); }
   .brand-mark { background: rgb(244 241 232 / .7); }
-  .hero { min-height: auto; display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0 0 64px; }
+  /* 표지 = 그림 + 한 화면 높이. 그림이 스크롤로 다 가려질 때까지 서문은 화면에 들어오지 않습니다. */
+  .hero { min-height: calc(max(280px, (100svh - 236px) * .9) + 100svh); display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; }
   /* 첫 화면: 그림 + "제3회 오르빛 회원전"까지 한 화면에 꼭 맞게 */
   .hero-art { order: -1; width: 100%; aspect-ratio: auto; height: max(280px, calc((100svh - 236px) * .9)); max-height: none; }
   /* 글씨는 왼쪽 정렬, 그림 아래 번진 가장자리에 한 줄쯤 올라가 걸칩니다. */
   .hero-copy, .hero-more { align-self: stretch; }
   .hero-copy { padding: 0 20px; margin-top: -24px; }
-  .hero-more { padding: 22px 20px 0; }
+  /* 제목 아래 남은 자리에 부제·바·기간·장소·버튼을 넉넉한 간격으로 가운데 맞춰 놓습니다. */
+  .hero-more { flex: 1; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 28px 20px 14svh; }
   .hero-eyebrow { margin-bottom: 14px; }
   .hero h1 { font-size: clamp(44px, 13vw, 58px); line-height: 1.25; letter-spacing: -.035em; }
   /* 폰 부제: 크기·굵기 1.5배 */
   .subtitle { font-size: clamp(36px, 10.5vw, 44px); font-weight: 700; }
-  .hero-rule { margin: 22px 0 20px; }
-  .hero-meta { margin-bottom: 26px; }
+  .hero-rule { margin: 34px 0 38px; }
+  .hero-meta { margin: 0; line-height: 1.8; }
+  .meta-line + .meta-line { margin-top: 12px; }
+  .hero-more .primary-button { margin-top: 52px; }
   .hero-caption { font-size: 12px; top: auto; bottom: 6px; left: auto; right: 20px; text-shadow: 0 0 6px var(--paper), 0 0 2px var(--paper); }
   .hero-wash i:nth-child(1) { width: 70%; left: -22%; bottom: 6%; }
   .hero-wash i:nth-child(2) { width: 52%; left: 34%; bottom: 30%; }
