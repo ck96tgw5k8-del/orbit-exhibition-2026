@@ -270,13 +270,13 @@ function showHeroText() {
   const SPAN = 150, GAP = 45;          // 한 줄이 다 떠오르는 스크롤 거리, 줄 사이 거리(px)
   let starts = null;
   const measure = () => {
-    // 각 줄이 화면 아래 90% 높이에 닿는 스크롤 위치. 이미 보이는 줄은 스크롤을 시작하자마자부터.
+    // 화면 높이의 5분의 1만큼 스크롤한 뒤부터, 각 줄이 화면 아래에서 5분의 1쯤 올라온 자리에서 페이드인이 시작됩니다.
     copyBlock.style.transform = moreBlock.style.transform = "";
     const vh = window.innerHeight;
     let prev = -Infinity;
     starts = moreItems.map((el) => {
       const top = el.getBoundingClientRect().top + window.scrollY;
-      const s = Math.max(8, top - vh * 0.9, prev + GAP);
+      const s = Math.max(vh * 0.2, top - vh * 0.8, prev + GAP);
       prev = s;
       return s;
     });
