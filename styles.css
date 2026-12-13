@@ -54,11 +54,27 @@ a { color: inherit; text-decoration: none; }
   grid-template-columns: minmax(0, 44%) minmax(0, 56%);
   gap: 48px;
   align-items: center;
-  overflow: hidden;
+  overflow-x: clip;
+  overflow-y: visible;
   position: relative;
 }
 .hero-copy { position: relative; z-index: 2; }
 .hero-art { z-index: 1; }
+
+/* 페이지 전체에 남는 수채 물감 얼룩: 표지와 아래 칸 사이에 경계 없이 같은 색이 이어집니다. */
+.page-wash { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.page-wash i {
+  position: absolute;
+  aspect-ratio: 1;
+  border-radius: 46% 54% 58% 42% / 52% 44% 56% 48%;
+  background: radial-gradient(closest-side, var(--c) 25%, transparent 100%);
+  opacity: .4;
+}
+.page-wash i:nth-child(1) { width: 70vmax; left: -28vmax; top: 8%; --c: var(--wash-1, #cf927d); }
+.page-wash i:nth-child(2) { width: 60vmax; right: -24vmax; top: -12%; --c: var(--wash-3, #9ba78d); }
+.page-wash i:nth-child(3) { width: 50vmax; left: 22%; top: 48%; --c: var(--wash-2, #e9c27a); opacity: .22; }
+.page-wash i:nth-child(4) { width: 64vmax; right: -30vmax; bottom: -20%; --c: var(--wash-1, #cf927d); opacity: .24; }
+.page-wash i:nth-child(5) { width: 46vmax; left: -18vmax; bottom: -16%; --c: var(--wash-3, #9ba78d); opacity: .26; }
 
 /* 그림 뒤로 번지는 작품 색 물감 얼룩. 색은 지금 걸린 작품에서 읽어 옵니다. */
 .hero-wash { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
@@ -66,12 +82,10 @@ a { color: inherit; text-decoration: none; }
   position: absolute;
   aspect-ratio: 1;
   border-radius: 46% 54% 58% 42% / 52% 44% 56% 48%;
-  background-color: var(--wash, var(--petal));
-  -webkit-mask-image: radial-gradient(closest-side, #000 35%, transparent 100%);
-  mask-image: radial-gradient(closest-side, #000 35%, transparent 100%);
+  background: radial-gradient(closest-side, var(--wash, var(--petal)) 30%, transparent 100%);
   opacity: 0;
   transform: scale(.6);
-  transition: background-color 2.4s ease, opacity 2.4s ease, transform 3.2s cubic-bezier(.2,.7,.2,1);
+  transition: opacity 2.4s ease, transform 3.2s cubic-bezier(.2,.7,.2,1);
 }
 .hero.is-open .hero-wash i { opacity: .42; transform: scale(1); }
 .hero-wash i:nth-child(1) { width: 38%; left: -10%; bottom: -8%; --wash: var(--wash-1, #cf927d); }
@@ -179,9 +193,9 @@ a { color: inherit; text-decoration: none; }
 .hero.show-text .primary-button { animation-delay: 1.8s; }
 
 @keyframes ink-in {
-  from { opacity: 0; filter: blur(7px); color: var(--petal); text-shadow: 0 0 16px rgb(207 146 125 / .85); }
-  45% { opacity: .75; filter: blur(2px); }
-  to { opacity: 1; filter: blur(0); text-shadow: 0 0 0 rgb(207 146 125 / 0); }
+  from { opacity: 0; filter: blur(5px); color: var(--petal); }
+  45% { opacity: .75; filter: blur(1.5px); }
+  to { opacity: 1; filter: blur(0); }
 }
 @keyframes draw-rule {
   from { opacity: 1; transform: scaleX(0); }
@@ -203,7 +217,7 @@ a { color: inherit; text-decoration: none; }
 .artist-row.scroll-reveal:nth-child(even) { transition-delay: .08s; }
 
 .section { max-width: 1180px; margin: 0 auto; padding: 100px 28px; }
-.about { border-top: 1px solid #cbd0bf; }
+.about { border-top: 0; }
 .about-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 70px; align-items: center; }
 .about h2, .section-heading h2, .info h2 {
   margin: 0;
@@ -226,7 +240,61 @@ a { color: inherit; text-decoration: none; }
 .statement p { margin: 0 0 12px; }
 .statement .muted { color: #77736a; font-size: 14px; }
 
-.works { background: #e5e7d9; max-width: none; padding-left: max(28px, calc((100% - 1124px) / 2)); padding-right: max(28px, calc((100% - 1124px) / 2)); }
+/* ---------------------------------------------------------------------------
+   전시 서문: 기울이는 카드 (시안 2에서 작품 조각만 뺀 모양)
+   종이 카드 한 장이 떠 있고, 폰을 기울이면(데스크톱은 마우스) 카드가 따라 기웁니다.
+   --------------------------------------------------------------------------- */
+.about { overflow: hidden; }
+.tilt-stage {
+  position: relative;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 20px 0 30px;
+  perspective: 800px;
+}
+.tilt-window {
+  --rx: 0deg;
+  --ry: 0deg;
+  transform: rotateY(var(--ry)) rotateX(var(--rx));
+  will-change: transform;
+}
+.tilt-face {
+  padding: 30px 28px 24px;
+  background: rgb(244 241 232 / .93);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  border-radius: 6px;
+  box-shadow: 0 30px 60px rgb(38 49 38 / .25);
+}
+.tilt-face .section-label { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: .18em; color: var(--leaf); }
+.tilt-face #about-title { margin: 10px 0 14px; font-size: 34px; line-height: 1.3; font-weight: 700; letter-spacing: -.01em; }
+.tilt-face .statement { max-width: none; font-family: "Gowun Batang", "Batang", serif; font-size: 17px; line-height: 1.75; word-break: keep-all; }
+.tilt-face .statement p { margin: 0 0 8px; }
+.tilt-hint[hidden] { display: none; }
+.tilt-hint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 26px auto 0;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 30px;
+  background: rgb(244 241 232 / .9);
+  color: var(--leaf);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tilt-hint b { display: inline-block; width: 14px; height: 22px; border: 2px solid var(--leaf); border-radius: 4px; transform: rotate(var(--phone, 0deg)); }
+@media (max-width: 780px) {
+  .tilt-stage { padding: 10px 14px 10px; }
+  .tilt-face { padding: 26px 24px 22px; }
+  .tilt-face #about-title { font-size: 28px; }
+  .tilt-face .statement { font-size: 15.5px; }
+}
+
+.works { background: transparent; max-width: none; padding-left: max(28px, calc((100% - 1124px) / 2)); padding-right: max(28px, calc((100% - 1124px) / 2)); }
 .section-heading { display: flex; justify-content: space-between; align-items: end; margin-bottom: 36px; }
 .work-count { color: #77736a; }
 .work-count strong { display: block; color: var(--ink); font-family: Georgia, serif; font-size: 42px; line-height: 1; }

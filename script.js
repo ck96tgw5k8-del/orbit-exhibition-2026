@@ -206,7 +206,7 @@ const defaultThemeColor = themeColorMeta ? themeColorMeta.content : "#f3eee6";
 // 스크롤 등장 효과
 // ---------------------------------------------------------------------------
 const revealTargets = document.querySelectorAll(
-  ".about-grid, .artist-row, .info-panel, .qr-panel"
+  ".artist-row, .info-panel, .qr-panel"
 );
 const revealObserver = new IntersectionObserver((entries) => {
   entries.forEach((entry) => {
@@ -220,13 +220,12 @@ revealTargets.forEach((element) => {
 });
 
 // ---------------------------------------------------------------------------
-// 첫 화면: 대표작품이 무작위 순서로 하나씩, 수채 물감처럼 번지며 나타납니다.
-// 번지는 동안에만 SVG 필터를 쓰고, 다 번지면 필터를 떼어 그림만 남깁니다.
+// 첫 화면: 페이지를 열 때 고른 대표작품 하나가 물방울처럼 똑똑 떨어져 번지며 나타납니다.
+// SVG 필터 대신 캔버스에 직접 그려 폰에서도 가볍게 돌아갑니다.
 // ---------------------------------------------------------------------------
 const hero = document.querySelector(".hero");
-const bleedSvg = document.querySelector("#hero-bleed");
+const bleedCanvas = document.querySelector("#hero-bleed");
 const heroCaption = document.querySelector("#hero-caption");
-const SVG_NS = "http://www.w3.org/2000/svg";
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 function preload(src) {
@@ -236,14 +235,8 @@ function preload(src) {
   return (img.decode ? img.decode() : whenLoaded(img)).then(() => img, () => null);
 }
 
-function svgEl(name, attrs) {
-  const el = document.createElementNS(SVG_NS, name);
-  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
-  return el;
-}
-
-if (hero && bleedSvg) {
-  const BLEED = 3600;  // 번지는 데 걸리는 시간
+if (hero && bleedCanvas) {
+  // 설계 좌표(500×425)에서 물방울 자리를 정하고, 실제 화면 크기에 '꽉 채우기'로 맞춥니다.
   const W = 500, H = 425;
   // 페이지를 열 때마다 대표작품 하나를 무작위로 골라 그대로 둡니다.
   const pick = artists[Math.floor(Math.random() * artists.length)];
@@ -251,99 +244,182 @@ if (hero && bleedSvg) {
 
   // 그림을 끝내 불러오지 못해도 글씨는 보이도록 합니다.
   setTimeout(() => hero.classList.add("is-open"), 2500);
-  setTimeout(() => hero.classList.add("show-text"), 6000);
+  setTimeout(() => hero.classList.add("show-text"), 4000);
 
-  // 번짐이 멈추는 모양: 위와 양옆은 그림이 가득하고, 아래 가장자리는 물감이 번진 채로 남습니다.
+  // 물방울이 여러 곳에 똑, 똑 떨어져 번지다가 서로 맞닿으면 하나로 합쳐집니다.
+  // at: 떨어지는 때(초), r: 다 번졌을 때 크기(설계 좌표). 처음 네 방울은 천천히, 그다음은 여기저기 잇달아 떨어집니다.
+  // 다 번지고 나면 위와 양옆은 그림이 가득하고, 아래 가장자리는 물이 번진 모양 그대로 남습니다.
+  const rand = (a, b) => a + Math.random() * (b - a);
   const DROPS = [
-    { x: 250, y: 140, r: 245, delay: 0 },
-    { x: 250, y: -70, r: 300, delay: 0.08 },
-    { x: 75, y: 235, r: 135, delay: 0.14 },
-    { x: 430, y: 245, r: 125, delay: 0.22 },
-    { x: 305, y: 318, r: 68, delay: 0.32 }
+    { x: 250, y: 140, r: 95, at: 0 },
+    { x: 110, y: 90, r: 85, at: 0.32 },
+    { x: 385, y: 110, r: 90, at: 0.58 },
+    { x: 180, y: 245, r: 72, at: 0.82 }
   ];
+  const later = [];
+  [-10, 90, 190, 285].forEach((y, row) => {
+    [40, 140, 250, 360, 460].forEach((x) => {
+      later.push({
+        x: x + rand(-28, 28),
+        y: y + rand(-22, 22),
+        r: row === 3 ? rand(52, 80) : rand(82, 108)
+      });
+    });
+  });
+  later.sort(() => Math.random() - 0.5).forEach((d, i) => {
+    d.at = 0.98 + i * 0.09 + rand(0, 0.08);
+    DROPS.push(d);
+  });
+  const SPREAD = 2.2;      // 한 방울이 다 번지는 데 걸리는 시간(초)
+  const TEXT_AT = 1.0;     // 물방울 서너 개가 떨어진 뒤, 번지는 동안 글씨가 떠오릅니다.
+  const END = Math.max(...DROPS.map((d) => d.at)) + SPREAD;
 
-  // 그 작품의 색으로 물감을 섞습니다: 그림보다 먼저 번져 나가는 색 물, 가장자리에 고이는 안료,
-  // 글씨 뒤 얼룩 모두 작품에서 읽은 색(선명한 색 · 주된 색 · 깊은 색)을 씁니다.
+  // 물 번짐의 고르지 않은 결: 부드러운 물결 몇 개를 겹쳐 종이에 스미는 정도를 바꿉니다.
+  const grain = Array.from({ length: 6 }, (_, i) => ({
+    fx: rand(0.012, 0.05) * (i < 4 ? 1 : 2.4),
+    fy: rand(0.012, 0.05) * (i < 4 ? 1 : 2.4),
+    px: rand(0, 6.3),
+    py: rand(0, 6.3),
+    amp: i < 4 ? 0.14 : 0.05
+  }));
+
+  // 방울이 종이에 닿는 순간 작게 퍼지고(톡), 그다음 물이 스며들듯 천천히 넓어집니다.
+  const spread = (u) => {
+    if (u <= 0) return 0;
+    if (u < 0.06) return (u / 0.06) * 0.22;
+    const v = (u - 0.06) / 0.94;
+    return 0.22 + 0.78 * (1 - Math.pow(1 - Math.min(1, v), 2.3));
+  };
+
+  // 작품 색은 표지와 페이지 배경의 물감 얼룩에 씁니다.
   const soft = (rgb, l = 0.72) => {
     const [h, sat] = rgbToHsl(rgb);
     return css(hslToRgb([h, Math.min(0.55, Math.max(0.25, sat)), l]));
   };
 
+  // 가벼운 방식: 작은 캔버스에 물방울 모양을 칠해 가장자리가 부드럽게 퍼지도록 키워 깔고,
+  // 그 모양 안에만 그림을 그립니다. 번짐이 끝나면 더 그리지 않습니다.
+  const ctx = bleedCanvas.getContext("2d");
+  const maskCanvas = document.createElement("canvas");
+  const mctx = maskCanvas.getContext("2d");
+  const paper = document.createElement("canvas");
+  let img = null;
+  let size = null;
+  let noise = null;
+  let maskData = null;
+
+  function fit(maxDpr = 1.5) {
+    const rect = bleedCanvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+    const cw = Math.max(1, Math.round(rect.width * dpr));
+    const ch = Math.max(1, Math.round(rect.height * dpr));
+    bleedCanvas.width = cw;
+    bleedCanvas.height = ch;
+    maskCanvas.width = Math.max(1, Math.round(cw / 5));
+    maskCanvas.height = Math.max(1, Math.round(ch / 5));
+    const scale = Math.max(cw / W, ch / H);
+    size = { cw, ch, scale, ox: (cw - W * scale) / 2, oy: (ch - H * scale) / 2 };
+    // 물 번짐 결을 작은 마스크 크기에 맞춰 한 번만 계산해 둡니다.
+    const mw = maskCanvas.width, mh = maskCanvas.height, m = mw / cw;
+    noise = new Float32Array(mw * mh);
+    for (let y = 0; y < mh; y += 1) {
+      for (let x = 0; x < mw; x += 1) {
+        const dx = (x / m - size.ox) / scale, dy = (y / m - size.oy) / scale;
+        let n = 1;
+        for (const g of grain) n += g.amp * Math.sin(dx * g.fx + g.px) * Math.sin(dy * g.fy + g.py);
+        noise[y * mw + x] = n;
+      }
+    }
+    maskData = mctx.createImageData(mw, mh);
+    // 그림은 화면 크기에 맞춰 한 번만 줄여 두고, 매 프레임에는 그대로 옮겨 그립니다.
+    paper.width = cw;
+    paper.height = ch;
+    const s = Math.max(cw / img.naturalWidth, ch / img.naturalHeight);
+    const iw = img.naturalWidth * s, ih = img.naturalHeight * s;
+    paper.getContext("2d").drawImage(img, (cw - iw) / 2, (ch - ih) / 2, iw, ih);
+  }
+
+  // 방울마다 둘레로 갈수록 옅어지는 물기를 더해, 물기가 일정 이상인 곳에 그림이 스며듭니다.
+  // 가까운 방울끼리는 물기가 합쳐져 자연스럽게 이어지고, 경계는 물 많은 붓처럼 흐릿하게 남습니다.
+  const REACH = 1.7;                                 // 방울 크기의 몇 배까지 물기가 닿는지
+  const LEVEL = Math.pow(1 - 1 / (REACH * REACH), 2); // 방울 한 개의 가장자리 물기
+  const LO = LEVEL * 0.5, HI = LEVEL * 1.35;         // 이 사이가 흐릿한 가장자리
+  function draw(sec) {
+    const { cw, ch, scale, ox, oy } = size;
+    const mw = maskCanvas.width, mh = maskCanvas.height, m = mw / cw;
+    const live = [];
+    for (const d of DROPS) {
+      const g = spread((sec - d.at) / SPREAD);
+      if (g <= 0) continue;
+      const reach = d.r * g * scale * m * REACH;
+      live.push({ x: (ox + d.x * scale) * m, y: (oy + d.y * scale) * m, rr: reach * reach });
+    }
+    const px = maskData.data;
+    for (let y = 0; y < mh; y += 1) {
+      for (let x = 0; x < mw; x += 1) {
+        let field = 0;
+        for (const d of live) {
+          const dx = x - d.x, dy = y - d.y;
+          const q = (dx * dx + dy * dy) / d.rr;
+          if (q < 1) field += (1 - q) * (1 - q);
+        }
+        const i = y * mw + x;
+        const v = (field * noise[i] - LO) / (HI - LO);
+        px[i * 4 + 3] = v <= 0 ? 0 : v >= 1 ? 255 : Math.round(v * v * (3 - 2 * v) * 255);
+      }
+    }
+    mctx.putImageData(maskData, 0, 0);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.clearRect(0, 0, cw, ch);
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(maskCanvas, 0, 0, cw, ch);
+    ctx.globalCompositeOperation = "source-in";
+    ctx.drawImage(paper, 0, 0);
+    ctx.globalCompositeOperation = "source-over";
+  }
+
   async function show() {
-    const img = await preload(work.src);
-    const colors = img && readColors(img);
-    const tint = colors ? soft(colors.accent, 0.66) : "#cf927d";
-    const pigment = colors ? css(mix(colors.deep, colors.accent, 0.35)) : "#5b4636";
+    img = await preload(work.src);
+    if (!img) { hero.classList.add("is-open", "show-text"); return; }
+    const colors = readColors(img);
     if (colors) {
-      hero.style.setProperty("--wash-1", soft(colors.accent));
-      hero.style.setProperty("--wash-2", soft(colors.title));
-      hero.style.setProperty("--wash-3", soft(colors.deep));
+      const root = document.documentElement.style;
+      root.setProperty("--wash-1", soft(colors.accent));
+      root.setProperty("--wash-2", soft(colors.title));
+      root.setProperty("--wash-3", soft(colors.deep));
     }
     hero.classList.add("is-open");
-    bleedSvg.setAttribute("aria-label", `${work.name}의 ${work.title}`);
+    bleedCanvas.setAttribute("aria-label", `${work.name}의 ${work.title}`);
+    fit();
 
-    const filter = svgEl("filter", { id: "bleed-edge", x: "-30%", y: "-30%", width: "160%", height: "160%" });
-    filter.append(
-      svgEl("feTurbulence", { type: "fractalNoise", baseFrequency: "0.014", numOctaves: "4", seed: String(1 + Math.floor(Math.random() * 90)) }),
-      svgEl("feDisplacementMap", { in: "SourceGraphic", scale: "78" }),
-      svgEl("feGaussianBlur", { stdDeviation: "2.2" })
-    );
-    const mask = svgEl("mask", { id: "bleed-mask", maskUnits: "userSpaceOnUse", x: -100, y: -100, width: W + 200, height: H + 200 });
-    const blobs = svgEl("g", { filter: "url(#bleed-edge)" });
-    const halo = svgEl("g", { filter: "url(#bleed-edge)", fill: tint, opacity: 0.55 });
-    const rim = svgEl("g", { filter: "url(#bleed-edge)", fill: "none", stroke: pigment, "stroke-width": 3 });
-    DROPS.forEach((d) => {
-      blobs.append(svgEl("circle", { cx: d.x, cy: d.y, r: 0, fill: "#fff" }));
-      halo.append(svgEl("circle", { cx: d.x, cy: d.y, r: 0 }));
-      rim.append(svgEl("circle", { cx: d.x, cy: d.y, r: 0 }));
-    });
-    mask.append(blobs);
-    const image = svgEl("image", { href: work.src, x: 0, y: 0, width: W, height: H, preserveAspectRatio: "xMidYMid slice", mask: "url(#bleed-mask)" });
-    const group = svgEl("g", {});
-    group.append(filter, mask, halo, image, rim);
-    const blobCircles = blobs.querySelectorAll("circle");
-    const haloCircles = halo.querySelectorAll("circle");
-    const rimCircles = rim.querySelectorAll("circle");
-
+    let done = false;
     const finish = () => {
+      done = true;
+      // 번지는 동안은 가볍게 그리고, 다 번진 뒤에 한 번만 선명하게 다시 그립니다.
+      fit(3);
+      draw(END);
       heroCaption.innerHTML = `<b>${escapeHtml(work.name)}</b>${escapeHtml(work.title)}`;
       heroCaption.classList.remove("is-hidden");
     };
+    // 화면 크기가 바뀌면 다 번진 모양으로 다시 그립니다.
+    let resizeTimer = null;
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => { if (done) { fit(3); draw(END); } }, 150);
+    });
 
     if (reduceMotion.matches) {
-      DROPS.forEach((d, i) => {
-        blobCircles[i].setAttribute("r", d.r);
-        haloCircles[i].setAttribute("r", d.r * 1.05 + 6);
-        rimCircles[i].setAttribute("r", d.r);
-      });
-      halo.setAttribute("opacity", "0.3");
-      rim.setAttribute("opacity", "0.12");
-      group.style.opacity = "0";
-      group.style.transition = "opacity 1.2s ease";
-      bleedSvg.append(group);
-      requestAnimationFrame(() => { group.style.opacity = "1"; });
-      setTimeout(() => { hero.classList.add("show-text"); finish(); }, 1200);
+      hero.classList.add("show-text");
+      finish();
       return;
     }
 
-    bleedSvg.append(group);
     const start = performance.now();
-    const ease = (t) => 1 - Math.pow(1 - t, 1.7);
     const frame = (now) => {
-      const t = Math.min(1, (now - start) / BLEED);
-      DROPS.forEach((d, i) => {
-        const k = ease(Math.max(0, Math.min(1, (t - d.delay) / (1 - d.delay))));
-        // 색 물이 그림보다 조금 앞서 번지고, 그림이 그 뒤를 따라 차오릅니다.
-        const lead = ease(Math.max(0, Math.min(1, (t + 0.06 - d.delay) / (1 - d.delay))));
-        blobCircles[i].setAttribute("r", (d.r * k).toFixed(1));
-        rimCircles[i].setAttribute("r", (d.r * k).toFixed(1));
-        haloCircles[i].setAttribute("r", (d.r * lead * 1.05 + 6 * lead).toFixed(1));
-      });
-      halo.setAttribute("opacity", (0.55 - 0.25 * t).toFixed(3));
-      rim.setAttribute("opacity", (0.34 - 0.22 * t).toFixed(3));
-      // 그림이 거의 다 번진 뒤에야 글씨가 떠오르기 시작합니다.
-      if (t > 0.8) hero.classList.add("show-text");
-      if (t < 1) requestAnimationFrame(frame);
+      const sec = (now - start) / 1000;
+      draw(Math.min(sec, END));
+      if (sec > TEXT_AT) hero.classList.add("show-text");
+      if (sec < END) requestAnimationFrame(frame);
       else finish();
     };
     requestAnimationFrame(frame);
@@ -573,3 +649,74 @@ window.addEventListener("DOMContentLoaded", () => {
     });
   }
 });
+
+// ---------------------------------------------------------------------------
+// 전시 서문: 기울이는 카드
+// 폰을 기울이면 카드가 따라 기울고(데스크톱은 마우스 위치), 아래 안내의 폰 그림도 함께 기웁니다.
+// 아이폰은 기울기 센서를 쓰려면 한 번 허락을 받아야 해서, 안내를 누르면 허락을 묻습니다.
+// 동작 줄이기 설정에서는 가만히 서 있습니다.
+// ---------------------------------------------------------------------------
+const tiltWindow = document.querySelector("#tilt-window");
+if (tiltWindow && !reduceMotion.matches) {
+  const MAX_Y = 10;   // 좌우로 기우는 최대 각도
+  const MAX_X = 6;    // 앞뒤로 기우는 최대 각도
+  const stage = tiltWindow.parentElement;
+  const hint = document.querySelector("#tilt-hint");
+  const touch = window.matchMedia("(pointer: coarse)").matches;
+  const target = { x: 0, y: 0 };
+  const now = { x: 0, y: 0 };
+  let frame = null;
+  let visible = false;
+
+  function tick() {
+    now.x += (target.x - now.x) * 0.12;
+    now.y += (target.y - now.y) * 0.12;
+    tiltWindow.style.setProperty("--rx", `${now.x.toFixed(2)}deg`);
+    tiltWindow.style.setProperty("--ry", `${now.y.toFixed(2)}deg`);
+    hint.style.setProperty("--phone", `${(now.y * 2.2).toFixed(1)}deg`);
+    const moving = Math.abs(target.x - now.x) > 0.02 || Math.abs(target.y - now.y) > 0.02;
+    frame = moving ? requestAnimationFrame(tick) : null;
+  }
+
+  function aim(x, y) {
+    target.x = Math.max(-MAX_X, Math.min(MAX_X, x));
+    target.y = Math.max(-MAX_Y, Math.min(MAX_Y, y));
+    if (visible && !frame) frame = requestAnimationFrame(tick);
+  }
+
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    if (visible) aim(target.x, target.y);
+  }).observe(stage);
+
+  // 폰 기울기: 들고 있는 자세를 기준으로, 거기서 얼마나 더 기울였는지만 봅니다.
+  let base = null;
+  window.addEventListener("deviceorientation", (event) => {
+    if (event.beta === null || event.gamma === null) return;
+    const portrait = !window.screen.orientation || window.screen.orientation.type.startsWith("portrait");
+    const lr = portrait ? event.gamma : event.beta;
+    const fb = portrait ? event.beta : -event.gamma;
+    if (!base) base = fb;
+    base += (fb - base) * 0.02; // 자세가 천천히 바뀌면 기준도 따라갑니다.
+    aim((fb - base) * -0.35, lr * 0.35);
+  });
+
+  if (touch) {
+    hint.hidden = false;
+    hint.addEventListener("click", async () => {
+      if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+        try { await DeviceOrientationEvent.requestPermission(); } catch { /* 거절하면 카드는 그대로 서 있습니다. */ }
+      }
+    });
+  } else {
+    // 마우스가 있는 기기: 마우스 위치를 따라 기웁니다.
+    const about = document.querySelector("#about");
+    about.addEventListener("pointermove", (event) => {
+      const r = stage.getBoundingClientRect();
+      const px = (event.clientX - (r.left + r.width / 2)) / (r.width / 2);
+      const py = (event.clientY - (r.top + r.height / 2)) / (r.height / 2);
+      aim(-py * MAX_X, px * MAX_Y);
+    });
+    about.addEventListener("pointerleave", () => aim(0, 0));
+  }
+}
