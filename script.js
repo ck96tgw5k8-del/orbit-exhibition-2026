@@ -431,13 +431,12 @@ if (hero && bleedCanvas) {
       draw(END);
       heroCaption.innerHTML = `<b>${escapeHtml(work.name)}</b>${escapeHtml(work.title)}`;
       heroCaption.classList.remove("is-hidden");
-      hero.dispatchEvent(new Event("bled")); // 다 번진 그림을 「찢어져 떨어지는 그림」에 알립니다.
     };
     // 화면 크기가 바뀌면 다 번진 모양으로 다시 그립니다.
     let resizeTimer = null;
     window.addEventListener("resize", () => {
       clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(() => { if (done) { fit(3); draw(END); hero.dispatchEvent(new Event("bled")); } }, 150);
+      resizeTimer = setTimeout(() => { if (done) { fit(3); draw(END); } }, 150);
     });
 
     if (reduceMotion.matches) {
@@ -683,204 +682,33 @@ window.addEventListener("DOMContentLoaded", () => {
 });
 
 // ---------------------------------------------------------------------------
-// 찢어져 떨어지는 그림
-// 표지에서 다 번진 그림이, 스크롤을 내리면 아래 가장자리부터 조각조각 찢어져
-// 꽃잎처럼 팔랑이며 떨어집니다. 스크롤을 올리면 다시 제자리로 붙습니다.
-// 조각은 다 번진 그림에서 한 번만 잘라 두고, 화면에 보일 때만 겹쳐 그립니다.
-// ---------------------------------------------------------------------------
-if (hero && bleedCanvas && !reduceMotion.matches) {
-  const overlay = document.createElement("canvas");
-  overlay.className = "petal-layer";
-  overlay.setAttribute("aria-hidden", "true");
-  document.body.append(overlay);
-  const octx = overlay.getContext("2d");
-  let pieces = [];
-  let origin = null;     // 그림의 페이지 위치(CSS px)
-  let firstTear = 0;
-  let lastFall = 0;
-  let ticking = false;
-  let showing = false;
-
-  const rnd = (a, b) => a + Math.random() * (b - a);
-
-  // 찢긴 가장자리: 두 점 사이를 몇 번 꺾어, 이웃 조각과 똑같은 선을 나눠 씁니다.
-  function tornEdge(a, b, cell) {
-    const pts = [a];
-    const n = 4;
-    const nx = -(b[1] - a[1]), ny = b[0] - a[0];
-    const len = Math.hypot(nx, ny) || 1;
-    for (let i = 1; i < n; i += 1) {
-      const t = i / n;
-      const j = rnd(-0.09, 0.09) * cell;
-      pts.push([a[0] + (b[0] - a[0]) * t + (nx / len) * j, a[1] + (b[1] - a[1]) * t + (ny / len) * j]);
-    }
-    pts.push(b);
-    return pts;
-  }
-
-  function build() {
-    const rect = bleedCanvas.getBoundingClientRect();
-    if (!rect.width || !bleedCanvas.width) return;
-    origin = { x: rect.left + window.scrollX, y: rect.top + window.scrollY, w: rect.width, h: rect.height };
-    const k = bleedCanvas.width / rect.width;            // 그림 캔버스의 화소 배율
-    const alpha = bleedCanvas.getContext("2d").getImageData(0, 0, bleedCanvas.width, bleedCanvas.height).data;
-    const cols = Math.max(4, Math.round(rect.width / 62));
-    const rows = Math.max(4, Math.round(rect.height / 58));
-    const cw = rect.width / cols, ch = rect.height / rows;
-    const cell = Math.min(cw, ch);
-
-    // 격자 꼭짓점을 흔들어 조각마다 모양이 다르게 합니다(테두리 꼭짓점은 테두리에 둡니다).
-    const V = [];
-    for (let r = 0; r <= rows; r += 1) {
-      V.push([]);
-      for (let c = 0; c <= cols; c += 1) {
-        const ex = c === 0 || c === cols ? 0 : rnd(-0.32, 0.32) * cw;
-        const ey = r === 0 || r === rows ? 0 : rnd(-0.32, 0.32) * ch;
-        V[r].push([c * cw + ex, r * ch + ey]);
-      }
-    }
-    const H = V.map((row, r) => row.slice(0, -1).map((p, c) => tornEdge(p, V[r][c + 1], cell)));
-    const Vt = [];
-    for (let r = 0; r < rows; r += 1) Vt.push(V[r].map((p, c) => tornEdge(p, V[r + 1][c], cell)));
-
-    pieces = [];
-    for (let r = 0; r < rows; r += 1) {
-      for (let c = 0; c < cols; c += 1) {
-        const poly = [
-          ...H[r][c],
-          ...Vt[r][c + 1].slice(1),
-          ...H[r + 1][c].slice().reverse().slice(1),
-          ...Vt[r][c].slice().reverse().slice(1, -1)
-        ];
-        const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]);
-        const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
-        const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
-        // 물감이 거의 닿지 않은 조각은 건너뜁니다.
-        const sample = (x, y) => alpha[(Math.min(bleedCanvas.height - 1, Math.round(y * k)) * bleedCanvas.width + Math.min(bleedCanvas.width - 1, Math.round(x * k))) * 4 + 3];
-        const ink = [[cx, cy], [minX + 4, minY + 4], [maxX - 4, minY + 4], [minX + 4, maxY - 4], [maxX - 4, maxY - 4]]
-          .reduce((sum, [x, y]) => sum + (sample(x, y) > 40 ? 1 : 0), 0);
-        if (ink < 2) continue;
-
-        const sprite = document.createElement("canvas");
-        sprite.width = Math.ceil((maxX - minX) * k) + 2;
-        sprite.height = Math.ceil((maxY - minY) * k) + 2;
-        const sctx = sprite.getContext("2d");
-        sctx.beginPath();
-        poly.forEach(([x, y], i) => (i ? sctx.lineTo : sctx.moveTo).call(sctx, (x - minX) * k + 1, (y - minY) * k + 1));
-        sctx.closePath();
-        sctx.clip();
-        sctx.drawImage(bleedCanvas, -minX * k + 1, -minY * k + 1);
-
-        const fromBottom = rows - 1 - r;
-        pieces.push({
-          sprite, k,
-          w: sprite.width / k, h: sprite.height / k,
-          cx, cy, ox: minX - cx, oy: minY - cy,
-          tear: 12 + fromBottom * 34 + rnd(0, 70),      // 이만큼 스크롤하면 찢어져 떨어지기 시작
-          fall: rnd(0.28, 0.62),                          // 화면에서 내려가는 빠르기
-          drift: rnd(-0.18, 0.18),                        // 옆으로 흘러가는 정도
-          sway: rnd(12, 34), swayRate: rnd(0.008, 0.016), phase: rnd(0, 6.3),
-          spin: rnd(-0.006, 0.006), flip: rnd(0.012, 0.026), flipPhase: rnd(0, 6.3)
-        });
-      }
-    }
-    firstTear = Math.min(...pieces.map((p) => p.tear));
-    lastFall = Math.max(...pieces.map((p) => p.tear)) + window.innerHeight * 1.6;
-    resize();
-    update();
-  }
-
-  function resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    overlay.width = Math.round(window.innerWidth * dpr);
-    overlay.height = Math.round(window.innerHeight * dpr);
-    octx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
-
-  function update() {
-    ticking = false;
-    if (!origin) return;
-    const s = window.scrollY;
-    const vh = window.innerHeight;
-    const torn = s > firstTear - 24 && s < lastFall;
-    if (torn !== showing) {
-      showing = torn;
-      bleedCanvas.style.visibility = torn ? "hidden" : "";
-      heroCaption.style.opacity = torn ? "0" : "";
-      if (!torn) octx.clearRect(0, 0, overlay.width, overlay.height);
-    }
-    if (!torn) return;
-    octx.clearRect(0, 0, window.innerWidth, vh);
-    const left = origin.x - window.scrollX;
-    for (const p of pieces) {
-      const d = s - p.tear;
-      let x = left + p.cx;
-      let y = origin.y + p.cy - s;
-      let rot = 0, sx = 1, sc = 1, alpha = 1;
-      if (d > -24 && d < 0) {
-        // 찢어지기 직전: 살짝 들썩입니다.
-        const q = (d + 24) / 24;
-        x += Math.sin(p.phase + s * 0.3) * q * 1.2;
-        y += q * 1.5;
-      } else if (d >= 0) {
-        // 찢어진 뒤: 화면 아래로 천천히 떨어지며 좌우로 흔들리고, 꽃잎처럼 뒤집히며 돕니다.
-        const ease = Math.min(1, d / 90);
-        y = origin.y + p.cy - p.tear + d * p.fall + d * d * 0.00012 * vh;
-        x += Math.sin(d * p.swayRate + p.phase) * p.sway * ease + d * p.drift;
-        rot = d * p.spin + Math.sin(d * p.swayRate + p.phase) * 0.35 * ease;
-        sx = Math.cos(d * p.flip + p.flipPhase) * ease + (1 - ease);
-        if (Math.abs(sx) < 0.12) sx = sx < 0 ? -0.12 : 0.12;
-        sc = 1 - Math.min(0.35, d / vh * 0.3);
-        alpha = 1 - Math.max(0, Math.min(1, (d - vh * 0.9) / (vh * 0.6)));
-        if (alpha <= 0 || y > vh + 120) continue;
-      }
-      if (y < -200 || y > vh + 200) continue;
-      octx.save();
-      octx.globalAlpha = alpha;
-      octx.translate(x, y);
-      octx.rotate(rot);
-      octx.scale(sx * sc, sc);
-      octx.drawImage(p.sprite, p.ox, p.oy, p.w, p.h);
-      octx.restore();
-    }
-  }
-
-  window.addEventListener("scroll", () => {
-    if (!ticking && pieces.length) { ticking = true; requestAnimationFrame(update); }
-  }, { passive: true });
-  window.addEventListener("resize", () => { if (origin) { resize(); update(); } });
-  hero.addEventListener("bled", () => { showing = false; bleedCanvas.style.visibility = ""; build(); });
-}
-
-// ---------------------------------------------------------------------------
-// 전시 서문: 물감이 번진 배경 아래로 문장이 한 줄씩 스며듭니다.
+// 전시 서문: 수채 물감이 번진 바탕 한가운데, 하얗게 번져 남은 자리에 서문을 씁니다.
 // 서문 칸이 화면에 들어오는 만큼 첫 화면 작품 색의 물감이 번지고,
-// 그 아래 문장이 흐릿한 분홍빛에서 또렷한 먹색으로 한 줄씩 떠오릅니다.
-// 물감은 작은 캔버스에 계산해 부드럽게 키워 깔고, 번짐이 바뀔 때만 다시 그립니다.
+// 문장은 흐릿한 분홍빛에서 또렷한 먹색으로 한 줄씩 떠오릅니다.
+// 물감은 칸 크기의 1/6로 계산해 부드럽게 늘려 깔고, 번짐이 바뀔 때만 다시 그립니다.
 // ---------------------------------------------------------------------------
 const statementWash = document.querySelector("#statement-wash");
 if (statementWash) {
   const about = document.querySelector("#about");
+  const copy = about.querySelector(".statement-copy");
   const lines = [...about.querySelectorAll(".st-line")];
   const wctx = statementWash.getContext("2d");
-  // 물감은 서문 칸 크기의 1/6로 계산해 부드럽게 늘려 씁니다. 좌표는 가로 100 기준입니다.
-  let W = 100, H = 160, data = null, grain = null, scale = 1;
+  const PAPER = [251, 249, 243];
   const r = (a, b) => a + Math.random() * (b - a);
-  // 물방울: 위쪽은 넓게 번진 물감 덩어리, 아래쪽(글씨 뒤)은 옅은 얼룩. c: 색 번호, at: 번지기 시작하는 진행도.
-  const drops = [];
-  for (let i = 0; i < 11; i += 1) drops.push({ x: r(0, 100), y: r(16, 50), r: r(12, 22), c: i % 3, at: i * 0.04 });
-  for (let i = 0; i < 6; i += 1) drops.push({ x: r(-5, 105), y: r(70, 150), r: r(12, 22), c: (i + 1) % 3, at: 0.18 + i * 0.05, faint: true });
   const waves = Array.from({ length: 7 }, (_, i) => [r(0.05, 0.16) * (i < 4 ? 1 : 2.6), r(0.05, 0.16) * (i < 4 ? 1 : 2.6), r(0, 6.3), r(0, 6.3), i < 4 ? 0.2 : 0.07]);
+  // 좌표는 가로 100 기준. 세로 길이는 칸 비율에 따라 정해집니다.
+  let W = 0, H = 0, scale = 1, data = null, grain = null, drops = [], reserve = [];
+  let drawnAt = -1;
 
   function size() {
     const rect = about.getBoundingClientRect();
     const w = Math.max(60, Math.round(rect.width / 6));
     const h = Math.max(80, Math.round(rect.height / 6));
-    if (w === statementWash.width && h === statementWash.height) return;
-    statementWash.width = w;
-    statementWash.height = h;
+    if (w === W && h === H) return;
+    W = statementWash.width = w;
+    H = statementWash.height = h;
     scale = w / 100;
-    W = w; H = h;
+    const tall = h / scale;
     data = wctx.createImageData(W, H);
     grain = new Float32Array(W * H);
     for (let y = 0; y < H; y += 1) {
@@ -888,6 +716,33 @@ if (statementWash) {
         let n = 1;
         for (const [fx, fy, px, py, amp] of waves) n += amp * Math.sin((x / scale) * fx + px) * Math.sin((y / scale) * fy + py);
         grain[y * W + x] = n;
+      }
+    }
+    // 물방울: 칸 전체에 고르게 흩어 떨어뜨립니다. c: 색 번호, at: 번지기 시작하는 진행도.
+    drops = [];
+    const rows = Math.max(3, Math.round(tall / 34));
+    for (let row = 0; row < rows; row += 1) {
+      for (let col = 0; col < 4; col += 1) {
+        drops.push({ x: col * 33 + r(-10, 10), y: (row + 0.5) * (tall / rows) + r(-10, 10), r: r(16, 26), c: (row + col) % 3, at: Math.min(0.45, row * 0.08 + r(0, 0.08)) });
+      }
+    }
+    // 하얗게 남길 자리: 서문 글씨를 넉넉히 감싸는 물방울 몇 개(가장자리는 물이 번진 듯 흐릿하게).
+    const top = copy.firstElementChild.getBoundingClientRect();
+    const bottom = copy.lastElementChild.getBoundingClientRect();
+    const box = { left: Math.min(top.left, bottom.left), width: Math.max(top.width, bottom.width), top: top.top, height: bottom.bottom - top.top };
+    const bx = (box.left - rect.left) / rect.width * 100;
+    const bw = box.width / rect.width * 100;
+    const by = (box.top - rect.top) / rect.width * 100;
+    const bh = box.height / rect.width * 100;
+    reserve = [];
+    const across = 3, down = Math.max(2, Math.round(bh / 30));
+    for (let yy = 0; yy < down; yy += 1) {
+      for (let xx = 0; xx < across; xx += 1) {
+        reserve.push({
+          x: bx + bw * ((xx + 0.5) / across) + r(-4, 4),
+          y: by + bh * ((yy + 0.5) / down) + r(-4, 4),
+          r: Math.max(bw / across, bh / down) * r(0.62, 0.78)
+        });
       }
     }
     drawnAt = -1;
@@ -901,7 +756,18 @@ if (statementWash) {
     });
   }
 
-  let drawnAt = -1;
+  const field = (list, x, y, grow) => {
+    let f = 0;
+    for (const d of list) {
+      const reach = d.r * grow(d) * 1.7;
+      if (reach <= 0) continue;
+      const q = ((x - d.x) ** 2 + (y - d.y) ** 2) / (reach * reach);
+      if (q < 1) f += (1 - q) * (1 - q);
+    }
+    return f;
+  };
+  const smooth = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v));
+
   function paint(p) {
     size();
     const g = Math.round(p * 40) / 40;   // 아주 작은 변화에는 다시 그리지 않습니다.
@@ -909,28 +775,37 @@ if (statementWash) {
     drawnAt = g;
     const cols = colorsNow();
     const px = data.data;
+    const growDrop = (d) => {
+      const t = Math.max(0, Math.min(1, (g - d.at) / 0.5));
+      return t <= 0 ? 0 : 0.25 + 0.75 * (1 - (1 - t) * (1 - t));
+    };
+    const growWhite = () => 0.4 + 0.6 * smooth((g - 0.15) / 0.5);
     for (let y = 0; y < H; y += 1) {
+      const dy = y / scale;
       for (let x = 0; x < W; x += 1) {
-        const f = [0, 0, 0];
-        let faint = 0;
-        for (const d of drops) {
-          const t = Math.max(0, Math.min(1, (g - d.at) / 0.55));
-          if (t <= 0) continue;
-          const reach = d.r * (0.25 + 0.75 * (1 - (1 - t) * (1 - t))) * 1.7;
-          const q = ((x / scale - d.x) ** 2 + (y / scale - d.y) ** 2) / (reach * reach);
-          if (q < 1) { const v = (1 - q) * (1 - q); f[d.c] += v; if (d.faint) faint += v; }
-        }
+        const dx = x / scale;
         const i = y * W + x;
-        let a = 0;
-        for (let c = 0; c < 3; c += 1) {
-          const v = Math.max(0, Math.min(1, (f[c] * grain[i] - 0.1) / 0.6));
-          if (v > a) a = v;
+        const f = [0, 0, 0];
+        for (const d of drops) {
+          const reach = d.r * growDrop(d) * 1.7;
+          if (reach <= 0) continue;
+          const q = ((dx - d.x) ** 2 + (dy - d.y) ** 2) / (reach * reach);
+          if (q < 1) f[d.c] += (1 - q) * (1 - q);
         }
-        const sum = f[0] + f[1] + f[2] || 1;
-        // 색이 맞닿는 곳은 서로 섞이고, 아래쪽 얼룩은 더 옅게 둡니다.
-        for (let k = 0; k < 3; k += 1) px[i * 4 + k] = Math.round((cols[0][k] * f[0] + cols[1][k] * f[1] + cols[2][k] * f[2]) / sum);
-        const soft = a * a * (3 - 2 * a);
-        px[i * 4 + 3] = Math.round(soft * (faint > sum * 0.5 ? 120 : 200));
+        const sum = f[0] + f[1] + f[2];
+        const paint = smooth((sum * grain[i] - 0.1) / 0.6);
+        const white = smooth((field(reserve, dx, dy, growWhite) * (2 - grain[i]) - 0.12) / 0.55);
+        let rr = PAPER[0], gg = PAPER[1], bb = PAPER[2];
+        if (sum > 0) {
+          rr = (cols[0][0] * f[0] + cols[1][0] * f[1] + cols[2][0] * f[2]) / sum;
+          gg = (cols[0][1] * f[0] + cols[1][1] * f[1] + cols[2][1] * f[2]) / sum;
+          bb = (cols[0][2] * f[0] + cols[1][2] * f[1] + cols[2][2] * f[2]) / sum;
+        }
+        // 물감 위로 하얀 자리가 번져 덮습니다.
+        px[i * 4] = Math.round(rr + (PAPER[0] - rr) * white);
+        px[i * 4 + 1] = Math.round(gg + (PAPER[1] - gg) * white);
+        px[i * 4 + 2] = Math.round(bb + (PAPER[2] - bb) * white);
+        px[i * 4 + 3] = Math.round(Math.max(paint * 205 * (1 - white), white * 235));
       }
     }
     wctx.putImageData(data, 0, 0);
@@ -942,7 +817,7 @@ if (statementWash) {
     const rect = about.getBoundingClientRect();
     const vh = window.innerHeight;
     if (rect.bottom < 0 || rect.top > vh) return;
-    // 서문 칸 위끝이 화면 아래에 닿을 때 0, 서문 글씨가 화면 가운데쯤 올 때 1
+    // 서문 칸 위끝이 화면 아래에 닿을 때 0, 칸이 화면을 거의 채울 때 1
     const p = Math.max(0, Math.min(1, (vh - rect.top) / (vh * 0.95)));
     paint(reduceMotion.matches ? 1 : p);
     lines.forEach((el, i) => {
@@ -953,6 +828,6 @@ if (statementWash) {
   window.addEventListener("scroll", () => {
     if (!ticking) { ticking = true; requestAnimationFrame(update); }
   }, { passive: true });
-  window.addEventListener("resize", update);
+  window.addEventListener("resize", () => { W = 0; update(); });
   update();
 }
