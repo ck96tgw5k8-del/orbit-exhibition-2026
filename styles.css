@@ -456,7 +456,8 @@ dialog.has-many .work-nav { display: block; }
   /* 작품을 넘겨도 창 크기가 출렁이지 않게 높이를 고정합니다. */
   dialog[open] { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); height: min(88vh, 720px); max-height: 88vh; overflow: hidden; }
   dialog { max-height: 88vh; }
-  .dialog-art { min-height: 0; height: 44vh; max-height: 380px; }
+  .dialog-art { min-height: 0; height: 40vh; max-height: 360px; }
+  .work-track { padding-inline: 9%; scroll-padding-inline: 9%; -webkit-mask-image: linear-gradient(to right, transparent, #000 9%, #000 91%, transparent); mask-image: linear-gradient(to right, transparent, #000 9%, #000 91%, transparent); }
   .work-slide { padding: 14px 4px 30px; }
   /* 휴대폰은 손가락으로 넘기므로 화살표를 숨깁니다. */
   dialog.has-many .work-nav { display: none; }
