@@ -618,50 +618,31 @@ window.addEventListener("DOMContentLoaded", () => {
 });
 
 // ---------------------------------------------------------------------------
-// 전시 서문: 기울이는 입체 창
-// 폰을 기울이면 창이 따라 기울고(데스크톱은 마우스 위치), 유리에 비친 빛과 그림자도 함께 움직입니다.
-// 아이폰은 기울기 센서를 쓰려면 한 번 허락을 받아야 해서 '폰을 기울여 보기' 버튼을 보여 줍니다.
-// 동작 줄이기 설정에서는 살짝 기운 채로 멈춰 있습니다.
+// 전시 서문: 기울이는 카드
+// 폰을 기울이면 카드가 따라 기울고(데스크톱은 마우스 위치), 아래 안내의 폰 그림도 함께 기웁니다.
+// 아이폰은 기울기 센서를 쓰려면 한 번 허락을 받아야 해서, 안내를 누르면 허락을 묻습니다.
+// 동작 줄이기 설정에서는 가만히 서 있습니다.
 // ---------------------------------------------------------------------------
 const tiltWindow = document.querySelector("#tilt-window");
-if (tiltWindow) {
-  const MAX_Y = 18;   // 좌우로 기우는 최대 각도
-  const MAX_X = 12;   // 앞뒤로 기우는 최대 각도
-  const LAYERS = 12;  // 창 두께를 이루는 틀의 겹 수
+if (tiltWindow && !reduceMotion.matches) {
+  const MAX_Y = 10;   // 좌우로 기우는 최대 각도
+  const MAX_X = 6;    // 앞뒤로 기우는 최대 각도
   const stage = tiltWindow.parentElement;
-  const shadow = stage.querySelector(".tilt-shadow");
-  const permission = document.querySelector("#tilt-permission");
-
-  // 창의 두께: 앞면 뒤로 틀을 겹겹이 쌓습니다.
-  for (let i = LAYERS; i >= 1; i -= 1) {
-    const layer = document.createElement("i");
-    layer.style.transform = `translateZ(${-i * 3.5}px)`;
-    layer.style.opacity = String(0.9 - i * 0.05);
-    tiltWindow.prepend(layer);
-  }
-
+  const hint = document.querySelector("#tilt-hint");
+  const touch = window.matchMedia("(pointer: coarse)").matches;
   const target = { x: 0, y: 0 };
   const now = { x: 0, y: 0 };
   let frame = null;
   let visible = false;
 
-  function apply() {
-    tiltWindow.style.setProperty("--rx", `${now.x.toFixed(2)}deg`);
-    tiltWindow.style.setProperty("--ry", `${now.y.toFixed(2)}deg`);
-    tiltWindow.style.setProperty("--gx", `${(50 - now.y * 2.4).toFixed(1)}%`);
-    stage.style.setProperty("--sx", `${(-now.y * 1.6).toFixed(1)}px`);
-    stage.style.setProperty("--ss", (1 - Math.abs(now.x) / 80).toFixed(3));
-  }
-
   function tick() {
     now.x += (target.x - now.x) * 0.12;
     now.y += (target.y - now.y) * 0.12;
-    apply();
-    if (Math.abs(target.x - now.x) > 0.02 || Math.abs(target.y - now.y) > 0.02) {
-      frame = requestAnimationFrame(tick);
-    } else {
-      frame = null;
-    }
+    tiltWindow.style.setProperty("--rx", `${now.x.toFixed(2)}deg`);
+    tiltWindow.style.setProperty("--ry", `${now.y.toFixed(2)}deg`);
+    hint.style.setProperty("--phone", `${(now.y * 2.2).toFixed(1)}deg`);
+    const moving = Math.abs(target.x - now.x) > 0.02 || Math.abs(target.y - now.y) > 0.02;
+    frame = moving ? requestAnimationFrame(tick) : null;
   }
 
   function aim(x, y) {
@@ -670,61 +651,39 @@ if (tiltWindow) {
     if (visible && !frame) frame = requestAnimationFrame(tick);
   }
 
-  if (reduceMotion.matches) {
-    now.x = target.x = 4;
-    now.y = target.y = -8;
-    apply();
-  } else {
-    new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-      if (visible) aim(target.x, target.y);
-    }).observe(stage);
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    if (visible) aim(target.x, target.y);
+  }).observe(stage);
 
-    // 폰 기울기: 처음 잡은 자세를 기준으로 얼마나 더 기울였는지만 봅니다.
-    let base = null;
-    const onOrient = (event) => {
-      if (event.beta === null || event.gamma === null) return;
-      const portrait = !window.screen.orientation || window.screen.orientation.type.startsWith("portrait");
-      const lr = portrait ? event.gamma : event.beta;
-      const fb = portrait ? event.beta : -event.gamma;
-      if (!base) base = { fb };
-      // 자세가 천천히 바뀌면 기준도 따라가, 오래 들고 있어도 창이 한쪽에 머물지 않습니다.
-      base.fb += (fb - base.fb) * 0.02;
-      aim((fb - base.fb) * -0.6, lr * 0.6);
-    };
-    let heard = false;
-    const listen = () => window.addEventListener("deviceorientation", (event) => {
-      if (event.beta !== null && !heard) { heard = true; permission.hidden = true; }
-      onOrient(event);
+  // 폰 기울기: 들고 있는 자세를 기준으로, 거기서 얼마나 더 기울였는지만 봅니다.
+  let base = null;
+  window.addEventListener("deviceorientation", (event) => {
+    if (event.beta === null || event.gamma === null) return;
+    const portrait = !window.screen.orientation || window.screen.orientation.type.startsWith("portrait");
+    const lr = portrait ? event.gamma : event.beta;
+    const fb = portrait ? event.beta : -event.gamma;
+    if (!base) base = fb;
+    base += (fb - base) * 0.02; // 자세가 천천히 바뀌면 기준도 따라갑니다.
+    aim((fb - base) * -0.35, lr * 0.35);
+  });
+
+  if (touch) {
+    hint.hidden = false;
+    hint.addEventListener("click", async () => {
+      if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+        try { await DeviceOrientationEvent.requestPermission(); } catch { /* 거절하면 카드는 그대로 서 있습니다. */ }
+      }
     });
-    listen();
-
-    // 아이폰처럼 허락이 있어야 센서가 켜지는 기기에서만, 기울기가 들어오지 않을 때 버튼을 보여 줍니다.
-    const needsAsk = typeof DeviceOrientationEvent !== "undefined"
-      && typeof DeviceOrientationEvent.requestPermission === "function"
-      && window.matchMedia("(pointer: coarse)").matches;
-    if (needsAsk) {
-      setTimeout(() => { if (!heard) permission.hidden = false; }, 1200);
-      permission.addEventListener("click", async () => {
-        try {
-          await DeviceOrientationEvent.requestPermission();
-        } catch {
-          // 거절하거나 지원하지 않으면 창은 그대로 서 있습니다.
-        }
-        permission.hidden = true;
-      });
-    }
-
+  } else {
     // 마우스가 있는 기기: 마우스 위치를 따라 기웁니다.
-    if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
-      const about = document.querySelector("#about");
-      about.addEventListener("pointermove", (event) => {
-        const r = stage.getBoundingClientRect();
-        const px = (event.clientX - (r.left + r.width / 2)) / (r.width / 2);
-        const py = (event.clientY - (r.top + r.height / 2)) / (r.height / 2);
-        aim(-py * MAX_X, px * MAX_Y);
-      });
-      about.addEventListener("pointerleave", () => aim(0, 0));
-    }
+    const about = document.querySelector("#about");
+    about.addEventListener("pointermove", (event) => {
+      const r = stage.getBoundingClientRect();
+      const px = (event.clientX - (r.left + r.width / 2)) / (r.width / 2);
+      const py = (event.clientY - (r.top + r.height / 2)) / (r.height / 2);
+      aim(-py * MAX_X, px * MAX_Y);
+    });
+    about.addEventListener("pointerleave", () => aim(0, 0));
   }
 }
