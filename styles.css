@@ -361,8 +361,9 @@ dialog[open] { display: block; }
 .ring.is-single { -webkit-mask-image: none; mask-image: none; cursor: default; }
 
 .ring-card {
-  --w: min(900px, calc(100vw - 32px));
-  --h: min(540px, calc(100dvh - 120px));
+  /* 가로로 넓은 창 */
+  --w: min(1000px, calc(100vw - 180px), calc((100dvh - 150px) * 1.6));
+  --h: calc(var(--w) / 1.6);
   position: absolute;
   left: 50%;
   top: 50%;
@@ -370,10 +371,9 @@ dialog[open] { display: block; }
   height: var(--h);
   margin: calc(var(--h) / -2) 0 0 calc(var(--w) / -2);
   display: grid;
-  grid-template-columns: 55% 45%;
   background: var(--card-bg, #f8f5ed);
   box-shadow: 0 24px 80px #0005;
-  transform-style: preserve-3d;
+  overflow: hidden;
   backface-visibility: hidden;
   transition: transform .7s cubic-bezier(.2,.75,.2,1), opacity .7s ease, filter .7s ease, background-color .9s ease;
   will-change: transform, opacity, filter;
@@ -381,17 +381,39 @@ dialog[open] { display: block; }
 .ring.is-dragging .ring-card { transition: background-color .9s ease; }
 .ring-card:not(.is-center) { cursor: pointer; }
 .ring-card:not(.is-center) * { pointer-events: none; }
+.card-art { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+.card-art img { position: absolute; inset: 0; width: 100%; height: 100%; box-sizing: border-box; padding: inherit; display: block; object-fit: contain; -webkit-user-drag: none; }
 
-.card-art { min-width: 0; min-height: 0; display: grid; place-items: center; padding: 22px; }
-.card-art img { width: 100%; height: 100%; display: block; object-fit: contain; filter: drop-shadow(0 10px 24px #0003); -webkit-user-drag: none; }
-.card-copy { padding: 72px 44px 44px; overflow-y: auto; min-height: 0; }
+/* 대표작품: 그림은 조금 작게, 옆에 제목과 설명 */
+.ring-card.is-lead { grid-template-columns: 52% 48%; }
+.is-lead .card-art { padding: 8% 6% 8% 8%; }
+.is-lead .card-art img { filter: drop-shadow(0 10px 24px #0003); }
+.card-copy { padding: 0 8% 0 4%; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; justify-content: center; }
 .card-copy .section-label { color: var(--card-accent, var(--ink)); }
-.card-copy h2 { margin: 0 0 24px; font-family: Georgia, serif; font-size: 42px; line-height: 1.1; color: var(--card-title, var(--ink)); }
-.card-copy .card-desc { color: var(--card-title, var(--ink)); }
+.card-copy h2 { margin: 0 0 18px; font-family: Georgia, serif; font-size: clamp(22px, 3.2vw, 38px); line-height: 1.15; color: var(--card-title, var(--ink)); }
+.card-copy .card-desc { margin: 0; color: var(--card-title, var(--ink)); font-size: clamp(13px, 1.3vw, 16px); }
 .card-copy .filename,
 .card-copy .card-note { color: var(--card-muted, #77736a); font-size: 13px; }
-.filename { margin-top: 22px; padding-top: 14px; border-top: 1px solid currentColor; }
-.card-note { margin-top: 18px; }
+.filename { margin: 20px 0 0; padding-top: 12px; border-top: 1px solid currentColor; }
+.card-note { margin: 14px 0 0; }
+
+/* 그 밖의 작품: 그림을 창에 가득, 아래에 작가 · 작품명 한 줄 */
+.ring-card.is-plain { grid-template-rows: minmax(0, 1fr) auto; }
+.is-plain .card-art { padding: 14px 14px 0; }
+.card-caption {
+  margin: 0;
+  padding: 12px 18px 14px;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  color: var(--card-title, var(--ink));
+  font-size: 15px;
+}
+.card-caption b { color: var(--card-accent, var(--ink)); font-weight: 700; letter-spacing: .06em; font-size: 13px; }
+.card-caption span { font-family: Georgia, "Gowun Batang", serif; overflow: hidden; text-overflow: ellipsis; }
+.card-caption small { margin-left: auto; color: var(--card-muted, #77736a); font-size: 12px; }
 
 .ring-dots { position: absolute; left: 0; right: 0; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 300; display: flex; justify-content: center; gap: 4px; }
 .ring-dots button { width: 24px; height: 24px; padding: 0; border: 0; background: transparent; cursor: pointer; display: grid; place-items: center; }
@@ -451,17 +473,22 @@ dialog:not(.has-many) .ring-nav, dialog:not(.has-many) .ring-dots { display: non
   .info-panel dl div { grid-template-columns: 72px 1fr; }
   footer { padding: 24px 20px 40px; flex-direction: column; }
   .ring-card {
-    --w: calc(100vw - 84px);
-    --h: min(640px, calc(100dvh - 110px));
-    grid-template-columns: 1fr;
-    grid-template-rows: minmax(0, 44%) minmax(0, 1fr);
+    --w: calc(100vw - 44px);
+    --h: calc(var(--w) / 1.45);
   }
   .ring.is-single .ring-card { --w: calc(100vw - 28px); }
-  .card-art { padding: 16px 14px 6px; }
-  .card-copy { padding: 18px 22px 24px; }
-  .card-copy h2 { font-size: 26px; margin-bottom: 12px; }
-  .card-copy > p { font-size: 14px; }
-  .filename { margin-top: 16px; padding-top: 10px; }
+  .is-lead .card-art { padding: 12px 6px 12px 12px; }
+  .card-copy { padding: 10px 14px 10px 8px; justify-content: center; }
+  .card-copy .section-label { margin-bottom: 6px; font-size: 9px; letter-spacing: .12em; }
+  .card-copy h2 { font-size: 17px; margin-bottom: 6px; }
+  .card-copy .card-desc { font-size: 11.5px; line-height: 1.5; }
+  .card-copy .filename, .card-copy .card-note { font-size: 10.5px; }
+  .filename { margin-top: 8px; padding-top: 6px; }
+  .card-note { margin-top: 6px; }
+  .is-plain .card-art { padding: 8px 8px 0; }
+  .card-caption { padding: 7px 12px 9px; font-size: 13px; gap: 8px; }
+  .card-caption b { font-size: 11px; }
+  .card-caption small { font-size: 10.5px; }
   .dialog-close { right: 12px; top: 12px; width: 38px; height: 38px; font-size: 22px; }
   /* 휴대폰은 손가락으로 돌리므로 화살표를 숨깁니다. */
   .ring-nav { display: none; }

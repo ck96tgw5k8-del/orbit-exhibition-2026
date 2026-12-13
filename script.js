@@ -253,19 +253,30 @@ const escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => (
 ));
 
 function cardHtml(artist, work, i) {
-  const size = [work.size, work.medium].filter(Boolean).join(" · ");
-  const note = artist.works.length === 1
-    ? `<p class="card-note">${escapeHtml(artist.name)} 작가의 다른 작품이 곧 이곳에 함께 걸립니다.</p>` : "";
-  return `
-    <article class="ring-card" data-index="${i}" aria-label="${escapeHtml(work.title)}">
-      <div class="card-art"><img src="${work.src}" alt="${escapeHtml(artist.name)}의 ${escapeHtml(work.title)}" draggable="false"></div>
+  const img = `<div class="card-art"><img src="${work.src}" alt="${escapeHtml(artist.name)}의 ${escapeHtml(work.title)}" draggable="false"></div>`;
+  // 대표작품: 그림 옆에 제목과 설명을 담습니다.
+  if (i === 0) {
+    const size = [work.size, work.medium].filter(Boolean).join(" · ");
+    const note = artist.works.length === 1
+      ? `<p class="card-note">${escapeHtml(artist.name)} 작가의 다른 작품이 곧 이곳에 함께 걸립니다.</p>` : "";
+    return `
+    <article class="ring-card is-lead" data-index="${i}" aria-label="${escapeHtml(work.title)}">
+      ${img}
       <div class="card-copy">
-        <p class="section-label">${escapeHtml(artist.name)}</p>
+        <p class="section-label">${escapeHtml(artist.name)} · 대표작품</p>
         <h2>${escapeHtml(work.title)}</h2>
         ${work.description ? `<p class="card-desc">${escapeHtml(work.description)}</p>` : ""}
         ${size ? `<p class="filename">${escapeHtml(size)}</p>` : ""}
         ${note}
       </div>
+    </article>`;
+  }
+  // 그 밖의 작품: 그림을 창에 가득 담고, 아래에 작가와 작품명을 한 줄로.
+  const size = [work.size, work.medium].filter(Boolean).join(" · ");
+  return `
+    <article class="ring-card is-plain" data-index="${i}" aria-label="${escapeHtml(work.title)}">
+      ${img}
+      <p class="card-caption"><b>${escapeHtml(artist.name)}</b><span>${escapeHtml(work.title)}</span>${size ? `<small>${escapeHtml(size)}</small>` : ""}</p>
     </article>`;
 }
 
@@ -289,10 +300,16 @@ function applyBackdrop(card) {
   if (themeColorMeta) themeColorMeta.content = hex(card.colors.deep);
 }
 
+// 옆 창까지의 거리: 창 너비의 일부만큼 비켜서 겹쳐 보이게 합니다.
+function ringStep() {
+  const width = cards[0] ? cards[0].offsetWidth : ring.clientWidth;
+  return width * (window.innerWidth <= 780 ? 0.86 : 0.78);
+}
+
 // offset: 가운데에서 몇 칸 떨어졌는지 (드래그 중에는 소수)
 function layout(drag = 0) {
   const narrow = window.innerWidth <= 780;
-  const step = ring.clientWidth * (narrow ? 0.8 : 0.5);
+  const step = ringStep();
   cards.forEach((card, i) => {
     const o = i - current + drag;
     const a = Math.abs(o);
@@ -340,7 +357,7 @@ ring.addEventListener("pointermove", (event) => {
     ring.classList.add("is-dragging");
     ring.setPointerCapture(event.pointerId);
   }
-  const step = ring.clientWidth * (window.innerWidth <= 780 ? 0.8 : 0.5);
+  const step = ringStep();
   dragDelta = dx / step;
   // 양 끝에서는 살짝만 끌리게 합니다.
   const edge = (current === 0 && dragDelta > 0) || (current === cards.length - 1 && dragDelta < 0);
