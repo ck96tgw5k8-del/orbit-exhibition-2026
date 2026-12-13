@@ -266,7 +266,7 @@ function showHeroText() {
   const moreBlock = hero.querySelector(".hero-more");
   const moreItems = [...hero.querySelectorAll(".subtitle, .meta-line, .hero-more .primary-button")];
   const rule = hero.querySelector(".hero-rule");
-  const DRIFT = 0.55;                  // 글씨가 스크롤을 따라 내려오는 비율
+  const DRIFT = 0.66;                  // 글씨가 스크롤을 따라 내려오는 비율
   let driftMax = 90;                   // 최대 거리(px): 표지 아래 남은 자리만큼(measure에서 계산)
   const SPAN = 150, GAP = 45;          // 한 줄이 다 떠오르는 스크롤 거리, 줄 사이 거리(px)
   let starts = null;
