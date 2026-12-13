@@ -856,18 +856,20 @@ if (statementWash) {
   };
   const smooth = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v));
 
-  function paint(p) {
+  // p: 서문 칸이 화면에 들어온 정도(물감 번짐), b: 본문이 드러나는 정도(가운데 하얀 자리가 밝아짐)
+  function paint(p, b) {
     size();
     const g = Math.round(p * 40) / 40;   // 아주 작은 변화에는 다시 그리지 않습니다.
-    if (g === drawnAt) return;
-    drawnAt = g;
+    const gb = Math.round(b * 40) / 40;
+    if (g * 100 + gb === drawnAt) return;
+    drawnAt = g * 100 + gb;
     const cols = colorsNow();
     const px = data.data;
     const growDrop = (d) => {
       const t = Math.max(0, Math.min(1, (g - d.at) / 0.5));
       return t <= 0 ? 0 : 0.25 + 0.75 * (1 - (1 - t) * (1 - t));
     };
-    const growWhite = () => 0.4 + 0.6 * smooth((g - 0.15) / 0.5);
+    const growWhite = () => 0.4 + 0.25 * smooth((g - 0.15) / 0.5) + 0.35 * smooth(gb);
     for (let y = 0; y < H; y += 1) {
       const dy = y / scale;
       for (let x = 0; x < W; x += 1) {
@@ -900,6 +902,8 @@ if (statementWash) {
   }
 
   const lineT = [];
+  const body = about.querySelector(".statement");
+  let bodyT = "";
   let ticking = false;
   function update() {
     ticking = false;
@@ -908,14 +912,21 @@ if (statementWash) {
     if (rect.bottom < 0 || rect.top > vh) return;
     // 서문 칸 위끝이 화면 아래에 닿을 때 0, 칸이 화면을 거의 채울 때 1
     const p = Math.max(0, Math.min(1, (vh - rect.top) / (vh * 0.95)));
-    paint(reduceMotion.matches ? 1 : p);
     // 서문 진행도 P: 서문 제목이 화면 아래 3분의 1 지점에 닿을 때 0, 서문 글이 화면 가운데에 올 때 1.
-    // 제목은 P 0~0.275 동안 번지듯 나타나고, 본문은 표지 글씨가 다 사라진 뒤(P 0.55)부터 1까지 한 줄씩 차례로 드러납니다.
-    const P = statementProgress();
+    // 제목은 P 0~0.275 동안 번지듯 나타나고, 본문은 P 0.65~1 동안 뒤 배경이 밝아지는 것과 함께
+    // 한 덩어리로 아래에서 살짝 당겨 올라오며 나타나, 가운데에 오면 온전히 보입니다.
+    const P = reduceMotion.matches ? 1 : statementProgress();
+    const B = Math.max(0, Math.min(1, (P - 0.65) / 0.35));
+    const eB = 1 - (1 - B) * (1 - B);
+    paint(reduceMotion.matches ? 1 : p, B);
+    const bv = eB.toFixed(3);
+    if (bodyT !== bv) {
+      bodyT = bv;
+      body.style.opacity = bv;
+      body.style.transform = eB < 1 ? `translateY(${((1 - eB) * 32).toFixed(1)}px)` : "";
+    }
     lines.forEach((el, i) => {
-      const t = reduceMotion.matches ? 1 : i === 0
-        ? Math.max(0, Math.min(1, P / 0.275))
-        : Math.max(0, Math.min(1, (P - 0.55 - (i - 1) * 0.055) / 0.12));
+      const t = i === 0 ? Math.max(0, Math.min(1, P / 0.275)) : 1;
       const v = t.toFixed(2);
       if (lineT[i] === v) return;   // 바뀐 줄만 다시 칠합니다.
       lineT[i] = v;
