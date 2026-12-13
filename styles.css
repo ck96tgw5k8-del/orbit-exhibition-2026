@@ -289,7 +289,17 @@ dialog[open] { display: grid; grid-template-columns: 55% 45%; }
   .info { grid-template-columns: 1fr; gap: 28px; }
   .info-panel dl div { grid-template-columns: 72px 1fr; }
   footer { padding: 24px 20px 40px; flex-direction: column; }
-  dialog[open] { grid-template-columns: 1fr; max-height: calc(100vh - 32px); overflow: auto; }
-  .dialog-art { min-height: 280px; }
-  .dialog-copy { padding: 36px 24px 28px; }
+  dialog {
+    width: calc(100% - 20px);
+    max-height: 82vh;
+  }
+  dialog[open] { grid-template-columns: minmax(0, 58%) minmax(210px, 42%); max-height: 82vh; overflow: hidden; }
+  .dialog-art { min-height: 360px; height: 70vh; max-height: 520px; }
+  .dialog-art img { min-height: 360px; height: 100%; object-fit: cover; }
+  .dialog-copy { padding: 38px 24px 24px; overflow-y: auto; }
+  .dialog-copy h2 { font-size: 28px; margin-bottom: 14px; }
+  .dialog-copy > p { font-size: 14px; }
+  .artist-works { grid-template-columns: 1fr; margin-top: 14px; }
+  .artist-works img { height: 80px; }
+  .filename { margin-top: 16px; padding-top: 10px; }
 }
