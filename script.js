@@ -49,7 +49,7 @@ const artists = [
     works: [
       {
         title: "그대 그리고 나",
-        src: "assets/sim-inhee-you-and-me.jpeg",
+        src: "assets/sim-inhee-you-and-me.jpeg?v=2",
         size: "53.0 × 40.9cm",
         medium: "",
         description: "함께 피어 있는 장미와 부드러운 잎의 조화를 통해 가까운 이들의 온기를 느끼게 하는 작품입니다."
