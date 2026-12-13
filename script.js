@@ -258,25 +258,53 @@ function showHeroText() {
   }, { threshold: 0.35 });
   titleItems.forEach((el) => io.observe(el));
 
-  // 부제부터: 첫 화면에서는 숨어 있다가, 스크롤을 시작하면 위에서부터 한 줄씩 차례로 천천히 떠오릅니다.
-  // 초록 선은 부제가 다 떠오르고 0.3초 뒤에 쭉 그어집니다.
+  // 스크롤에 맞춰 움직이는 표지 글씨
+  // - 제목과 그 아래 글씨 묶음은 그림보다 천천히 올라가, 스크롤할수록 아래로 내려오는 듯 보입니다.
+  // - 부제부터는 첫 화면에서 숨어 있다가, 스크롤을 시작하면 각 줄이 화면에 보이기 시작하는 자리에서부터
+  //   스크롤한 만큼 페이드인됩니다(위에서부터 차례로). 초록 선은 부제가 다 떠오른 뒤 이어서 그어집니다.
+  const copyBlock = hero.querySelector(".hero-copy");
+  const moreBlock = hero.querySelector(".hero-more");
   const moreItems = [...hero.querySelectorAll(".subtitle, .meta-line, .hero-more .primary-button")];
   const rule = hero.querySelector(".hero-rule");
-  const STEP = 0.5, FADE = 1.83;   // 줄 사이 간격, 한 줄이 떠오르는 시간(초) — CSS와 같은 값
-  const revealMore = () => {
-    if (window.scrollY < 8) return;
-    window.removeEventListener("scroll", revealMore);
+  const DRIFT = 0.3, DRIFT_MAX = 90;   // 글씨가 따라 내려오는 비율과 최대 거리(px)
+  const SPAN = 150, GAP = 45;          // 한 줄이 다 떠오르는 스크롤 거리, 줄 사이 거리(px)
+  let starts = null;
+  const measure = () => {
+    // 화면 높이의 5분의 1만큼 스크롤한 뒤부터, 각 줄이 화면 아래에서 5분의 1쯤 올라온 자리에서 페이드인이 시작됩니다.
+    copyBlock.style.transform = moreBlock.style.transform = "";
+    const vh = window.innerHeight;
+    let prev = -Infinity;
+    starts = moreItems.map((el) => {
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      const s = Math.max(vh * 0.2, top - vh * 0.8, prev + GAP);
+      prev = s;
+      return s;
+    });
+  };
+  const ramp = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v);
+  let last = -1;
+  const onScroll = () => {
+    const y = window.scrollY;
+    if (y === last) return;
+    last = y;
+    const still = reduceMotion.matches;
+    const shift = still ? 0 : Math.min(y * DRIFT, DRIFT_MAX);
+    copyBlock.style.transform = moreBlock.style.transform = shift ? `translateY(${shift.toFixed(1)}px)` : "";
     moreItems.forEach((el, i) => {
-      el.style.setProperty("--d", `${(i * STEP).toFixed(2)}s`);
-      el.classList.add("is-in");
+      const t = still ? 1 : ramp((y - starts[i]) / SPAN);
+      el.style.opacity = t.toFixed(3);
+      el.style.filter = t > 0 && t < 1 ? `blur(${((1 - t) * 4).toFixed(2)}px)` : "";
     });
     if (rule) {
-      rule.style.setProperty("--d", `${(FADE + 0.3).toFixed(2)}s`);
-      rule.classList.add("is-in");
+      const t = still ? 1 : ramp((y - starts[0] - SPAN - 20) / 70);
+      rule.style.opacity = t > 0 ? "1" : "0";
+      rule.style.transform = `scaleX(${t.toFixed(3)})`;
     }
   };
-  window.addEventListener("scroll", revealMore, { passive: true });
-  revealMore();
+  measure();
+  window.addEventListener("scroll", () => requestAnimationFrame(onScroll), { passive: true });
+  window.addEventListener("resize", () => { measure(); last = -1; onScroll(); });
+  onScroll();
 }
 
 if (hero && bleedCanvas) {
