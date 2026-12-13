@@ -22,7 +22,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=26">
+  <link rel="stylesheet" href="styles.css?v=27">
 </head>
 <body>
   <!-- 페이지 전체에 남는 수채 물감 얼룩. 색은 첫 화면 작품에서 읽어 옵니다. -->
@@ -45,16 +45,19 @@
       <div class="hero-copy">
         <p class="hero-eyebrow">Exhibition 2026</p>
         <h1 id="exhibition-title"><span class="hero-line">제3회</span><br><span class="hero-line">오르빛 회원전</span></h1>
-        <p class="subtitle">「색을 담다」</p>
-        <span class="hero-rule" aria-hidden="true"></span>
-        <p class="hero-meta">2026. 12. 22. – 12. 27.<br>금강문화관 세종보 갤러리</p>
-        <a class="primary-button" href="#works">작품 둘러보기 <span aria-hidden="true">↓</span></a>
       </div>
       <figure class="hero-art" aria-label="전시 대표 이미지">
         <!-- 대표작품이 수채 물감처럼 번지며 차례로 나타납니다 (script.js 「첫 화면」) -->
         <canvas class="bleed" id="hero-bleed" role="img" aria-label="오르빛 회원전 참여 작품"></canvas>
         <figcaption class="hero-caption is-hidden" id="hero-caption" aria-live="polite"></figcaption>
       </figure>
+      <!-- 부제부터는 첫 화면 아래에 있어, 스크롤하면 떠오릅니다. -->
+      <div class="hero-more">
+        <p class="subtitle">「색을 담다」</p>
+        <span class="hero-rule" aria-hidden="true"></span>
+        <p class="hero-meta">2026. 12. 22. – 12. 27.<br>금강문화관 세종보 갤러리</p>
+        <a class="primary-button" href="#works">작품 둘러보기 <span aria-hidden="true">↓</span></a>
+      </div>
     </section>
 
     <section class="about section" id="about" aria-labelledby="about-title">
@@ -146,6 +149,6 @@
   </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-  <script src="script.js?v=23"></script>
+  <script src="script.js?v=24"></script>
 </body>
 </html>

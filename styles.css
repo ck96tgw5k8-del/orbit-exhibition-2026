@@ -60,6 +60,9 @@ a { color: inherit; text-decoration: none; }
 }
 .hero-copy { position: relative; z-index: 2; }
 .hero-art { z-index: 1; }
+/* 첫 화면에는 제목과 그림만, 부제부터는 그 아래에 둡니다. */
+.hero { grid-template-rows: calc(100vh - 76px - 80px) auto; row-gap: 0; }
+.hero-more { position: relative; z-index: 2; grid-column: 1 / -1; padding-top: 140px; }
 
 /* 페이지 전체에 남는 수채 물감 얼룩: 표지와 아래 칸 사이에 경계 없이 같은 색이 이어집니다. */
 .page-wash { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
@@ -116,9 +119,11 @@ a { color: inherit; text-decoration: none; }
   font-weight: 700;
 }
 .subtitle {
-  margin: 22px 0 0;
+  margin: 0;
   font-family: "Gowun Batang", "Batang", serif;
-  font-size: clamp(26px, 3.2vw, 40px);
+  font-size: clamp(39px, 4.8vw, 60px);
+  font-weight: 700;
+  margin-left: -.42em; /* 「 앞의 빈 자리만큼 당겨 줄을 맞춥니다 */
   letter-spacing: -.02em;
   color: var(--bark);
 }
@@ -152,8 +157,8 @@ a { color: inherit; text-decoration: none; }
 
 .hero-art {
   width: 100%;
-  aspect-ratio: 4 / 4.2;
-  max-height: min(84vh, 760px);
+  height: 100%;
+  max-height: 820px;
   margin: 0;
   position: relative;
 }
@@ -179,10 +184,10 @@ a { color: inherit; text-decoration: none; }
 .hero-caption.is-hidden { opacity: 0; }
 
 /* 첫 화면 글씨: 그림이 거의 다 번진 뒤에, 물감이 스미듯 흐릿한 분홍빛에서 또렷한 먹색으로 한 줄씩 떠오릅니다. */
-.hero-copy > *, .hero-line { opacity: 0; }
+.hero-copy > *, .hero-more > *, .hero-line { opacity: 0; }
 .hero h1 { opacity: 1; }
 .hero-line { display: inline-block; white-space: nowrap; }
-.hero-copy .is-in:not(.hero-rule) { animation: ink-in 1.7s cubic-bezier(.25,.6,.25,1) var(--d, 0s) both; }
+.hero .is-in:not(.hero-rule) { animation: ink-in 1.7s cubic-bezier(.25,.6,.25,1) var(--d, 0s) both; }
 .hero-rule.is-in { animation: draw-rule 1s cubic-bezier(.6,0,.2,1) var(--d, 0s) both; }
 
 @keyframes ink-in {
@@ -519,11 +524,13 @@ dialog:not(.has-many) .ring-nav, dialog:not(.has-many) .ring-dots { display: non
   .topbar { position: absolute; left: 0; right: 0; top: 0; text-shadow: 0 0 8px var(--paper), 0 0 3px var(--paper); }
   .brand-mark { background: rgb(244 241 232 / .7); }
   .hero { min-height: auto; display: flex; flex-direction: column; gap: 0; padding: 0 0 64px; }
-  .hero-art { order: -1; width: 100%; aspect-ratio: auto; height: min(140vw, 74svh); max-height: none; }
-  .hero-copy { padding: 6px 20px 0; }
+  /* 첫 화면: 그림 + "제3회 오르빛 회원전"까지 한 화면에 꼭 맞게 */
+  .hero-art { order: -1; width: 100%; aspect-ratio: auto; height: max(300px, calc(100svh - 236px)); max-height: none; }
+  .hero-copy { padding: 0 20px 14px; height: 236px; display: flex; flex-direction: column; justify-content: center; }
+  .hero-more { padding: 72px 20px 0; }
   .hero-eyebrow { margin-bottom: 14px; }
   .hero h1 { font-size: clamp(44px, 13vw, 58px); line-height: 1.25; letter-spacing: -.035em; }
-  .subtitle { margin-top: 14px; }
+  .subtitle { font-size: clamp(36px, 10.5vw, 44px); }
   .hero-rule { margin: 22px 0 20px; }
   .hero-meta { margin-bottom: 26px; }
   .hero-caption { font-size: 12px; top: auto; bottom: 6px; left: auto; right: 20px; text-shadow: 0 0 6px var(--paper), 0 0 2px var(--paper); }

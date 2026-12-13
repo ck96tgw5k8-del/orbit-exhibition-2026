@@ -272,29 +272,15 @@ if (hero && bleedCanvas) {
   // at: 떨어지는 때(초), r: 다 번졌을 때 크기(설계 좌표). 처음 네 방울은 천천히, 그다음은 여기저기 잇달아 떨어집니다.
   // 다 번지고 나면 위와 양옆은 그림이 가득하고, 아래 가장자리는 물이 번진 모양 그대로 남습니다.
   const rand = (a, b) => a + Math.random() * (b - a);
+  // 큰 물방울 세 개가 차례로 떨어져 번지다가 맞닿아 하나로 합쳐집니다.
   const DROPS = [
-    { x: 250, y: 140, r: 95, at: 0 },
-    { x: 110, y: 90, r: 85, at: 0.32 },
-    { x: 385, y: 110, r: 90, at: 0.58 },
-    { x: 180, y: 245, r: 72, at: 0.82 }
+    { x: 135, y: 115, r: 190, at: 0 },
+    { x: 375, y: 135, r: 190, at: 0.4 },
+    { x: 250, y: 240, r: 150, at: 0.8 }
   ];
-  const later = [];
-  [-10, 90, 190, 285].forEach((y, row) => {
-    [40, 140, 250, 360, 460].forEach((x) => {
-      later.push({
-        x: x + rand(-28, 28),
-        y: y + rand(-22, 22),
-        r: row === 3 ? rand(52, 80) : rand(82, 108)
-      });
-    });
-  });
-  later.sort(() => Math.random() - 0.5).forEach((d, i) => {
-    d.at = 0.98 + i * 0.09 + rand(0, 0.08);
-    DROPS.push(d);
-  });
-  const SPREAD = 2.2;      // 한 방울이 다 번지는 데 걸리는 시간(초)
+  const SPREAD = 1.7;      // 한 방울이 다 번지는 데 걸리는 시간(초)
   const END = Math.max(...DROPS.map((d) => d.at)) + SPREAD;
-  const TEXT_AT = END - 1.2; // 그림이 거의 다 차고 아래로 번져 갈 때, 글씨가 위에서부터 떠오릅니다.
+  const TEXT_AT = END - 0.9; // 그림이 거의 다 차고 아래로 번져 갈 때, 글씨가 위에서부터 떠오릅니다.
 
   // 물 번짐의 고르지 않은 결: 부드러운 물결 몇 개를 겹쳐 종이에 스미는 정도를 바꿉니다.
   const grain = Array.from({ length: 6 }, (_, i) => ({
