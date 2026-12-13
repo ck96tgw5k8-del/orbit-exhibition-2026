@@ -122,7 +122,59 @@ a { color: inherit; text-decoration: none; }
 .section-heading { display: flex; justify-content: space-between; align-items: end; margin-bottom: 36px; }
 .work-count { color: #77736a; }
 .work-count strong { display: block; color: var(--ink); font-family: Georgia, serif; font-size: 42px; line-height: 1; }
-.gallery { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+.gallery { display: grid; grid-template-columns: 1fr; gap: 20px; }
+.artist-row {
+  width: 100%;
+  min-height: 280px;
+  border: 0;
+  padding: 0;
+  background: #f7f5ec;
+  color: var(--ink);
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: 62% 38%;
+  overflow: hidden;
+  text-align: left;
+}
+.artist-row:nth-child(even) { grid-template-columns: 38% 62%; }
+.artist-row:nth-child(even) .artist-image { grid-column: 2; grid-row: 1; }
+.artist-row:nth-child(even) .artist-meta { grid-column: 1; grid-row: 1; }
+.artist-image {
+  width: 100%;
+  height: 280px;
+  display: block;
+  object-fit: cover;
+  transition: transform .5s cubic-bezier(.2,.7,.2,1);
+}
+.artist-row:hover .artist-image { transform: scale(1.025); }
+.artist-meta {
+  min-width: 0;
+  padding: 42px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: #f7f5ec;
+}
+.artist-meta small {
+  color: #77736a;
+  font-size: 13px;
+  letter-spacing: .12em;
+  margin-bottom: 14px;
+}
+.artist-meta b {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(28px, 3vw, 44px);
+  line-height: 1.12;
+  font-weight: 500;
+}
+.artist-meta em {
+  margin-top: 28px;
+  font-size: 13px;
+  font-style: normal;
+  border-bottom: 1px solid #aeb4a3;
+  align-self: flex-start;
+  padding-bottom: 4px;
+}
 .work-card {
   min-height: 390px;
   border: 0;
@@ -187,6 +239,24 @@ dialog[open] { display: grid; grid-template-columns: 55% 45%; }
 .dialog-copy { padding: 72px 44px 44px; }
 .dialog-copy h2 { margin: 0 0 24px; font-family: Georgia, serif; font-size: 42px; line-height: 1.1; }
 .filename { margin-top: 30px; padding-top: 16px; border-top: 1px solid #d2ccbf; color: #77736a; font-size: 13px; }
+.artist-works {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 24px;
+}
+.artist-works p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #77736a;
+  font-size: 13px;
+}
+.artist-works img {
+  width: 100%;
+  height: 110px;
+  object-fit: cover;
+  border-radius: 2px;
+}
 
 @media (max-width: 780px) {
   .topbar { height: 64px; padding: 0 20px; }
@@ -201,6 +271,20 @@ dialog[open] { display: grid; grid-template-columns: 55% 45%; }
   .works { padding-left: 20px; padding-right: 20px; }
   .gallery { grid-template-columns: 1fr; }
   .work-card { min-height: 360px; }
+  .artist-row,
+  .artist-row:nth-child(even) {
+    min-height: 0;
+    grid-template-columns: 1fr;
+  }
+  .artist-row:nth-child(even) .artist-image,
+  .artist-row:nth-child(even) .artist-meta {
+    grid-column: 1;
+  }
+  .artist-row:nth-child(even) .artist-image { grid-row: 1; }
+  .artist-row:nth-child(even) .artist-meta { grid-row: 2; }
+  .artist-image { height: 250px; }
+  .artist-meta { min-height: 180px; padding: 28px 24px; }
+  .artist-meta b { font-size: 30px; }
   .section-heading { align-items: end; }
   .info { grid-template-columns: 1fr; gap: 28px; }
   .info-panel dl div { grid-template-columns: 72px 1fr; }

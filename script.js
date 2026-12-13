@@ -4,6 +4,7 @@ const dialogTitle = document.querySelector("#dialog-title");
 const dialogArtist = document.querySelector("#dialog-artist");
 const dialogDescription = document.querySelector("#dialog-description");
 const dialogImage = document.querySelector("#dialog-image");
+const artistWorks = document.querySelector("#artist-works");
 
 const imageSources = [
   "assets/kang-mijeong-abundance.jpeg",
@@ -18,13 +19,14 @@ if (heroArtImage) {
   heroArtImage.src = imageSources[Math.floor(Math.random() * imageSources.length)];
 }
 
-document.querySelectorAll(".work-card").forEach((card, index) => {
+document.querySelectorAll(".artist-row").forEach((card, index) => {
   card.addEventListener("click", () => {
     dialogTitle.textContent = card.dataset.title;
     dialogArtist.textContent = card.dataset.artist;
     dialogDescription.textContent = card.dataset.description;
     dialogImage.textContent = card.dataset.image;
     dialogArt.innerHTML = `<img src="${imageSources[index]}" alt="${card.dataset.title}">`;
+    artistWorks.innerHTML = `<img src="${imageSources[index]}" alt="${card.dataset.artist} 대표작품"><p>${card.dataset.artist}의 대표작품입니다. 다른 작품은 추후 추가됩니다.</p>`;
     dialog.showModal();
   });
 });
