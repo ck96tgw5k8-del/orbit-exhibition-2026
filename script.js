@@ -14,6 +14,20 @@ const imageSources = [
   "assets/cropped/lee-gyeonghee-bloom-crop.jpeg"
 ];
 
+const revealTargets = document.querySelectorAll(
+  ".about-grid, .artist-row, .info-panel, .qr-panel"
+);
+const revealObserver = new IntersectionObserver((entries) => {
+  entries.forEach((entry) => {
+    entry.target.classList.toggle("is-visible", entry.isIntersecting);
+  });
+}, { threshold: 0.12 });
+
+revealTargets.forEach((element) => {
+  element.classList.add("scroll-reveal");
+  revealObserver.observe(element);
+});
+
 const heroArtImage = document.querySelector("#hero-art-image");
 if (heroArtImage) {
   heroArtImage.src = imageSources[Math.floor(Math.random() * imageSources.length)];
