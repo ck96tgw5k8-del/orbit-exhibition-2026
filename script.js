@@ -301,6 +301,21 @@ function showHeroText() {
       rule.style.transform = `scaleX(${t.toFixed(3)})`;
     }
   };
+  // PC: 스크롤과 상관없이, 제목에 이어 부제 → 초록 선 → 기간 → 장소 → 버튼 순으로 차례로 떠오릅니다.
+  if (window.matchMedia("(min-width: 781px)").matches) {
+    const STEP = 0.5, FADE = 1.83;
+    setTimeout(() => {
+      moreItems.forEach((el, i) => {
+        el.style.setProperty("--d", `${(i * STEP).toFixed(2)}s`);
+        el.classList.add("is-in");
+      });
+      if (rule) {
+        rule.style.setProperty("--d", `${(FADE + 0.3).toFixed(2)}s`);
+        rule.classList.add("is-in");
+      }
+    }, 1200);
+    return;
+  }
   measure();
   window.addEventListener("scroll", () => requestAnimationFrame(onScroll), { passive: true });
   window.addEventListener("resize", () => { measure(); last = -1; onScroll(); });
