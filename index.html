@@ -22,7 +22,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=16">
+  <link rel="stylesheet" href="styles.css?v=19">
 </head>
 <body>
   <header class="topbar">
@@ -39,6 +39,7 @@
 
   <main id="top">
     <section class="hero" aria-labelledby="exhibition-title">
+      <div class="hero-wash" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="hero-copy">
         <p class="hero-eyebrow">Exhibition 2026</p>
         <h1 id="exhibition-title"><span class="hero-line">제3회</span><br><span class="hero-line">오르빛 회원전</span></h1>
@@ -50,15 +51,8 @@
       <figure class="hero-art" aria-label="전시 대표 이미지">
         <!-- 대표작품이 수채 물감처럼 번지며 차례로 나타납니다 (script.js 「첫 화면」) -->
         <svg class="bleed" id="hero-bleed" viewBox="0 0 500 425" preserveAspectRatio="xMidYMid slice" role="img" aria-label="오르빛 회원전 참여 작품">
-          <defs>
-            <filter id="bleed-edge" x="-30%" y="-30%" width="160%" height="160%">
-              <feTurbulence id="bleed-noise" type="fractalNoise" baseFrequency="0.014" numOctaves="4" seed="7"/>
-              <feDisplacementMap in="SourceGraphic" scale="78"/>
-              <feGaussianBlur stdDeviation="2.2"/>
-            </filter>
-          </defs>
         </svg>
-        <figcaption class="hero-caption" id="hero-caption" aria-live="polite"></figcaption>
+        <figcaption class="hero-caption is-hidden" id="hero-caption" aria-live="polite"></figcaption>
       </figure>
     </section>
 
@@ -145,6 +139,6 @@
   </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-  <script src="script.js?v=12"></script>
+  <script src="script.js?v=15"></script>
 </body>
 </html>
