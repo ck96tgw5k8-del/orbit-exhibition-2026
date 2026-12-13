@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=8">
+  <link rel="stylesheet" href="styles.css?v=9">
 </head>
 <body>
   <header class="topbar">
@@ -43,6 +43,7 @@
         <h1 id="exhibition-title">제3회<br>오르빛 회원전</h1>
         <p class="subtitle">「색을 담다」</p>
         <span class="hero-rule" aria-hidden="true"></span>
+        <div class="hero-palette palette" id="hero-palette" role="img" aria-label="대표 작품에서 담은 색"></div>
         <p class="hero-meta">2026. 12. 22. – 12. 27.<br>금강문화관 세종보 갤러리</p>
         <a class="primary-button" href="#works">작품 둘러보기 <span aria-hidden="true">↓</span></a>
       </div>
@@ -72,23 +73,23 @@
       </div>
 
       <div class="gallery">
-        <button class="artist-row" data-title="풍요를 꿈꾸며" data-artist="강미정" data-size="65.1 × 53.0cm" data-description="가지마다 붉게 익은 사과와 푸른 잎사귀가 풍성한 자연의 기운을 전하는 작품입니다." aria-label="강미정의 대표작품과 작품 모음 보기">
+        <button class="artist-row" type="button" aria-label="강미정의 대표작품과 작품 모음 보기">
           <img class="artist-image" src="assets/kang-mijeong-abundance.jpeg" alt="강미정의 풍요를 꿈꾸며">
           <span class="artist-meta"><small>01 · 대표작품</small><b>강미정</b><em>풍요를 꿈꾸며 →</em></span>
         </button>
-        <button class="artist-row" data-title="햇살의 흔적" data-artist="강민영" data-size="50 × 40cm" data-description="감나무 가지에 스며든 따뜻한 햇살과 오렌지빛 과실의 흔적을 담은 작품입니다." aria-label="강민영의 대표작품과 작품 모음 보기">
+        <button class="artist-row" type="button" aria-label="강민영의 대표작품과 작품 모음 보기">
           <img class="artist-image" src="assets/kang-minyoung-sunlight.jpeg" alt="강민영의 햇살의 흔적">
           <span class="artist-meta"><small>02 · 대표작품</small><b>강민영</b><em>햇살의 흔적 →</em></span>
         </button>
-        <button class="artist-row" data-title="달콤한 계절" data-artist="박정숙" data-size="90.9 × 72.7cm" data-description="수확의 계절을 목재 상자와 과일로 그려낸, 고요하지만 생기 있는 자연의 풍경입니다." aria-label="박정숙의 대표작품과 작품 모음 보기">
+        <button class="artist-row" type="button" aria-label="박정숙의 대표작품과 작품 모음 보기">
           <img class="artist-image" src="assets/cropped/park-jeongsook-sweet-season-crop.jpeg" alt="박정숙의 달콤한 계절">
           <span class="artist-meta"><small>03 · 대표작품</small><b>박정숙</b><em>달콤한 계절 →</em></span>
         </button>
-        <button class="artist-row" data-title="그대 그리고 나" data-artist="심인희" data-size="53.0 × 40.9cm" data-description="함께 피어 있는 장미와 부드러운 잎의 조화를 통해 가까운 이들의 온기를 느끼게 하는 작품입니다." aria-label="심인희의 대표작품과 작품 모음 보기">
+        <button class="artist-row" type="button" aria-label="심인희의 대표작품과 작품 모음 보기">
           <img class="artist-image" src="assets/sim-inhee-you-and-me.jpeg" alt="심인희의 그대 그리고 나">
           <span class="artist-meta"><small>04 · 대표작품</small><b>심인희</b><em>그대 그리고 나 →</em></span>
         </button>
-        <button class="artist-row" data-title="수줍게 피어나다" data-artist="이경희" data-size="53.0 × 45.5cm" data-description="연한 꽃잎과 초록 잎이 부드럽게 어우러진, 피어나는 순간의 설렘을 담은 작품입니다." aria-label="이경희의 대표작품과 작품 모음 보기">
+        <button class="artist-row" type="button" aria-label="이경희의 대표작품과 작품 모음 보기">
           <img class="artist-image" src="assets/cropped/lee-gyeonghee-bloom-crop.jpeg" alt="이경희의 수줍게 피어나다">
           <span class="artist-meta"><small>05 · 대표작품</small><b>이경희</b><em>수줍게 피어나다 →</em></span>
         </button>
@@ -132,14 +133,16 @@
       <p class="section-label" id="dialog-artist">작가명</p>
       <h2 id="dialog-title">작품명</h2>
       <p id="dialog-description"></p>
-      <div class="artist-works" id="artist-works">
-        <p>대표작품과 함께 추후 다른 작품이 추가됩니다.</p>
+      <div class="dialog-palette-wrap">
+        <p class="palette-label">이 작품에서 담은 색</p>
+        <div class="palette" id="dialog-palette"></div>
       </div>
-      <p class="filename">작품 크기: <span id="dialog-size"></span></p>
+      <p class="filename" id="dialog-size"></p>
+      <div class="artist-works" id="artist-works"></div>
     </div>
   </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-  <script src="script.js?v=5"></script>
+  <script src="script.js?v=6"></script>
 </body>
 </html>
