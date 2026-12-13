@@ -22,7 +22,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=17">
+  <link rel="stylesheet" href="styles.css?v=20">
 </head>
 <body>
   <header class="topbar">
@@ -96,14 +96,22 @@
     </section>
 
     <section class="about section" id="about" aria-labelledby="about-title">
-      <p class="section-label">Exhibition Statement</p>
-      <div class="about-grid">
-        <h2 id="about-title">계절의 빛을<br>그림에 담다.</h2>
-        <div class="statement">
-          <p>꽃은 피고 지며 나무는 계절을 품습니다. 오르빛 회원들이 바라본 일상의 풍경을 다섯 점의 작품으로 이어드립니다.</p>
-          <p>익어가는 과일의 빛, 햇살에 흔들리는 나뭇잎, 고요한 장미와 들꽃의 여백 속에서 기억과 따뜻함을 만나보시기 바랍니다.</p>
+      <!-- 서문을 입체 창으로 세웁니다. 폰을 기울이면(데스크톱은 마우스) 창이 따라 기웁니다 (script.js 「전시 서문」) -->
+      <div class="tilt-stage">
+        <div class="tilt-window" id="tilt-window">
+          <div class="tilt-face">
+            <p class="section-label tilt-pop-1">Exhibition Statement</p>
+            <h2 id="about-title" class="tilt-pop-3">계절의 빛을<br>그림에 담다.</h2>
+            <div class="statement tilt-pop-2">
+              <p>꽃은 피고 지며 나무는 계절을 품습니다. 오르빛 회원들이 바라본 일상의 풍경을 다섯 점의 작품으로 이어드립니다.</p>
+              <p>익어가는 과일의 빛, 햇살에 흔들리는 나뭇잎, 고요한 장미와 들꽃의 여백 속에서 기억과 따뜻함을 만나보시기 바랍니다.</p>
+            </div>
+            <span class="tilt-glare" aria-hidden="true"></span>
+          </div>
         </div>
+        <span class="tilt-shadow" aria-hidden="true"></span>
       </div>
+      <button class="tilt-permission" id="tilt-permission" type="button" hidden>폰을 기울여 보기</button>
     </section>
 
     <section class="info section" id="info" aria-labelledby="info-title">
@@ -145,6 +153,6 @@
   </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-  <script src="script.js?v=13"></script>
+  <script src="script.js?v=16"></script>
 </body>
 </html>

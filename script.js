@@ -206,7 +206,7 @@ const defaultThemeColor = themeColorMeta ? themeColorMeta.content : "#f3eee6";
 // 스크롤 등장 효과
 // ---------------------------------------------------------------------------
 const revealTargets = document.querySelectorAll(
-  ".about-grid, .artist-row, .info-panel, .qr-panel"
+  ".artist-row, .info-panel, .qr-panel"
 );
 const revealObserver = new IntersectionObserver((entries) => {
   entries.forEach((entry) => {
@@ -586,206 +586,113 @@ window.addEventListener("DOMContentLoaded", () => {
 });
 
 // ---------------------------------------------------------------------------
-// 전시 서문: 갤러리 복도 걷기
-// 서문 칸이 화면에 붙어 있는 동안, 스크롤한 만큼 복도를 걸어 들어갑니다.
-// 양쪽 벽에 작품이 걸려 있고(누르면 작가 보기), 서문 문장이 공중에 떠 있다가 다가옵니다.
-// 폰 부담을 줄이려고 작은 작품 이미지(assets/corridor)를 쓰고, 화면 근처에 왔을 때만 불러오며,
-// 화면에 보일 때만 그립니다. 동작 줄이기 설정에서는 평범한 서문을 그대로 둡니다.
+// 전시 서문: 기울이는 입체 창
+// 폰을 기울이면 창이 따라 기울고(데스크톱은 마우스 위치), 유리에 비친 빛과 그림자도 함께 움직입니다.
+// 아이폰은 기울기 센서를 쓰려면 한 번 허락을 받아야 해서 '폰을 기울여 보기' 버튼을 보여 줍니다.
+// 동작 줄이기 설정에서는 살짝 기운 채로 멈춰 있습니다.
 // ---------------------------------------------------------------------------
-const about = document.querySelector("#about");
-const canCorridor = about
-  && !reduceMotion.matches
-  && window.CSS && CSS.supports("transform-style", "preserve-3d");
+const tiltWindow = document.querySelector("#tilt-window");
+if (tiltWindow) {
+  const MAX_Y = 18;   // 좌우로 기우는 최대 각도
+  const MAX_X = 12;   // 앞뒤로 기우는 최대 각도
+  const LAYERS = 12;  // 창 두께를 이루는 틀의 겹 수
+  const stage = tiltWindow.parentElement;
+  const shadow = stage.querySelector(".tilt-shadow");
+  const permission = document.querySelector("#tilt-permission");
 
-if (canCorridor) {
-  const ART = [
-    // [작가 번호, 이미지, 작품명, 벽(L/R), 깊이]
-    [0, "kang-mijeong-abundance", "풍요를 꿈꾸며", "L", 600],
-    [1, "kang-minyoung-sunlight", "햇살의 흔적", "R", 820],
-    [3, "sim-inhee-you-and-me", "그대 그리고 나", "L", 1300],
-    [4, "lee-gyeonghee-bloom", "수줍게 피어나다", "R", 1800],
-    [0, "kang-mijeong-autumn", "가을 「단영 丹影」", "L", 2050],
-    [0, "kang-mijeong-summer", "여름 「청풍 靑風」", "R", 2600]
-  ];
-  const TEXT = [
-    [350, '<p class="section-label">Exhibition Statement</p><h2>계절의 빛을<br>그림에 담다.</h2>', 1.25],
-    [950, "<p>꽃은 피고 지며<br>나무는 계절을 품습니다.</p>", 1],
-    [1550, "<p>오르빛 회원들이 바라본<br>일상의 풍경을 다섯 점의<br>작품으로 이어드립니다.</p>", 1],
-    [2250, "<p>익어가는 과일의 빛,<br>햇살에 흔들리는 나뭇잎,<br>고요한 장미와 들꽃의<br>여백 속에서</p>", 1],
-    [3080, "<p>기억과 따뜻함을<br>만나보시기 바랍니다.</p>", 1]
-  ];
-  const END = 3500;      // 끝 벽까지의 깊이
-  const CAM_END = 2760;  // 마지막에 멈추는 자리
-  const SEG = 400;       // 벽·바닥을 이 길이로 잘라, 지나친 조각은 숨깁니다.
+  // 창의 두께: 앞면 뒤로 틀을 겹겹이 쌓습니다.
+  for (let i = LAYERS; i >= 1; i -= 1) {
+    const layer = document.createElement("i");
+    layer.style.transform = `translateZ(${-i * 3.5}px)`;
+    layer.style.filter = `brightness(${0.97 - i * 0.03})`;
+    tiltWindow.prepend(layer);
+  }
 
-  about.classList.add("is-corridor");
-  const stage = document.createElement("div");
-  stage.className = "corridor";
-  stage.setAttribute("aria-hidden", "true");
-  stage.innerHTML = `<div class="corridor-world"></div>
-    <div class="corridor-progress"><i></i></div>
-    <p class="corridor-hud">스크롤하면 복도를 따라 걸어 들어가요</p>`;
-  about.append(stage);
-  const world = stage.querySelector(".corridor-world");
-  const dot = stage.querySelector(".corridor-progress i");
-  const hud = stage.querySelector(".corridor-hud");
+  const target = { x: 0, y: 0 };
+  const now = { x: 0, y: 0 };
+  let frame = null;
+  let visible = false;
 
-  let geo = null;
-  let segments = [];
-  let arts = [];
-  let texts = [];
-  let loaded = false;
+  function apply() {
+    tiltWindow.style.setProperty("--rx", `${now.x.toFixed(2)}deg`);
+    tiltWindow.style.setProperty("--ry", `${now.y.toFixed(2)}deg`);
+    tiltWindow.style.setProperty("--gx", `${(50 - now.y * 2.4).toFixed(1)}%`);
+    stage.style.setProperty("--sx", `${(-now.y * 1.6).toFixed(1)}px`);
+    stage.style.setProperty("--ss", (1 - Math.abs(now.x) / 80).toFixed(3));
+  }
 
-  const place = (el, w, h, x, y, z, rot = "") => {
-    el.style.width = `${w}px`;
-    el.style.height = `${h}px`;
-    el.style.transform = `translate3d(${x - w / 2}px, ${y - h / 2}px, ${z}px) ${rot}`;
-  };
-
-  function build() {
-    const W = stage.clientWidth || window.innerWidth;
-    const H = stage.clientHeight || window.innerHeight;
-    const P = Math.round(Math.max(W, H) * 0.45);
-    const s = P / 380;                       // 깊이 단위
-    const CW = Math.max(600, Math.min(W * 1.15, H * 1.15)); // 복도 폭
-    const CH = Math.max(620, H * 0.74);      // 복도 높이
-    const k = Math.max(1, Math.min(1.6, Math.min(W / 390, H / 700)));
-    geo = { W, H, P, s, CW, CH };
-    stage.style.perspective = `${P}px`;
-    world.innerHTML = "";
-
-    // 벽·바닥·천장 조각
-    segments = [];
-    // 첫 조각은 눈앞까지 이어 붙여, 넓은 화면에서도 복도 입구가 비어 보이지 않게 합니다.
-    const count = Math.ceil(END / SEG);
-    for (let i = -1; i < count; i += 1) {
-      const len = i < 0 ? P * 0.9 : SEG * s;
-      const near = i < 0 ? len : -i * len;
-      const zc = near - len / 2;
-      const add = (cls, w, h, x, y, rot) => {
-        const el = document.createElement("div");
-        el.className = cls;
-        place(el, w, h, x, y, zc, rot);
-        world.append(el);
-        segments.push({ el, near });
-      };
-      add("c-wall", len + 1, CH, -CW / 2, 0, "rotateY(90deg)");
-      add("c-wall", len + 1, CH, CW / 2, 0, "rotateY(-90deg)");
-      add("c-floor", CW, len + 1, 0, CH / 2, "rotateX(90deg)");
-      add("c-ceil", CW, len + 1, 0, -CH / 2, "rotateX(-90deg)");
+  function tick() {
+    now.x += (target.x - now.x) * 0.12;
+    now.y += (target.y - now.y) * 0.12;
+    apply();
+    if (Math.abs(target.x - now.x) > 0.02 || Math.abs(target.y - now.y) > 0.02) {
+      frame = requestAnimationFrame(tick);
+    } else {
+      frame = null;
     }
+  }
 
-    // 끝 벽
-    const end = document.createElement("div");
-    end.className = "c-end";
-    end.style.fontSize = `${18 * k * s}px`;
-    end.style.paddingTop = `${CH * 0.25}px`;
-    end.innerHTML = `<p class="section-label">Orbit Exhibition 2026</p><b>「색을 담다」</b>`;
-    place(end, CW, CH, 0, 0, -END * s);
-    world.append(end);
+  function aim(x, y) {
+    target.x = Math.max(-MAX_X, Math.min(MAX_X, x));
+    target.y = Math.max(-MAX_Y, Math.min(MAX_Y, y));
+    if (visible && !frame) frame = requestAnimationFrame(tick);
+  }
 
-    // 작품
-    const aw = 300 * (CH / 620), ah = 230 * (CH / 620);
-    arts = ART.map(([artist, file, title, side, depth]) => {
-      const el = document.createElement("button");
-      el.type = "button";
-      el.tabIndex = -1;
-      el.className = "c-art";
-      el.dataset.src = `assets/corridor/${file}.jpg`;
-      el.innerHTML = `<span><b>${escapeHtml(artists[artist].name)}</b>${escapeHtml(title)}</span>`;
-      const z = -depth * s;
-      const x = side === "L" ? -CW / 2 + 2 : CW / 2 - 2;
-      place(el, aw, ah, x, -CH * 0.05, z, side === "L" ? "rotateY(90deg)" : "rotateY(-90deg)");
-      el.addEventListener("click", () => openArtist(artists[artist]));
-      world.append(el);
-      return { el, z };
+  if (reduceMotion.matches) {
+    now.x = target.x = 4;
+    now.y = target.y = -8;
+    apply();
+  } else {
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible) aim(target.x, target.y);
+    }).observe(stage);
+
+    // 폰 기울기: 처음 잡은 자세를 기준으로 얼마나 더 기울였는지만 봅니다.
+    let base = null;
+    const onOrient = (event) => {
+      if (event.beta === null || event.gamma === null) return;
+      const portrait = !window.screen.orientation || window.screen.orientation.type.startsWith("portrait");
+      const lr = portrait ? event.gamma : event.beta;
+      const fb = portrait ? event.beta : -event.gamma;
+      if (!base) base = { fb };
+      // 자세가 천천히 바뀌면 기준도 따라가, 오래 들고 있어도 창이 한쪽에 머물지 않습니다.
+      base.fb += (fb - base.fb) * 0.02;
+      aim((fb - base.fb) * -0.6, lr * 0.6);
+    };
+    let heard = false;
+    const listen = () => window.addEventListener("deviceorientation", (event) => {
+      if (event.beta !== null) heard = true;
+      onOrient(event);
     });
-    if (loaded) loadImages();
+    listen();
 
-    // 공중에 뜬 서문 문장
-    texts = TEXT.map(([depth, html, size]) => {
-      const el = document.createElement("div");
-      el.className = "c-text";
-      el.innerHTML = html;
-      el.style.fontSize = `${24 * k * size * s}px`;
-      const h2 = el.querySelector("h2");
-      if (h2) h2.style.fontSize = "1.5em";
-      const label = el.querySelector(".section-label");
-      if (label) label.style.fontSize = "0.45em";
-      const w = Math.min(CW * 0.9, 470 * k * s);
-      place(el, w, 10, 0, -CH * 0.25, -depth * s);
-      el.style.height = "auto";
-      world.append(el);
-      return { el, depth: depth * s };
-    });
-    update();
-  }
-
-  function loadImages() {
-    loaded = true;
-    arts.forEach(({ el }) => { el.style.backgroundImage = `url(${el.dataset.src})`; });
-  }
-
-  function progress() {
-    const rect = about.getBoundingClientRect();
-    const run = rect.height - stage.clientHeight;
-    return Math.max(0, Math.min(1, -rect.top / run));
-  }
-
-  function update() {
-    if (!geo) return;
-    const { P, s } = geo;
-    const p = progress();
-    const cam = p * CAM_END * s;
-    world.style.transform = `translateZ(${cam}px)`;
-    // 눈 뒤로 지나간 조각은 숨깁니다(3D가 뒤집혀 보이는 것을 막고, 그릴 양도 줄입니다).
-    const eye = -cam + P * 0.95;
-    for (const seg of segments) {
-      const hide = seg.near > eye;
-      if (seg.hidden !== hide) { seg.el.style.visibility = hide ? "hidden" : ""; seg.hidden = hide; }
+    // 아이폰처럼 허락이 있어야 센서가 켜지는 기기에서만, 기울기가 들어오지 않을 때 버튼을 보여 줍니다.
+    const needsAsk = typeof DeviceOrientationEvent !== "undefined"
+      && typeof DeviceOrientationEvent.requestPermission === "function"
+      && window.matchMedia("(pointer: coarse)").matches;
+    if (needsAsk) {
+      setTimeout(() => { if (!heard) permission.hidden = false; }, 1200);
+      permission.addEventListener("click", async () => {
+        try {
+          await DeviceOrientationEvent.requestPermission();
+        } catch {
+          // 거절하거나 지원하지 않으면 창은 그대로 서 있습니다.
+        }
+        permission.hidden = true;
+      });
     }
-    for (const art of arts) {
-      const hide = art.z > -cam + P * 0.5;
-      if (art.hidden !== hide) { art.el.style.visibility = hide ? "hidden" : ""; art.hidden = hide; }
+
+    // 마우스가 있는 기기: 마우스 위치를 따라 기웁니다.
+    if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+      const about = document.querySelector("#about");
+      about.addEventListener("pointermove", (event) => {
+        const r = stage.getBoundingClientRect();
+        const px = (event.clientX - (r.left + r.width / 2)) / (r.width / 2);
+        const py = (event.clientY - (r.top + r.height / 2)) / (r.height / 2);
+        aim(-py * MAX_X, px * MAX_Y);
+      });
+      about.addEventListener("pointerleave", () => aim(0, 0));
     }
-    for (const t of texts) {
-      const d = (t.depth - cam) / s; // 기본 단위로 본 거리
-      const o = d < 60 ? 0 : d < 220 ? (d - 60) / 160 : d > 850 ? 0 : 1 - Math.max(0, (d - 520) / 330);
-      t.el.style.opacity = o.toFixed(3);
-      t.el.style.visibility = o <= 0 ? "hidden" : "";
-    }
-    dot.style.top = `calc(${(p * 100).toFixed(2)}% - 4px)`;
-    hud.style.opacity = p > 0.06 ? "0" : "1";
   }
-
-  let ticking = false;
-  let active = false;
-  const onScroll = () => {
-    if (!active || ticking) return;
-    ticking = true;
-    requestAnimationFrame(() => { ticking = false; update(); });
-  };
-  window.addEventListener("scroll", onScroll, { passive: true });
-
-  // 가까이 오면 이미지를 불러오고, 보이는 동안만 그립니다.
-  new IntersectionObserver(([entry]) => {
-    if (entry.isIntersecting && !loaded) loadImages();
-  }, { rootMargin: "1200px 0px" }).observe(about);
-  new IntersectionObserver(([entry]) => {
-    active = entry.isIntersecting;
-    if (active) update();
-  }).observe(about);
-
-  let resizeTimer = null;
-  let lastSize = "";
-  window.addEventListener("resize", () => {
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => {
-      // 폰 주소창이 접히는 정도의 높이 변화에는 다시 짓지 않습니다.
-      const size = `${window.innerWidth}x${Math.round(window.innerHeight / 120)}`;
-      if (size !== lastSize) { lastSize = size; build(); }
-    }, 200);
-  });
-  lastSize = `${window.innerWidth}x${Math.round(window.innerHeight / 120)}`;
-  build();
 }
