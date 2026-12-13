@@ -636,33 +636,6 @@ function openArtist(artist) {
   cards.forEach(paintCard);
 }
 
-// ---------------------------------------------------------------------------
-// 서문: 다섯 구절에 각 작품의 색이 물감처럼 번지고, 누르면 그 작가의 작품 창이 열립니다.
-// ---------------------------------------------------------------------------
-const dyes = [...document.querySelectorAll(".dye")];
-dyes.forEach(async (dye) => {
-  const artist = artists[Number(dye.dataset.artist)];
-  dye.setAttribute("aria-label", `${dye.textContent}: ${artist.name} 「${artist.works[0].title}」 보기`);
-  dye.addEventListener("click", () => openArtist(artist));
-  const img = await preload(artist.works[0].src);
-  const colors = img && readColors(img);
-  if (colors) {
-    dye.style.setProperty("--dye", css(mix(colors.accent, PAPER, 0.35), 0.55));
-    dye.style.setProperty("--dye-ink", css(colors.title));
-  }
-});
-if (dyes.length) {
-  const dyeObserver = new IntersectionObserver((entries) => {
-    if (!entries.some((e) => e.isIntersecting)) return;
-    dyeObserver.disconnect();
-    dyes.forEach((dye, i) => {
-      dye.style.setProperty("--dye-delay", `${0.4 + i * 0.45}s`);
-      dye.classList.add("is-dyed");
-    });
-  }, { threshold: 0.5 });
-  dyeObserver.observe(document.querySelector(".statement"));
-}
-
 document.querySelectorAll(".artist-row").forEach((card, index) => {
   const count = artists[index].works.length;
   const label = card.querySelector(".artist-meta small");
