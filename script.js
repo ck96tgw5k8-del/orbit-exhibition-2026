@@ -262,7 +262,7 @@ function showHeroText() {
   // 초록 선은 부제가 다 떠오르고 0.3초 뒤에 쭉 그어집니다.
   const moreItems = [...hero.querySelectorAll(".subtitle, .meta-line, .hero-more .primary-button")];
   const rule = hero.querySelector(".hero-rule");
-  const STEP = 0.7, FADE = 2.2;   // 줄 사이 간격, 한 줄이 떠오르는 시간(초) — CSS와 같은 값
+  const STEP = 0.5, FADE = 2.2;   // 줄 사이 간격, 한 줄이 떠오르는 시간(초) — CSS와 같은 값
   const revealMore = () => {
     if (window.scrollY < 8) return;
     window.removeEventListener("scroll", revealMore);
@@ -825,8 +825,10 @@ if (statementWash) {
     const p = Math.max(0, Math.min(1, (vh - rect.top) / (vh * 0.95)));
     paint(reduceMotion.matches ? 1 : p);
     lines.forEach((el, i) => {
-      // 줄마다 화면 아래 90% 높이에 닿으면 드러나기 시작해, 화면 높이의 24%만큼 스크롤하는 동안 다 드러납니다.
-      const t = reduceMotion.matches ? 1 : Math.max(0, Math.min(1, (vh * 0.9 - el.getBoundingClientRect().top) / (vh * 0.24)));
+      // 본문 줄: 화면 아래 90% 높이에 닿으면 드러나기 시작해, 화면 높이의 24%만큼 스크롤하는 동안 다 드러납니다.
+      // 제목(첫 줄): 조금 먼저, 더 짧게 페이드인해 본문이 드러나기 전에 다 떠오릅니다.
+      const [from, span] = i === 0 ? [0.97, 0.12] : [0.9, 0.24];
+      const t = reduceMotion.matches ? 1 : Math.max(0, Math.min(1, (vh * from - el.getBoundingClientRect().top) / (vh * span)));
       const v = t.toFixed(2);
       if (lineT[i] === v) return;   // 바뀐 줄만 다시 칠합니다.
       lineT[i] = v;
