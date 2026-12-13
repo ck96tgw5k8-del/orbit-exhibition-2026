@@ -195,6 +195,10 @@ function whenLoaded(img) {
   });
 }
 
+const escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => (
+  { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]
+));
+
 const themeColorMeta = document.querySelector('meta[name="theme-color"]');
 const defaultThemeColor = themeColorMeta ? themeColorMeta.content : "#f3eee6";
 
@@ -216,24 +220,147 @@ revealTargets.forEach((element) => {
 });
 
 // ---------------------------------------------------------------------------
-// 첫 화면: 무작위 대표작품
+// 첫 화면: 대표작품이 무작위 순서로 하나씩, 수채 물감처럼 번지며 나타납니다.
+// 번지는 동안에만 SVG 필터를 쓰고, 다 번지면 필터를 떼어 그림만 남깁니다.
 // ---------------------------------------------------------------------------
 const hero = document.querySelector(".hero");
-const heroArtImage = document.querySelector("#hero-art-image");
-if (hero && heroArtImage) {
-  // Pick a random artist's work, then start the opening animation once it has loaded.
-  let opened = false;
-  const openCover = () => {
-    if (opened) return;
-    opened = true;
+const bleedSvg = document.querySelector("#hero-bleed");
+const heroCaption = document.querySelector("#hero-caption");
+const SVG_NS = "http://www.w3.org/2000/svg";
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+function shuffled(list) {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+function preload(src) {
+  const img = new Image();
+  img.decoding = "async";
+  img.src = src;
+  return (img.decode ? img.decode() : whenLoaded(img)).then(() => true, () => false);
+}
+
+function svgEl(name, attrs) {
+  const el = document.createElementNS(SVG_NS, name);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  return el;
+}
+
+if (hero && bleedSvg) {
+  const HOLD = 6500;   // 한 작품이 머무는 시간
+  const BLEED = 3600;  // 번지는 데 걸리는 시간
+  const W = 500, H = 425;
+  const works = shuffled(artists.map((a) => ({ name: a.name, title: a.works[0].title, src: a.works[0].src })));
+  const noise = bleedSvg.querySelector("#bleed-noise");
+  let index = 0;
+  let layerId = 0;
+  let timer = null;
+  let running = false;
+  let inView = true;
+
+  setTimeout(() => hero.classList.add("is-open"), 2500);
+
+  async function show(work) {
+    running = true;
+    await preload(work.src);
     hero.classList.add("is-open");
-  };
-  heroArtImage.addEventListener("load", openCover, { once: true });
-  heroArtImage.addEventListener("error", openCover, { once: true });
-  setTimeout(openCover, 2500);
-  const pick = artists[Math.floor(Math.random() * artists.length)];
-  heroArtImage.alt = `${pick.name}의 ${pick.works[0].title}`;
-  heroArtImage.src = pick.works[0].src;
+
+    const id = `bleed-mask-${layerId++}`;
+    const group = svgEl("g", {});
+    const image = svgEl("image", { href: work.src, x: 0, y: 0, width: W, height: H, preserveAspectRatio: "xMidYMid slice" });
+    group.append(image);
+    bleedSvg.setAttribute("aria-label", `${work.name}의 ${work.title}`);
+    heroCaption.classList.add("is-hidden");
+
+    const finish = () => {
+      image.removeAttribute("mask");
+      group.querySelectorAll("mask, .bleed-rim").forEach((el) => el.remove());
+      // 아래에 깔린 이전 작품은 정리합니다.
+      while (bleedSvg.querySelectorAll(":scope > g").length > 1) bleedSvg.querySelector(":scope > g").remove();
+      heroCaption.innerHTML = `<b>${escapeHtml(work.name)}</b>${escapeHtml(work.title)}`;
+      heroCaption.classList.remove("is-hidden");
+      running = false;
+      schedule();
+    };
+
+    if (reduceMotion.matches) {
+      group.style.opacity = "0";
+      group.style.transition = "opacity 1.2s ease";
+      bleedSvg.append(group);
+      requestAnimationFrame(() => { group.style.opacity = "1"; });
+      setTimeout(finish, 1200);
+      return;
+    }
+
+    // 물방울 세 개가 서로 다른 곳에 떨어져 번지다 하나로 이어집니다.
+    noise.setAttribute("seed", String(1 + Math.floor(Math.random() * 90)));
+    const cx = W * (0.3 + Math.random() * 0.4);
+    const cy = H * (0.3 + Math.random() * 0.4);
+    const drops = [
+      { x: cx, y: cy, r: 390, delay: 0 },
+      { x: W * (0.12 + Math.random() * 0.2), y: H * (0.15 + Math.random() * 0.7), r: 240, delay: 0.12 },
+      { x: W * (0.68 + Math.random() * 0.2), y: H * (0.15 + Math.random() * 0.7), r: 240, delay: 0.22 }
+    ];
+    const mask = svgEl("mask", { id, maskUnits: "userSpaceOnUse", x: -100, y: -100, width: W + 200, height: H + 200 });
+    const blobs = svgEl("g", { filter: "url(#bleed-edge)" });
+    const rim = svgEl("g", { class: "bleed-rim", filter: "url(#bleed-edge)", fill: "none", stroke: "#5b4636", "stroke-width": 3 });
+    const circles = drops.map((d) => {
+      blobs.append(svgEl("circle", { cx: d.x, cy: d.y, r: 0, fill: "#fff" }));
+      rim.append(svgEl("circle", { cx: d.x, cy: d.y, r: 0 }));
+      return d;
+    });
+    mask.append(blobs);
+    group.prepend(mask);
+    image.setAttribute("mask", `url(#${id})`);
+    group.append(rim);
+    bleedSvg.append(group);
+
+    const blobCircles = blobs.querySelectorAll("circle");
+    const rimCircles = rim.querySelectorAll("circle");
+    const start = performance.now();
+    const ease = (t) => 1 - Math.pow(1 - t, 1.7);
+    const frame = (now) => {
+      const t = Math.min(1, (now - start) / BLEED);
+      circles.forEach((d, i) => {
+        const k = ease(Math.max(0, Math.min(1, (t - d.delay) / (1 - d.delay))));
+        const r = d.r * k;
+        blobCircles[i].setAttribute("r", r.toFixed(1));
+        rimCircles[i].setAttribute("r", r.toFixed(1));
+      });
+      rim.setAttribute("opacity", (0.28 * (1 - t)).toFixed(3));
+      if (t < 1) requestAnimationFrame(frame);
+      else finish();
+    };
+    requestAnimationFrame(frame);
+  }
+
+  function schedule() {
+    clearTimeout(timer);
+    if (!inView || document.hidden || works.length < 2) return;
+    timer = setTimeout(next, HOLD);
+  }
+
+  function next() {
+    if (running) return;
+    index = (index + 1) % works.length;
+    show(works[index]);
+  }
+
+  // 첫 화면이 보이지 않을 때는 쉬어 갑니다.
+  new IntersectionObserver(([entry]) => {
+    inView = entry.isIntersecting;
+    if (inView && !running) schedule(); else clearTimeout(timer);
+  }, { threshold: 0.2 }).observe(bleedSvg);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && !running) schedule(); else clearTimeout(timer);
+  });
+
+  show(works[0]);
 }
 
 // ---------------------------------------------------------------------------
@@ -247,10 +374,6 @@ const ringPrev = document.querySelector("#ring-prev");
 const ringNext = document.querySelector("#ring-next");
 let cards = [];
 let current = 0;
-
-const escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => (
-  { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]
-));
 
 function cardHtml(artist, work, i) {
   const img = `<div class="card-art"><img src="${work.src}" alt="${escapeHtml(artist.name)}의 ${escapeHtml(work.title)}" draggable="false"></div>`;
