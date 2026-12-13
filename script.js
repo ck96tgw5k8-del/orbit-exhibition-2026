@@ -242,7 +242,7 @@ function preload(src) {
   const img = new Image();
   img.decoding = "async";
   img.src = src;
-  return (img.decode ? img.decode() : whenLoaded(img)).then(() => true, () => false);
+  return (img.decode ? img.decode() : whenLoaded(img)).then(() => img, () => null);
 }
 
 function svgEl(name, attrs) {
@@ -256,32 +256,75 @@ if (hero && bleedSvg) {
   const BLEED = 3600;  // 번지는 데 걸리는 시간
   const W = 500, H = 425;
   const works = shuffled(artists.map((a) => ({ name: a.name, title: a.works[0].title, src: a.works[0].src })));
-  const noise = bleedSvg.querySelector("#bleed-noise");
   let index = 0;
   let layerId = 0;
   let timer = null;
   let running = false;
   let inView = true;
 
+  // 그림을 끝내 불러오지 못해도 글씨는 보이도록 합니다.
   setTimeout(() => hero.classList.add("is-open"), 2500);
+  setTimeout(() => hero.classList.add("show-text"), 6000);
+
+  // 번짐이 멈추는 모양: 위와 양옆은 그림이 가득하고, 아래 가장자리는 물감이 번진 채로 남습니다.
+  const DROPS = [
+    { x: 250, y: 140, r: 245, delay: 0 },
+    { x: 250, y: -70, r: 300, delay: 0.08 },
+    { x: 75, y: 235, r: 135, delay: 0.14 },
+    { x: 430, y: 245, r: 125, delay: 0.22 },
+    { x: 305, y: 318, r: 68, delay: 0.32 }
+  ];
+  const washes = [...document.querySelectorAll(".hero-wash i")];
+
+  // 물감 얼룩은 걸린 작품의 색(선명한 색 · 주된 색 · 깊은 색)을 밝고 부드럽게 편 색으로 칠합니다.
+  function paintWashes(img) {
+    const colors = img && readColors(img);
+    if (!colors) return;
+    const soft = (rgb) => {
+      const [h, sat] = rgbToHsl(rgb);
+      return css(hslToRgb([h, Math.min(0.55, Math.max(0.25, sat)), 0.72]));
+    };
+    hero.style.setProperty("--wash-1", soft(colors.accent));
+    hero.style.setProperty("--wash-2", soft(colors.title));
+    hero.style.setProperty("--wash-3", soft(colors.deep));
+  }
 
   async function show(work) {
     running = true;
-    await preload(work.src);
+    const img = await preload(work.src);
+    paintWashes(img);
     hero.classList.add("is-open");
 
-    const id = `bleed-mask-${layerId++}`;
+    const n = layerId++;
     const group = svgEl("g", {});
     const image = svgEl("image", { href: work.src, x: 0, y: 0, width: W, height: H, preserveAspectRatio: "xMidYMid slice" });
-    group.append(image);
+    const previous = [...bleedSvg.querySelectorAll(":scope > g")];
     bleedSvg.setAttribute("aria-label", `${work.name}의 ${work.title}`);
     heroCaption.classList.add("is-hidden");
 
+    // 작품마다 물감 가장자리 모양이 조금씩 다르도록 필터를 따로 둡니다.
+    const filter = svgEl("filter", { id: `bleed-edge-${n}`, x: "-30%", y: "-30%", width: "160%", height: "160%" });
+    filter.append(
+      svgEl("feTurbulence", { type: "fractalNoise", baseFrequency: "0.014", numOctaves: "4", seed: String(1 + Math.floor(Math.random() * 90)) }),
+      svgEl("feDisplacementMap", { in: "SourceGraphic", scale: "78" }),
+      svgEl("feGaussianBlur", { stdDeviation: "2.2" })
+    );
+    const mask = svgEl("mask", { id: `bleed-mask-${n}`, maskUnits: "userSpaceOnUse", x: -100, y: -100, width: W + 200, height: H + 200 });
+    const blobs = svgEl("g", { filter: `url(#bleed-edge-${n})` });
+    const rim = svgEl("g", { class: "bleed-rim", filter: `url(#bleed-edge-${n})`, fill: "none", stroke: "#5b4636", "stroke-width": 3 });
+    DROPS.forEach((d) => {
+      blobs.append(svgEl("circle", { cx: d.x, cy: d.y, r: 0, fill: "#fff" }));
+      rim.append(svgEl("circle", { cx: d.x, cy: d.y, r: 0 }));
+    });
+    mask.append(blobs);
+    group.append(filter, mask, image, rim);
+    image.setAttribute("mask", `url(#bleed-mask-${n})`);
+    const blobCircles = blobs.querySelectorAll("circle");
+    const rimCircles = rim.querySelectorAll("circle");
+
     const finish = () => {
-      image.removeAttribute("mask");
-      group.querySelectorAll("mask, .bleed-rim").forEach((el) => el.remove());
-      // 아래에 깔린 이전 작품은 정리합니다.
-      while (bleedSvg.querySelectorAll(":scope > g").length > 1) bleedSvg.querySelector(":scope > g").remove();
+      rim.remove();
+      previous.forEach((el) => el.remove());
       heroCaption.innerHTML = `<b>${escapeHtml(work.name)}</b>${escapeHtml(work.title)}`;
       heroCaption.classList.remove("is-hidden");
       running = false;
@@ -289,50 +332,32 @@ if (hero && bleedSvg) {
     };
 
     if (reduceMotion.matches) {
+      DROPS.forEach((d, i) => blobCircles[i].setAttribute("r", d.r));
       group.style.opacity = "0";
       group.style.transition = "opacity 1.2s ease";
       bleedSvg.append(group);
       requestAnimationFrame(() => { group.style.opacity = "1"; });
-      setTimeout(finish, 1200);
+      setTimeout(() => { hero.classList.add("show-text"); finish(); }, 1200);
       return;
     }
 
-    // 물방울 세 개가 서로 다른 곳에 떨어져 번지다 하나로 이어집니다.
-    noise.setAttribute("seed", String(1 + Math.floor(Math.random() * 90)));
-    const cx = W * (0.3 + Math.random() * 0.4);
-    const cy = H * (0.3 + Math.random() * 0.4);
-    const drops = [
-      { x: cx, y: cy, r: 390, delay: 0 },
-      { x: W * (0.12 + Math.random() * 0.2), y: H * (0.15 + Math.random() * 0.7), r: 240, delay: 0.12 },
-      { x: W * (0.68 + Math.random() * 0.2), y: H * (0.15 + Math.random() * 0.7), r: 240, delay: 0.22 }
-    ];
-    const mask = svgEl("mask", { id, maskUnits: "userSpaceOnUse", x: -100, y: -100, width: W + 200, height: H + 200 });
-    const blobs = svgEl("g", { filter: "url(#bleed-edge)" });
-    const rim = svgEl("g", { class: "bleed-rim", filter: "url(#bleed-edge)", fill: "none", stroke: "#5b4636", "stroke-width": 3 });
-    const circles = drops.map((d) => {
-      blobs.append(svgEl("circle", { cx: d.x, cy: d.y, r: 0, fill: "#fff" }));
-      rim.append(svgEl("circle", { cx: d.x, cy: d.y, r: 0 }));
-      return d;
-    });
-    mask.append(blobs);
-    group.prepend(mask);
-    image.setAttribute("mask", `url(#${id})`);
-    group.append(rim);
     bleedSvg.append(group);
-
-    const blobCircles = blobs.querySelectorAll("circle");
-    const rimCircles = rim.querySelectorAll("circle");
     const start = performance.now();
     const ease = (t) => 1 - Math.pow(1 - t, 1.7);
     const frame = (now) => {
       const t = Math.min(1, (now - start) / BLEED);
-      circles.forEach((d, i) => {
+      DROPS.forEach((d, i) => {
         const k = ease(Math.max(0, Math.min(1, (t - d.delay) / (1 - d.delay))));
-        const r = d.r * k;
-        blobCircles[i].setAttribute("r", r.toFixed(1));
-        rimCircles[i].setAttribute("r", r.toFixed(1));
+        const r = (d.r * k).toFixed(1);
+        blobCircles[i].setAttribute("r", r);
+        rimCircles[i].setAttribute("r", r);
       });
       rim.setAttribute("opacity", (0.28 * (1 - t)).toFixed(3));
+      // 첫 그림이 거의 다 번진 뒤에야 글씨가 떠오르기 시작합니다.
+      if (t > 0.8) hero.classList.add("show-text");
+      // 이전 작품은 새 물감 아래로 서서히 마릅니다.
+      const fade = String(Math.max(0, 1 - Math.max(0, t - 0.35) / 0.55));
+      previous.forEach((el) => { el.style.opacity = fade; });
       if (t < 1) requestAnimationFrame(frame);
       else finish();
     };
