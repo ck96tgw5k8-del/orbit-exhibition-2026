@@ -246,30 +246,42 @@ if (hero && bleedCanvas) {
   setTimeout(() => hero.classList.add("is-open"), 2500);
   setTimeout(() => hero.classList.add("show-text"), 4000);
 
-  // 물방울이 하나씩 똑, 똑 떨어집니다. at: 떨어지는 때(초), r: 다 번졌을 때 크기.
-  // 다 번지고 나면 위와 양옆은 그림이 가득하고, 아래 가장자리는 번진 모양 그대로 남습니다.
+  // 물방울이 여러 곳에 똑, 똑 떨어져 번지다가 서로 맞닿으면 하나로 합쳐집니다.
+  // at: 떨어지는 때(초), r: 다 번졌을 때 크기(설계 좌표). 처음 네 방울은 천천히, 그다음은 여기저기 잇달아 떨어집니다.
+  // 다 번지고 나면 위와 양옆은 그림이 가득하고, 아래 가장자리는 물이 번진 모양 그대로 남습니다.
+  const rand = (a, b) => a + Math.random() * (b - a);
   const DROPS = [
-    { x: 245, y: 150, r: 205, at: 0 },
-    { x: 115, y: 95, r: 150, at: 0.38 },
-    { x: 385, y: 115, r: 160, at: 0.72 },
-    { x: 250, y: -60, r: 290, at: 1.02 },
-    { x: 78, y: 240, r: 135, at: 1.3 },
-    { x: 430, y: 250, r: 125, at: 1.55 },
-    { x: 300, y: 318, r: 70, at: 1.82 },
-    { x: 165, y: 300, r: 78, at: 2.05 }
+    { x: 250, y: 140, r: 95, at: 0 },
+    { x: 110, y: 90, r: 85, at: 0.32 },
+    { x: 385, y: 110, r: 90, at: 0.58 },
+    { x: 180, y: 245, r: 72, at: 0.82 }
   ];
-  const SPREAD = 2.6;      // 한 방울이 다 번지는 데 걸리는 시간(초)
-  const TEXT_AT = 1.15;    // 물방울 서너 개가 떨어진 뒤, 번지는 동안 글씨가 떠오릅니다.
-  const END = Math.max(...DROPS.map((d) => d.at)) + SPREAD;
-  const POINTS = 56;       // 물방울 가장자리를 이루는 점 수
-
-  // 물방울마다 가장자리 굴곡을 미리 정해 둡니다(여러 파장의 물결을 겹친 모양).
-  DROPS.forEach((d) => {
-    d.waves = [];
-    for (let k = 2; k <= 16; k += 1) {
-      d.waves.push({ k, amp: (Math.random() * 0.16) / Math.pow(k, 0.75), phase: Math.random() * Math.PI * 2, drift: (Math.random() - 0.5) * 1.2 });
-    }
+  const later = [];
+  [-10, 90, 190, 285].forEach((y, row) => {
+    [40, 140, 250, 360, 460].forEach((x) => {
+      later.push({
+        x: x + rand(-28, 28),
+        y: y + rand(-22, 22),
+        r: row === 3 ? rand(52, 80) : rand(82, 108)
+      });
+    });
   });
+  later.sort(() => Math.random() - 0.5).forEach((d, i) => {
+    d.at = 0.98 + i * 0.09 + rand(0, 0.08);
+    DROPS.push(d);
+  });
+  const SPREAD = 2.2;      // 한 방울이 다 번지는 데 걸리는 시간(초)
+  const TEXT_AT = 1.0;     // 물방울 서너 개가 떨어진 뒤, 번지는 동안 글씨가 떠오릅니다.
+  const END = Math.max(...DROPS.map((d) => d.at)) + SPREAD;
+
+  // 물 번짐의 고르지 않은 결: 부드러운 물결 몇 개를 겹쳐 종이에 스미는 정도를 바꿉니다.
+  const grain = Array.from({ length: 6 }, (_, i) => ({
+    fx: rand(0.012, 0.05) * (i < 4 ? 1 : 2.4),
+    fy: rand(0.012, 0.05) * (i < 4 ? 1 : 2.4),
+    px: rand(0, 6.3),
+    py: rand(0, 6.3),
+    amp: i < 4 ? 0.14 : 0.05
+  }));
 
   // 방울이 종이에 닿는 순간 작게 퍼지고(톡), 그다음 물이 스며들듯 천천히 넓어집니다.
   const spread = (u) => {
@@ -293,6 +305,8 @@ if (hero && bleedCanvas) {
   const paper = document.createElement("canvas");
   let img = null;
   let size = null;
+  let noise = null;
+  let maskData = null;
 
   function fit(maxDpr = 1.5) {
     const rect = bleedCanvas.getBoundingClientRect();
@@ -301,10 +315,22 @@ if (hero && bleedCanvas) {
     const ch = Math.max(1, Math.round(rect.height * dpr));
     bleedCanvas.width = cw;
     bleedCanvas.height = ch;
-    maskCanvas.width = Math.max(1, Math.round(cw / 4));
-    maskCanvas.height = Math.max(1, Math.round(ch / 4));
+    maskCanvas.width = Math.max(1, Math.round(cw / 5));
+    maskCanvas.height = Math.max(1, Math.round(ch / 5));
     const scale = Math.max(cw / W, ch / H);
     size = { cw, ch, scale, ox: (cw - W * scale) / 2, oy: (ch - H * scale) / 2 };
+    // 물 번짐 결을 작은 마스크 크기에 맞춰 한 번만 계산해 둡니다.
+    const mw = maskCanvas.width, mh = maskCanvas.height, m = mw / cw;
+    noise = new Float32Array(mw * mh);
+    for (let y = 0; y < mh; y += 1) {
+      for (let x = 0; x < mw; x += 1) {
+        const dx = (x / m - size.ox) / scale, dy = (y / m - size.oy) / scale;
+        let n = 1;
+        for (const g of grain) n += g.amp * Math.sin(dx * g.fx + g.px) * Math.sin(dy * g.fy + g.py);
+        noise[y * mw + x] = n;
+      }
+    }
+    maskData = mctx.createImageData(mw, mh);
     // 그림은 화면 크기에 맞춰 한 번만 줄여 두고, 매 프레임에는 그대로 옮겨 그립니다.
     paper.width = cw;
     paper.height = ch;
@@ -313,29 +339,36 @@ if (hero && bleedCanvas) {
     paper.getContext("2d").drawImage(img, (cw - iw) / 2, (ch - ih) / 2, iw, ih);
   }
 
+  // 방울마다 둘레로 갈수록 옅어지는 물기를 더해, 물기가 일정 이상인 곳에 그림이 스며듭니다.
+  // 가까운 방울끼리는 물기가 합쳐져 자연스럽게 이어지고, 경계는 물 많은 붓처럼 흐릿하게 남습니다.
+  const REACH = 1.7;                                 // 방울 크기의 몇 배까지 물기가 닿는지
+  const LEVEL = Math.pow(1 - 1 / (REACH * REACH), 2); // 방울 한 개의 가장자리 물기
+  const LO = LEVEL * 0.5, HI = LEVEL * 1.35;         // 이 사이가 흐릿한 가장자리
   function draw(sec) {
     const { cw, ch, scale, ox, oy } = size;
-    const m = maskCanvas.width / cw;
-    mctx.clearRect(0, 0, maskCanvas.width, maskCanvas.height);
-    mctx.fillStyle = "#000";
+    const mw = maskCanvas.width, mh = maskCanvas.height, m = mw / cw;
+    const live = [];
     for (const d of DROPS) {
       const g = spread((sec - d.at) / SPREAD);
       if (g <= 0) continue;
-      const cx = (ox + d.x * scale) * m;
-      const cy = (oy + d.y * scale) * m;
-      const r = d.r * g * scale * m;
-      mctx.beginPath();
-      for (let i = 0; i <= POINTS; i += 1) {
-        const t = (i / POINTS) * Math.PI * 2;
-        let wobble = 1;
-        for (const w of d.waves) wobble += w.amp * Math.sin(w.k * t + w.phase + w.drift * g);
-        const rr = r * wobble;
-        const px = cx + Math.cos(t) * rr;
-        const py = cy + Math.sin(t) * rr;
-        if (i === 0) mctx.moveTo(px, py); else mctx.lineTo(px, py);
-      }
-      mctx.fill();
+      const reach = d.r * g * scale * m * REACH;
+      live.push({ x: (ox + d.x * scale) * m, y: (oy + d.y * scale) * m, rr: reach * reach });
     }
+    const px = maskData.data;
+    for (let y = 0; y < mh; y += 1) {
+      for (let x = 0; x < mw; x += 1) {
+        let field = 0;
+        for (const d of live) {
+          const dx = x - d.x, dy = y - d.y;
+          const q = (dx * dx + dy * dy) / d.rr;
+          if (q < 1) field += (1 - q) * (1 - q);
+        }
+        const i = y * mw + x;
+        const v = (field * noise[i] - LO) / (HI - LO);
+        px[i * 4 + 3] = v <= 0 ? 0 : v >= 1 ? 255 : Math.round(v * v * (3 - 2 * v) * 255);
+      }
+    }
+    mctx.putImageData(maskData, 0, 0);
     ctx.globalCompositeOperation = "source-over";
     ctx.clearRect(0, 0, cw, ch);
     ctx.imageSmoothingQuality = "high";
