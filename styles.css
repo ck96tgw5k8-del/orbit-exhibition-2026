@@ -194,7 +194,7 @@ a { color: inherit; text-decoration: none; }
 /* 부제 아래 글씨는 스크롤에 맞춰 조금 더 빠르게 */
 .hero-more .is-in:not(.hero-rule) { animation-duration: .85s; }
 .hero-eyebrow.is-in, .hero-line.is-in { animation-duration: 2.3s; }
-.hero-rule.is-in { animation: draw-rule .6s cubic-bezier(.6,0,.2,1) calc(var(--d, 0s) + .2s) both; }
+.hero-rule.is-in { animation: draw-rule .6s cubic-bezier(.5,0,.2,1) var(--d, 0s) both; }
 
 @keyframes ink-in {
   from { opacity: 0; filter: blur(5px); color: var(--petal); }
@@ -276,6 +276,14 @@ a { color: inherit; text-decoration: none; }
   color: color-mix(in srgb, var(--ink) calc(var(--t) * 100%), var(--petal));
 }
 .st-line.is-clear { filter: none; }
+/* 서문 본문: 붓으로 쓸어내듯 왼쪽부터 부드럽게 드러나며, 분홍빛 물감색에서 먹색으로 마릅니다. */
+.statement .st-line {
+  opacity: 1;
+  filter: none;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(var(--t) * 140% - 40%), transparent calc(var(--t) * 140%));
+  mask-image: linear-gradient(90deg, #000 calc(var(--t) * 140% - 40%), transparent calc(var(--t) * 140%));
+}
+.statement .st-line.is-clear { -webkit-mask-image: none; mask-image: none; }
 @media (max-width: 780px) {
   .statement-copy { padding: 20vh 26px 20vh; }
   .statement-copy #about-title { font-size: 34px; }
