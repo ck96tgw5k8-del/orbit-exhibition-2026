@@ -266,8 +266,11 @@ function showHeroText() {
   const moreBlock = hero.querySelector(".hero-more");
   const moreItems = [...hero.querySelectorAll(".subtitle, .meta-line, .hero-more .primary-button")];
   const rule = hero.querySelector(".hero-rule");
-  const DRIFT = 0.66;                  // 글씨가 스크롤을 따라 내려오는 비율
-  let driftMax = 90;                   // 최대 거리(px): 표지 아래 남은 자리만큼(measure에서 계산)
+  const DRIFT = 0.53;                  // 글씨가 스크롤을 따라 내려오는 비율
+  let driftMax = 90;                   // 최대 거리(px): 표지 아래 남은 자리의 0.8배(measure에서 계산)
+  const PULL = 48, PULL_SPAN = 180;    // 그림이 다 가려질 무렵 글씨를 살짝 위로 당겨 올리는 거리와 그 스크롤 구간(px)
+  let artEnd = 0;                      // 그림 아래 끝이 화면 위로 다 올라가는 스크롤 위치
+  const aboutTitle = document.querySelector("#about-title");
   const SPAN = 150, GAP = 45;          // 한 줄이 다 떠오르는 스크롤 거리, 줄 사이 거리(px)
   let starts = null;
   const measure = () => {
@@ -275,11 +278,13 @@ function showHeroText() {
     copyBlock.style.transform = moreBlock.style.transform = "";
     const vh = window.innerHeight;
     const last = moreItems[moreItems.length - 1].getBoundingClientRect().bottom;
-    driftMax = Math.max(60, hero.getBoundingClientRect().bottom - last - 40);
+    driftMax = Math.max(60, (hero.getBoundingClientRect().bottom - last - 40) * 0.8);
+    artEnd = document.querySelector(".hero-art").getBoundingClientRect().bottom + window.scrollY;
     let prev = -Infinity;
     starts = moreItems.map((el) => {
       const top = el.getBoundingClientRect().top + window.scrollY;
-      const s = Math.max(vh * 0.2, top - vh * 0.8, prev + GAP);
+      // 부제는 그림이 거의 다 가려진 뒤에야 떠오르기 시작합니다.
+      const s = Math.max(vh * 0.2, artEnd * 0.92, top - vh * 0.8, prev + GAP);
       prev = s;
       return s;
     });
@@ -291,8 +296,17 @@ function showHeroText() {
     if (y === last) return;
     last = y;
     const still = reduceMotion.matches;
-    const shift = still ? 0 : Math.min(y * DRIFT, driftMax);
+    // 따라 내려오다가, 그림이 다 가려질 무렵 살짝 위로 당겨 올라갑니다.
+    let shift = 0, fade = 0;
+    if (!still) {
+      shift = Math.min(Math.min(y, artEnd) * DRIFT, driftMax) - PULL * ramp((y - artEnd * 0.85) / PULL_SPAN);
+      // 서문 제목이 화면에 들어오면, 표지 글씨는 위로 올라가며 흐려집니다(스크롤을 되돌리면 다시 나타남).
+      const vh = window.innerHeight;
+      fade = ramp((vh * 0.9 - aboutTitle.getBoundingClientRect().top) / (vh * 0.3));
+      shift -= fade * 60;
+    }
     copyBlock.style.transform = moreBlock.style.transform = shift ? `translateY(${shift.toFixed(1)}px)` : "";
+    copyBlock.style.opacity = moreBlock.style.opacity = fade ? (1 - fade).toFixed(3) : "";
     moreItems.forEach((el, i) => {
       const t = still ? 1 : ramp((y - starts[i]) / SPAN);
       el.style.opacity = t.toFixed(3);
