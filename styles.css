@@ -122,6 +122,8 @@ a { color: inherit; text-decoration: none; }
 }
 .subtitle {
   margin: 0;
+  /* 「 글자 앞의 빈 자리(약 .15em)만큼 당겨, 괄호 획이 제목 글자와 같은 왼쪽 줄에 오게 합니다. */
+  margin-left: -.15em;
   font-family: "Gowun Batang", "Batang", serif;
   font-size: clamp(26px, 3.2vw, 40px);
   letter-spacing: -.02em;
@@ -189,8 +191,10 @@ a { color: inherit; text-decoration: none; }
 .meta-line { display: block; }
 .hero-line { display: inline-block; white-space: nowrap; }
 .hero .is-in:not(.hero-rule) { animation: ink-in 1.7s cubic-bezier(.25,.6,.25,1) var(--d, 0s) both; }
+/* 부제 아래 글씨는 스크롤에 맞춰 조금 더 빠르게 */
+.hero-more .is-in:not(.hero-rule) { animation-duration: .85s; }
 .hero-eyebrow.is-in, .hero-line.is-in { animation-duration: 2.3s; }
-.hero-rule.is-in { animation: draw-rule 1s cubic-bezier(.6,0,.2,1) var(--d, 0s) both; }
+.hero-rule.is-in { animation: draw-rule .6s cubic-bezier(.6,0,.2,1) calc(var(--d, 0s) + .2s) both; }
 
 @keyframes ink-in {
   from { opacity: 0; filter: blur(5px); color: var(--petal); }
@@ -207,7 +211,6 @@ a { color: inherit; text-decoration: none; }
   transform: translateY(30px);
   filter: blur(8px);
   transition: opacity .75s ease, transform .75s cubic-bezier(.2,.7,.2,1), filter .75s ease;
-  will-change: opacity, transform, filter;
 }
 .scroll-reveal.is-visible {
   opacity: 1;
@@ -256,7 +259,6 @@ a { color: inherit; text-decoration: none; }
   pointer-events: none;
   /* 물감 자국과 하얀 자리의 경계가 또렷하지 않도록 넓게 흐립니다. */
   filter: blur(16px);
-  transform: scale(1.06);
   /* 위끝은 표지 쪽으로 옅게 사라지게 해, 두 칸이 경계 없이 이어집니다. */
   -webkit-mask-image: linear-gradient(transparent, #000 32%, #000 70%, transparent);
   mask-image: linear-gradient(transparent, #000 32%, #000 70%, transparent);
@@ -273,6 +275,7 @@ a { color: inherit; text-decoration: none; }
   filter: blur(calc((1 - var(--t)) * 6px));
   color: color-mix(in srgb, var(--ink) calc(var(--t) * 100%), var(--petal));
 }
+.st-line.is-clear { filter: none; }
 @media (max-width: 780px) {
   .statement-copy { padding: 20vh 26px 20vh; }
   .statement-copy #about-title { font-size: 34px; }
@@ -522,8 +525,8 @@ dialog:not(.has-many) .ring-nav, dialog:not(.has-many) .ring-dots { display: non
   .hero-more { padding: 22px 20px 0; }
   .hero-eyebrow { margin-bottom: 14px; }
   .hero h1 { font-size: clamp(44px, 13vw, 58px); line-height: 1.25; letter-spacing: -.035em; }
-  /* 폰 부제: 크기·굵기 1.5배, 「 앞의 빈 자리만큼 당겨 제목과 왼쪽 줄을 맞춥니다 */
-  .subtitle { font-size: clamp(36px, 10.5vw, 44px); font-weight: 700; margin-left: -.5em; }
+  /* 폰 부제: 크기·굵기 1.5배 */
+  .subtitle { font-size: clamp(36px, 10.5vw, 44px); font-weight: 700; }
   .hero-rule { margin: 22px 0 20px; }
   .hero-meta { margin-bottom: 26px; }
   .hero-caption { font-size: 12px; top: auto; bottom: 6px; left: auto; right: 20px; text-shadow: 0 0 6px var(--paper), 0 0 2px var(--paper); }
