@@ -258,31 +258,25 @@ function showHeroText() {
   }, { threshold: 0.35 });
   titleItems.forEach((el) => io.observe(el));
 
-  // 부제부터: 첫 화면에서는 숨어 있다가, 스크롤을 시작하면 화면에 들어온 줄만 빠르게 떠오릅니다.
-  // 초록 선은 부제가 다 떠오르고 0.8초 뒤에 쭉 그어집니다.
+  // 부제부터: 첫 화면에서는 숨어 있다가, 스크롤을 시작하면 위에서부터 한 줄씩 차례로 천천히 떠오릅니다.
+  // 초록 선은 부제가 다 떠오르고 0.3초 뒤에 쭉 그어집니다.
   const moreItems = [...hero.querySelectorAll(".subtitle, .meta-line, .hero-more .primary-button")];
   const rule = hero.querySelector(".hero-rule");
-  const STEP = 0.3, FADE = 1.6;
-  const moreIo = new IntersectionObserver((entries) => {
-    const entering = entries.filter((e) => e.isIntersecting).map((e) => e.target)
-      .sort((a, b) => moreItems.indexOf(a) - moreItems.indexOf(b));
-    entering.forEach((el, i) => {
-      moreIo.unobserve(el);
+  const STEP = 0.7, FADE = 2.2;   // 줄 사이 간격, 한 줄이 떠오르는 시간(초) — CSS와 같은 값
+  const revealMore = () => {
+    if (window.scrollY < 8) return;
+    window.removeEventListener("scroll", revealMore);
+    moreItems.forEach((el, i) => {
       el.style.setProperty("--d", `${(i * STEP).toFixed(2)}s`);
       el.classList.add("is-in");
-      if (rule && el.classList.contains("subtitle")) {
-        rule.style.setProperty("--d", `${(i * STEP + FADE + 0.8).toFixed(2)}s`);
-        rule.classList.add("is-in");
-      }
     });
-  }, { threshold: 0.5 });
-  const startWatching = () => {
-    if (window.scrollY < 8) return;
-    window.removeEventListener("scroll", startWatching);
-    moreItems.forEach((el) => moreIo.observe(el));
+    if (rule) {
+      rule.style.setProperty("--d", `${(FADE + 0.3).toFixed(2)}s`);
+      rule.classList.add("is-in");
+    }
   };
-  window.addEventListener("scroll", startWatching, { passive: true });
-  startWatching();
+  window.addEventListener("scroll", revealMore, { passive: true });
+  revealMore();
 }
 
 if (hero && bleedCanvas) {
