@@ -13,6 +13,11 @@ const imageSources = [
   "assets/cropped/lee-gyeonghee-bloom-crop.jpeg"
 ];
 
+const heroArtImage = document.querySelector("#hero-art-image");
+if (heroArtImage) {
+  heroArtImage.src = imageSources[Math.floor(Math.random() * imageSources.length)];
+}
+
 document.querySelectorAll(".work-card").forEach((card, index) => {
   card.addEventListener("click", () => {
     dialogTitle.textContent = card.dataset.title;
