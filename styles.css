@@ -57,6 +57,7 @@ a { color: inherit; text-decoration: none; }
   overflow: hidden;
 }
 .hero-copy { position: relative; z-index: 2; }
+
 .eyebrow, .section-label {
   margin: 0 0 18px;
   font-size: 12px;
@@ -322,40 +323,122 @@ a { color: inherit; text-decoration: none; }
 
 footer { max-width: 1180px; margin: 0 auto; padding: 30px 28px 50px; border-top: 1px solid #cbc5ba; display: flex; justify-content: space-between; color: #77736a; font-size: 13px; }
 
+/* ---------------------------------------------------------------------------
+   작가 상세: 작품마다 창이 하나씩, 입체적으로 둘러서 있습니다.
+   가운데 창만 색을 띠고, 옆 창들은 흑백으로 바래며 멀어집니다.
+--------------------------------------------------------------------------- */
 dialog {
-  width: min(900px, calc(100% - 32px));
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
   border: 0;
   padding: 0;
-  background: #f8f5ed;
+  background: transparent;
   color: var(--ink);
-  box-shadow: 0 24px 80px #0004;
+  overflow: hidden;
 }
-dialog::backdrop { background: #1d1d1abb; backdrop-filter: blur(8px); }
-dialog[open] { display: grid; grid-template-columns: 55% 45%; }
-.dialog-close { position: absolute; right: 16px; top: 12px; z-index: 2; width: 40px; height: 40px; border: 0; background: #fff; border-radius: 50%; font-size: 24px; cursor: pointer; }
-.dialog-art { min-height: 520px; background: linear-gradient(135deg,#7e8e98,#dcd1bc); }
-.dialog-art img { width: 100%; height: 100%; min-height: 520px; display: block; object-fit: cover; }
-.dialog-copy { padding: 72px 44px 44px; }
-.dialog-copy h2 { margin: 0 0 24px; font-family: Georgia, serif; font-size: 42px; line-height: 1.1; }
-.filename { margin-top: 30px; padding-top: 16px; border-top: 1px solid #d2ccbf; color: #77736a; font-size: 13px; }
-.artist-works {
+dialog::backdrop { background: var(--art-backdrop, #1d1d1abb); backdrop-filter: blur(8px); transition: background-color .9s ease; }
+dialog[open] { display: block; }
+.dialog-close { position: absolute; right: 18px; top: 16px; z-index: 300; width: 42px; height: 42px; border: 0; background: #fff; border-radius: 50%; font-size: 24px; cursor: pointer; box-shadow: 0 4px 16px #0003; }
+
+.ring {
+  position: absolute;
+  inset: 0;
+  perspective: 1400px;
+  perspective-origin: 50% 45%;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+  /* 화면 가장자리로 갈수록 창이 사라집니다. */
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
+}
+.ring.is-dragging { cursor: grabbing; }
+.ring.is-single { -webkit-mask-image: none; mask-image: none; cursor: default; }
+
+.ring-card {
+  /* 가로로 넓은 창 */
+  --w: min(1000px, calc(100vw - 180px), calc((100dvh - 150px) * 1.6));
+  --h: calc(var(--w) / 1.6);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--w);
+  height: var(--h);
+  margin: calc(var(--h) / -2) 0 0 calc(var(--w) / -2);
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin-top: 24px;
+  background: var(--card-bg, #f8f5ed);
+  box-shadow: 0 24px 80px #0005;
+  overflow: hidden;
+  backface-visibility: hidden;
+  transition: transform .7s cubic-bezier(.2,.75,.2,1), opacity .7s ease, filter .7s ease, background-color .9s ease;
+  will-change: transform, opacity, filter;
 }
-.artist-works p {
-  grid-column: 1 / -1;
+.ring.is-dragging .ring-card { transition: background-color .9s ease; }
+.ring-card:not(.is-center) { cursor: pointer; }
+.ring-card:not(.is-center) * { pointer-events: none; }
+.card-art { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+.card-art img { position: absolute; inset: 0; width: 100%; height: 100%; box-sizing: border-box; padding: inherit; display: block; object-fit: contain; -webkit-user-drag: none; }
+
+/* 대표작품: 그림은 조금 작게, 옆에 제목과 설명 */
+.ring-card.is-lead { grid-template-columns: 52% 48%; }
+.is-lead .card-art { padding: 8% 6% 8% 8%; }
+.is-lead .card-art img { filter: drop-shadow(0 10px 24px #0003); }
+.card-copy { padding: 0 8% 0 4%; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; justify-content: center; }
+.card-copy .section-label { color: var(--card-accent, var(--ink)); }
+.card-copy h2 { margin: 0 0 18px; font-family: Georgia, serif; font-size: clamp(22px, 3.2vw, 38px); line-height: 1.15; color: var(--card-title, var(--ink)); }
+.card-copy .card-desc { margin: 0; color: var(--card-title, var(--ink)); font-size: clamp(13px, 1.3vw, 16px); }
+.card-copy .filename,
+.card-copy .card-note { color: var(--card-muted, #77736a); font-size: 13px; }
+.filename { margin: 20px 0 0; padding-top: 12px; border-top: 1px solid currentColor; }
+.card-note { margin: 14px 0 0; }
+
+/* 그 밖의 작품: 그림을 창에 가득, 아래에 작가 · 작품명 한 줄 */
+.ring-card.is-plain { grid-template-rows: minmax(0, 1fr) auto; }
+.is-plain .card-art { padding: 14px 14px 0; }
+.card-caption {
   margin: 0;
-  color: #77736a;
-  font-size: 13px;
+  padding: 12px 18px 14px;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  color: var(--card-title, var(--ink));
+  font-size: 15px;
 }
-.artist-works img {
-  width: 100%;
-  height: 110px;
-  object-fit: cover;
-  border-radius: 2px;
+.card-caption b { color: var(--card-accent, var(--ink)); font-weight: 700; letter-spacing: .06em; font-size: 13px; }
+.card-caption span { font-family: Georgia, "Gowun Batang", serif; overflow: hidden; text-overflow: ellipsis; }
+.card-caption small { margin-left: auto; color: var(--card-muted, #77736a); font-size: 12px; }
+
+.ring-dots { position: absolute; left: 0; right: 0; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 300; display: flex; justify-content: center; gap: 4px; }
+.ring-dots button { width: 24px; height: 24px; padding: 0; border: 0; background: transparent; cursor: pointer; display: grid; place-items: center; }
+.ring-dots button::before { content: ""; width: 6px; height: 6px; border-radius: 999px; background: #fff; opacity: .45; transition: width .35s ease, opacity .35s ease; }
+.ring-dots button.is-active::before { width: 20px; opacity: 1; }
+.ring-nav {
+  position: absolute;
+  top: 50%;
+  z-index: 300;
+  translate: 0 -50%;
+  width: 46px;
+  height: 46px;
+  border: 0;
+  border-radius: 50%;
+  background: #fffd;
+  color: var(--ink);
+  font-size: 28px;
+  line-height: 1;
+  cursor: pointer;
+  transition: opacity .3s ease;
 }
+.ring-prev { left: 18px; }
+.ring-next { right: 18px; }
+.ring-nav:disabled { opacity: 0; pointer-events: none; }
+dialog:not(.has-many) .ring-nav, dialog:not(.has-many) .ring-dots { display: none; }
 
 @media (max-width: 780px) {
   .topbar { height: 64px; padding: 0 20px; }
@@ -389,19 +472,26 @@ dialog[open] { display: grid; grid-template-columns: 55% 45%; }
   .info { grid-template-columns: 1fr; gap: 28px; }
   .info-panel dl div { grid-template-columns: 72px 1fr; }
   footer { padding: 24px 20px 40px; flex-direction: column; }
-  dialog {
-    width: calc(100% - 20px);
-    max-height: 82vh;
+  .ring-card {
+    --w: calc(100vw - 44px);
+    --h: calc(var(--w) / 1.45);
   }
-  dialog[open] { grid-template-columns: minmax(0, 58%) minmax(210px, 42%); max-height: 82vh; overflow: hidden; }
-  .dialog-art { min-height: 360px; height: 70vh; max-height: 520px; }
-  .dialog-art img { min-height: 360px; height: 100%; object-fit: cover; }
-  .dialog-copy { padding: 38px 24px 24px; overflow-y: auto; }
-  .dialog-copy h2 { font-size: 28px; margin-bottom: 14px; }
-  .dialog-copy > p { font-size: 14px; }
-  .artist-works { grid-template-columns: 1fr; margin-top: 14px; }
-  .artist-works img { height: 80px; }
-  .filename { margin-top: 16px; padding-top: 10px; }
+  .ring.is-single .ring-card { --w: calc(100vw - 28px); }
+  .is-lead .card-art { padding: 12px 6px 12px 12px; }
+  .card-copy { padding: 10px 14px 10px 8px; justify-content: center; }
+  .card-copy .section-label { margin-bottom: 6px; font-size: 9px; letter-spacing: .12em; }
+  .card-copy h2 { font-size: 17px; margin-bottom: 6px; }
+  .card-copy .card-desc { font-size: 11.5px; line-height: 1.5; }
+  .card-copy .filename, .card-copy .card-note { font-size: 10.5px; }
+  .filename { margin-top: 8px; padding-top: 6px; }
+  .card-note { margin-top: 6px; }
+  .is-plain .card-art { padding: 8px 8px 0; }
+  .card-caption { padding: 7px 12px 9px; font-size: 13px; gap: 8px; }
+  .card-caption b { font-size: 11px; }
+  .card-caption small { font-size: 10.5px; }
+  .dialog-close { right: 12px; top: 12px; width: 38px; height: 38px; font-size: 22px; }
+  /* 휴대폰은 손가락으로 돌리므로 화살표를 숨깁니다. */
+  .ring-nav { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
