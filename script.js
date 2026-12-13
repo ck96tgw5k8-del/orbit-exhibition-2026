@@ -219,17 +219,6 @@ revealTargets.forEach((element) => {
   revealObserver.observe(element);
 });
 
-// 전시 서문: 스크롤해서 화면에 들어오면 한 번 페이드인합니다.
-const aboutSection = document.querySelector("#about");
-if (aboutSection) {
-  aboutSection.classList.add("fade-in");
-  const aboutObserver = new IntersectionObserver((entries) => {
-    if (!entries.some((e) => e.isIntersecting)) return;
-    aboutSection.classList.add("is-shown");
-    aboutObserver.disconnect();
-  }, { threshold: 0.25 });
-  aboutObserver.observe(aboutSection);
-}
 
 // ---------------------------------------------------------------------------
 // 첫 화면: 페이지를 열 때 고른 대표작품 하나가 물방울처럼 똑똑 떨어져 번지며 나타납니다.

@@ -269,8 +269,6 @@ a { color: inherit; text-decoration: none; }
 .tilt-face #about-title { margin: 10px 0 14px; font-size: 34px; line-height: 1.3; font-weight: 700; letter-spacing: -.01em; }
 .tilt-face .statement { max-width: none; font-family: "Gowun Batang", "Batang", serif; font-size: 17px; line-height: 1.75; word-break: keep-all; }
 .tilt-face .statement p { margin: 0 0 8px; }
-#about.fade-in { opacity: 0; transform: translateY(28px); transition: opacity 1s ease, transform 1s cubic-bezier(.2,.7,.2,1); }
-#about.fade-in.is-shown { opacity: 1; transform: none; }
 .tilt-hint[hidden] { display: none; }
 .tilt-hint {
   display: flex;
