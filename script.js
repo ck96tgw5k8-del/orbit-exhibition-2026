@@ -276,11 +276,21 @@ function showHeroText() {
   const revealItem = (i, delay = 0) => {
     const el = moreItems[i];
     el.style.setProperty("--d", `${delay.toFixed(2)}s`);
+    el.classList.remove("sink");
     el.classList.add("is-in", i === 0 ? "rise" : "rise-soft");
     if (i === 0 && rule) {
+      rule.classList.remove("sink");
       rule.style.setProperty("--d", `${(delay + 0.5).toFixed(2)}s`);
       rule.classList.add("is-in");
     }
+  };
+  // 위로 되돌아가 맨 위에 가까워지면, 나타났던 줄은 아래로 살짝 내려가며 사라집니다(다시 내려오면 또 떠오름).
+  const hideItem = (i) => {
+    const el = moreItems[i];
+    el.style.removeProperty("--d");
+    el.classList.remove("is-in", "rise", "rise-soft");
+    el.classList.add("sink");
+    if (i === 0 && rule) { rule.classList.remove("is-in"); rule.classList.add("sink"); }
   };
   const revealMore = () => moreItems.forEach((el, i) => revealItem(i, i * STEP));
   // PC: 스크롤과 상관없이, 제목에 이어 차례로 떠오릅니다.
@@ -346,6 +356,7 @@ function showHeroText() {
   const ease = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v));
   const shownItem = moreItems.map(() => false);
   let lastStart = -10;
+  const HIDE_BACK = 90;   // 나타난 자리보다 이만큼 더 위로 되돌아가면 사라짐
   let faded = false, curC = 0, curM = 0, curO = 1, running = false, lastT = 0;
   const frame = (now) => {
     const dt = Math.min(0.05, (now - (lastT || now)) / 1000);
@@ -360,6 +371,9 @@ function showHeroText() {
         lastStart = start;
         shownItem[i] = true;
         revealItem(i, start - t);
+      } else if (shownItem[i] && y < itemAt[i] - HIDE_BACK) {
+        shownItem[i] = false;
+        hideItem(i);
       }
     });
     // 표지 제목이 화면 위쪽에 가까워지면, 표지 글씨 전체가 스크롤에 맞춰 조금씩 위로 올라가며 흐려집니다.
