@@ -271,16 +271,22 @@ function showHeroText() {
   const moreItems = [...hero.querySelectorAll(".subtitle, .meta-line, .hero-more .primary-button")];
   const rule = hero.querySelector(".hero-rule");
   const STEP = 0.5, FADE = 1.83;   // 줄 사이 간격(초), 한 줄이 떠오르는 시간(초)
-  const revealMore = () => {
-    moreItems.forEach((el, i) => {
-      el.style.setProperty("--d", `${(i * STEP).toFixed(2)}s`);
-      el.classList.add("is-in");
-    });
+  // 부제(+초록 선)와, 그 아래 기간·장소·버튼을 따로 띄울 수 있게 나눕니다.
+  const revealSub = () => {
+    moreItems[0].style.setProperty("--d", "0s");
+    moreItems[0].classList.add("is-in");
     if (rule) {
       rule.style.setProperty("--d", `${(FADE * 0.8).toFixed(2)}s`);
       rule.classList.add("is-in");
     }
   };
+  const revealRest = (delay = 0) => {
+    moreItems.slice(1).forEach((el, i) => {
+      el.style.setProperty("--d", `${(delay + i * STEP).toFixed(2)}s`);
+      el.classList.add("is-in");
+    });
+  };
+  const revealMore = () => { revealSub(); revealRest(STEP); };
   // PC: 스크롤과 상관없이, 제목에 이어 차례로 떠오릅니다.
   if (window.matchMedia("(min-width: 781px)").matches) {
     setTimeout(revealMore, 1200);
@@ -307,12 +313,14 @@ function showHeroText() {
 
   copyBlock.style.transition = moreBlock.style.transition = "opacity 1s cubic-bezier(.4,0,.2,1)";
   const LIFT = 140;   // 표지 글씨가 사라지며 위로 올라가는 거리(px)
-  let shown = false, faded = false, cur = 0, running = false, lastT = 0;
+  let shown = false, shownRest = false, faded = false, cur = 0, running = false, lastT = 0;
   const frame = (now) => {
     const dt = Math.min(0.05, (now - (lastT || now)) / 1000);
     lastT = now;
     const y = window.scrollY;
-    if (!shown && y > artEnd * 0.5) { shown = true; revealMore(); }
+    // 그림이 반쯤 가려지면 부제만, 그림이 거의 다 나가면 기간·장소·버튼이 차례로 떠오릅니다.
+    if (!shown && y > artEnd * 0.5) { shown = true; revealSub(); }
+    if (!shownRest && y > artEnd * 0.92) { shownRest = true; revealRest(); }
     // 표지 제목이 화면 위로 다 가려지면, 표지 글씨 전체가 1초 동안 위로 올라가며 사라집니다.
     // 스크롤을 되돌려 제목 자리가 다시 보이면 내려오며 나타납니다.
     const titleBottom = titleEnd - y + driftAt(y);
@@ -896,6 +904,7 @@ if (statementWash) {
   // - 본문: 조금 더 올라오면(진행도 0.45), 뒤 배경이 밝아지는 것과 함께 3초 동안
   //   아래에서 살짝 당겨 올라오며 나타납니다. 스크롤을 되돌리면 천천히 다시 사라집니다.
   const title = lines[0];
+  const label = about.querySelector(".statement-copy .section-label");   // 'EXHIBITION STATEMENT'도 제목과 함께
   const phone = window.matchMedia("(max-width: 780px)").matches;
   const body = about.querySelector(".statement");
   const TITLE_IN = 1.0, BODY_IN = 3.0, OUT = 1.2;
@@ -912,7 +921,7 @@ if (statementWash) {
     const P = statementProgress();
     if (phone && !reduceMotion.matches) titleOn = coverGone;   // 폰: 표지 글씨가 사라지는 순간 함께
     else if (P > 0.02) titleOn = true; else if (P <= 0) titleOn = false;
-    if (P > 0.45 && tNow > 0.4) bodyOn = true; else if (P < 0.2) bodyOn = false;
+    if (P > 0.45 && tNow >= 1) bodyOn = true; else if (P < 0.2) bodyOn = false;
     pNow += (pTarget - pNow) * (1 - Math.exp(-dt * 3));
     if (Math.abs(pTarget - pNow) < 0.002) pNow = pTarget;
     tNow = titleOn ? Math.min(1, tNow + dt / TITLE_IN) : Math.max(0, tNow - dt / OUT);
@@ -923,6 +932,7 @@ if (statementWash) {
     if (tv !== lastTitle) {
       lastTitle = tv;
       title.style.setProperty("--t", tv);
+      if (label) label.style.opacity = tv;
       title.classList.toggle("is-clear", tNow >= 1);
     }
     const bv = eB.toFixed(3);
@@ -942,6 +952,7 @@ if (statementWash) {
     title.classList.add("is-clear");
   } else {
     body.style.opacity = "0";
+    if (label) label.style.opacity = "0";
     window.addEventListener("scroll", kick, { passive: true });
     window.addEventListener("covergone", kick);
     window.addEventListener("resize", () => { W = 0; drawnAt = -1; kick(); });
