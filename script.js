@@ -301,6 +301,7 @@ function showHeroText() {
 
   const DRIFT = 0.53;                  // 글씨가 스크롤을 따라 내려오는 비율
   let driftMax = 90;
+  const EARLY = 56;   // 부제·정보 줄이 나타나기 시작하는 시점을 앞당기는 스크롤 거리(px, 두 줄쯤)
   const PULL = 48, PULL_SPAN = 180;
   let artEnd = 0;
   const ramp = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v);
@@ -341,7 +342,8 @@ function showHeroText() {
       const line = i === 0 ? 0.8 : 0.74 + drop / vh;
       let y = 0;
       while (y < 20000 && top + G - y + moreAt(y) > vh * line) y += 2;
-      return y;
+      // 모든 줄을 스크롤 두 줄(56px)만큼 일찍 시작합니다.
+      return Math.max(1, y - EARLY);
     });
     moreBlock.style.paddingTop = `${(parseFloat(getComputedStyle(moreBlock).paddingTop) || 0) + G}px`;
     // 늘어난 만큼 서문도 정확히 G만큼 아래로(모든 타이밍이 G만큼 뒤로 밀림)
