@@ -300,7 +300,18 @@ function showHeroText() {
   const PULL = 48, PULL_SPAN = 180;
   let artEnd = 0;
   const ramp = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v);
-  const driftAt = (y) => Math.min(Math.min(y, artEnd) * DRIFT, driftMax) - PULL * ramp((y - artEnd * 0.85) / PULL_SPAN);
+  const baseDrift = (y) => Math.min(Math.min(y, artEnd) * DRIFT, driftMax) - PULL * ramp((y - artEnd * 0.85) / PULL_SPAN);
+  // 사라지기 직전, 표지 글씨가 스크롤을 따라 다섯 줄(약 157px)쯤 더 끌려 내려왔다가 사라집니다.
+  // 따라오는 속도는 0에서 부드럽게 올랐다가 다시 0으로 내려갑니다.
+  const FOLLOW = 157, FOLLOW_SPAN = 300;
+  let followFrom = Infinity;
+  const followAt = (y) => {
+    const u = (y - followFrom) / FOLLOW_SPAN;
+    if (!(u > 0)) return 0;
+    if (u >= 1) return FOLLOW;
+    return FOLLOW * (u - Math.sin(2 * Math.PI * u) / (2 * Math.PI));
+  };
+  const driftAt = (y) => baseDrift(y) + followAt(y);
   const titleEl = hero.querySelector(".hero-eyebrow");   // EXHIBITION 2026
   let titleEnd = 0;   // EXHIBITION 2026 줄 아래 끝(움직임 없을 때의 문서 위치)
   const measure = () => {
@@ -309,6 +320,11 @@ function showHeroText() {
     driftMax = Math.max(60, (hero.getBoundingClientRect().bottom - lastEl - 40) * 0.8);
     artEnd = document.querySelector(".hero-art").getBoundingClientRect().bottom + window.scrollY;
     titleEnd = titleEl.getBoundingClientRect().bottom + window.scrollY;
+    // 따라 내려오기는, 원래 사라지던 지점보다 조금 앞에서 시작합니다.
+    followFrom = Infinity;
+    let y0 = 0;
+    while (y0 < 20000 && titleEnd - y0 + baseDrift(y0) >= 0) y0 += 2;
+    followFrom = y0 - FOLLOW_SPAN * 0.5;
   };
   measure();
   if (reduceMotion.matches) { revealMore(); return; }
