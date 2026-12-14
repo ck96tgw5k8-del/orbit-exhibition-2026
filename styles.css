@@ -295,8 +295,8 @@ a { color: inherit; text-decoration: none; }
 .statement .st-line.is-clear { -webkit-mask-image: none; mask-image: none; }
 @media (max-width: 780px) {
   .statement-copy { padding: max(0px, calc(10vh - 44px)) 26px 22svh; }
-  /* 표지 제목이 가려지며 표지 글씨가 사라질 때, 서문 제목이 화면 가운데쯤에 오도록 서문을 끌어올립니다. */
-  .about { margin-top: -313px; }
+  /* EXHIBITION 2026이 가려지며 표지 글씨가 사라질 때, 서문 제목이 화면 가운데보다 다섯 줄쯤 아래에 오도록 서문을 끌어올립니다. */
+  .about { margin-top: -302px; }
   .statement-copy #about-title { font-size: 34px; }
   .statement-copy .statement { font-size: 17px; }
 }
