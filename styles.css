@@ -202,6 +202,8 @@ a { color: inherit; text-decoration: none; }
   80% { translate: 0 1.5px; }
   to { opacity: 1; translate: none; filter: blur(0); }
 }
+/* 전시 기간·장소·버튼: 부제가 화면 가운데에 오면 한 줄씩 빠르게 */
+.hero-more .is-in.quick-in { animation-duration: .3s; }
 .hero-rule.is-in { animation: draw-rule .92s cubic-bezier(.45,0,.2,1) var(--d, 0s) both; }
 
 @keyframes ink-in {
