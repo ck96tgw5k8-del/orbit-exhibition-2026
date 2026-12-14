@@ -338,7 +338,8 @@ function showHeroText() {
     copyBlock.style.transform = moreBlock.style.transform = "";
     if (info) info.style.transform = "";
     // CSS 스크롤 애니메이션이 걸려 있으면 잠시 끄고 잽니다.
-    [copyBlock, moreBlock, info].forEach((el) => { if (el) el.style.animation = "none"; });
+    [copyBlock, moreBlock, info, ...moreItems.slice(1)].forEach((el) => { if (el) el.style.animation = "none"; });
+    moreItems.slice(1).forEach((el) => { el.style.translate = el.style.filter = ""; });
     moreBlock.style.paddingTop = "";
     if (about) about.style.marginTop = "";
     const sy = window.scrollY, vh = window.innerHeight;
@@ -386,7 +387,7 @@ function showHeroText() {
       // 정보가 G2만큼 늦게 합쳐지므로 서문도 G2만큼 더 내려, 버튼과 서문 사이 간격은 그대로 둡니다.
       about.style.marginTop = `${(base + stTop0 + G + G2 - stTop1).toFixed(0)}px`;
     }
-    [copyBlock, moreBlock, info].forEach((el) => { if (el) el.style.animation = ""; });
+    [copyBlock, moreBlock, info, ...moreItems.slice(1)].forEach((el) => { if (el) el.style.animation = ""; });
     if (typeof buildHeroAnim === "function") buildHeroAnim();
     window.dispatchEvent(new Event("herolayout"));
   };
@@ -399,6 +400,9 @@ function showHeroText() {
   const ease = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v));
   const shownItem = moreItems.map(() => false);
   let lastStart = -10;
+  // 전시 정보 줄: 각 줄이 떠오르기 시작하는 스크롤 위치(itemAt)부터 INFO_SPAN px 스크롤하는 동안 다 떠오릅니다.
+  const INFO_SPAN = 150;
+  const INFO_EASE = (v) => 1 - (1 - v) ** 2;
   const HIDE_BACK = 90;   // 나타난 자리보다 이만큼 더 위로 되돌아가면 사라짐
   let faded = false, curC = 0, curM = 0, curI = 0, curO = 1, running = false, lastT = 0;
   // CSS 스크롤 애니메이션: 위 움직임(따라 내려옴·끌려 내려옴·위로 흐려짐)을 스크롤 위치별로 미리 계산해 키프레임으로 넘깁니다.
@@ -419,9 +423,15 @@ function showHeroText() {
       km.push(`${pct}%{transform:translate3d(0,${m.toFixed(1)}px,0);opacity:${op}}`);
       ki.push(`${pct}%{transform:translate3d(0,${(i - m).toFixed(1)}px,0)}`);
     }
+    const infoRules = moreItems.slice(1).map((el, j) => {
+      el.classList.add(`hero-si-${j + 1}`);
+      const a = itemAt[j + 1];
+      return `.hero-si-${j + 1}{animation:info-in cubic-bezier(.33,.66,.5,1) both;animation-timeline:scroll(root block);animation-range:${a}px ${a + INFO_SPAN}px;}`;
+    }).join("");
+    const infoKeys = "@keyframes info-in{from{opacity:0;translate:0 26px;filter:blur(4px)}to{opacity:1;translate:none;filter:blur(0)}}";
     const run = (name) => `animation:${name} linear both;animation-timeline:scroll(root block);animation-range:0px ${end}px;`;
-    setScrollAnimCss("hero-scroll-anim", `@keyframes hero-copy-k{${kc.join("")}}@keyframes hero-more-k{${km.join("")}}@keyframes hero-info-k{${ki.join("")}}`
-      + `@media (max-width:780px){.hero-copy{${run("hero-copy-k")}}.hero-more{${run("hero-more-k")}}.hero-info{${run("hero-info-k")}}}`);
+    setScrollAnimCss("hero-scroll-anim", `@keyframes hero-copy-k{${kc.join("")}}@keyframes hero-more-k{${km.join("")}}@keyframes hero-info-k{${ki.join("")}}${infoKeys}`
+      + `@media (max-width:780px){.hero-copy{${run("hero-copy-k")}}.hero-more{${run("hero-more-k")}}.hero-info{${run("hero-info-k")}}${infoRules}}`);
     copyBlock.style.transform = moreBlock.style.transform = copyBlock.style.opacity = moreBlock.style.opacity = "";
     if (info) info.style.transform = "";
     void vh;
@@ -432,6 +442,16 @@ function showHeroText() {
     lastT = now;
     const y = window.scrollY;
     moreItems.forEach((el, i) => {
+      if (i > 0) {
+        // 전시 정보(기간·장소·버튼)는 시간이 아니라 스크롤 위치로 떠오릅니다(CSS가 맡지 못하면 여기서).
+        if (!scrollAnim) {
+          const v = INFO_EASE(Math.max(0, Math.min(1, (y - itemAt[i]) / INFO_SPAN)));
+          el.style.opacity = v.toFixed(3);
+          el.style.translate = v < 1 ? `0 ${((1 - v) * 26).toFixed(1)}px` : "none";
+          el.style.filter = v < 1 ? `blur(${((1 - v) * 4).toFixed(2)}px)` : "none";
+        }
+        return;
+      }
       if (!shownItem[i] && y >= itemAt[i]) {
         // 빠르게 스크롤해 여러 줄이 한꺼번에 닿아도, 앞 줄보다 최소 0.32초(부제 다음은 0.6초) 뒤에 차례로 나타납니다.
         const t = performance.now() / 1000;
