@@ -297,7 +297,7 @@ function showHeroText() {
   let titleEnd = 0;   // 표지 제목 아래 끝(움직임 없을 때의 문서 위치)
   // 부제부터는 첫 화면 아래(G px 더 아래)에 놓여 있다가, 화면 아래 3분의 1 지점까지 올라왔을 때 떠오릅니다.
   // 그동안 제목은 부제 쪽으로 끌려 내려와 그 자리에서 만나고, 그다음부터는 둘이 함께 이전과 같이 움직입니다.
-  let G = 0, yos = 0, yMeet = 0;
+  let G = 0, yos = 0, yMeet = 0, yReveal = 0;
   const about = document.querySelector("#about");
   const copyAt = (y) => (y < yMeet ? (driftAt(yos) + G) * (y / yMeet) : driftAt(y - G) + G);
   const moreAt = (y) => (y < yMeet ? driftAt(yos) * (y / yMeet) : driftAt(y - G));
@@ -318,6 +318,9 @@ function showHeroText() {
     // 첫 화면에서 부제가 보이지 않을 만큼 아래로
     G = Math.max(0, Math.round(vh + 30 - subTop));
     yMeet = Math.max(1, yos + G);
+    // 부제 윗끝이 화면 아래 5분의 1 지점에 닿는 스크롤 위치에서 떠오르기 시작합니다.
+    yReveal = 0;
+    while (yReveal < yMeet && subTop + G - yReveal + moreAt(yReveal) > vh * 0.8) yReveal += 2;
     moreBlock.style.paddingTop = `${(parseFloat(getComputedStyle(moreBlock).paddingTop) || 0) + G}px`;
     // 늘어난 만큼 서문도 정확히 G만큼 아래로(모든 타이밍이 G만큼 뒤로 밀림)
     if (about) {
@@ -336,7 +339,7 @@ function showHeroText() {
     const dt = Math.min(0.05, (now - (lastT || now)) / 1000);
     lastT = now;
     const y = window.scrollY;
-    if (!shown && y >= yMeet) { shown = true; revealMore(); }
+    if (!shown && y >= yReveal) { shown = true; revealMore(); }
     // 표지 제목이 화면 위로 다 가려지면, 표지 글씨 전체가 1초 동안 위로 올라가며 사라집니다.
     // 스크롤을 되돌려 제목 자리가 다시 보이면 내려오며 나타납니다.
     const titleBottom = titleEnd - y + copyAt(y);
