@@ -230,6 +230,8 @@ const heroCaption = document.querySelector("#hero-caption");
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 // 폰: 표지 제목이 화면 위로 가려지면 true. 이때 표지 글씨는 위로 올라가며 사라지고 서문 제목이 나타납니다.
 let coverGone = false;
+// 폰: 스크롤을 멈추면 가까운 '페이지'(표지 글씨 묶음, 서문)가 화면 가운데로 탄력 있게 맞춰집니다.
+let snapPoints = [];
 
 function preload(src) {
   const img = new Image();
@@ -333,6 +335,33 @@ function showHeroText() {
       const stTop1 = about.getBoundingClientRect().top + window.scrollY;
       const base = parseFloat(getComputedStyle(about).marginTop) || 0;
       about.style.marginTop = `${(base + stTop0 + G - stTop1).toFixed(0)}px`;
+    }
+    // 표지 글씨 묶음이 화면 가운데에 오는 스크롤 위치(사라지기 전)
+    const eyeTop = hero.querySelector(".hero-eyebrow").getBoundingClientRect().top + window.scrollY;
+    const btnBot = moreItems[moreItems.length - 1].getBoundingClientRect().bottom + window.scrollY;
+    let goneY = yMeet;
+    while (goneY < 20000 && titleEnd - goneY + copyAt(goneY) >= 0) goneY += 2;
+    let coverSnap = Math.max(yMeet, goneY - 40);
+    for (let y = yMeet; y < goneY - 40; y += 2) {
+      if ((eyeTop - y + copyAt(y) + btnBot - y + moreAt(y)) / 2 <= vh / 2) { coverSnap = y; break; }
+    }
+    // 표지 묶음과 서문 사이 간격을 2배로: 가운데 맞춤 상태에서 버튼 아래~서문 라벨 사이만큼 서문을 더 내립니다.
+    if (about) {
+      const label = about.querySelector(".section-label");
+      const gap = (label.getBoundingClientRect().top + window.scrollY - coverSnap) - (btnBot - coverSnap + moreAt(coverSnap));
+      if (gap > 0) about.style.marginTop = `${((parseFloat(about.style.marginTop) || 0) + gap).toFixed(0)}px`;
+      const head = about.querySelector(".statement");
+      // 서문이 가운데 오는 위치를, 표지 묶음이 가운데 오는 위치에서 꼭 한 화면(큰 스크롤 한 번)만큼 아래로 맞춥니다.
+      let stMid = (label.getBoundingClientRect().top + head.getBoundingClientRect().bottom) / 2 + window.scrollY;
+      const fix = coverSnap + vh - (stMid - vh / 2);
+      about.style.marginTop = `${((parseFloat(about.style.marginTop) || 0) + fix).toFixed(0)}px`;
+      stMid = (label.getBoundingClientRect().top + head.getBoundingClientRect().bottom) / 2 + window.scrollY;
+      // 화면 순서: ① 첫 화면 ② 제목+부제+선 ③ 표지 묶음 전체 가운데 ④ 서문 가운데
+      // ②는 ①과 ③의 한가운데로 두되, 부제는 떠오르고 기간 줄은 아직 나타나기 전인 자리로 맞춥니다.
+      const mid = Math.round(Math.min(Math.max(coverSnap / 2, itemAt[0] + 30), (itemAt[1] || coverSnap) - 10));
+      snapPoints = [0, mid, coverSnap, Math.round(stMid - vh / 2)];
+    } else {
+      snapPoints = [0, coverSnap];
     }
   };
   measure();
@@ -943,6 +972,7 @@ if (statementWash) {
   // - 본문: 조금 더 올라오면(진행도 0.45), 뒤 배경이 밝아지는 것과 함께 3초 동안
   //   아래에서 살짝 당겨 올라오며 나타납니다. 스크롤을 되돌리면 천천히 다시 사라집니다.
   const title = lines[0];
+  const stLabel = about.querySelector(".statement-copy .section-label");
   const phone = window.matchMedia("(max-width: 780px)").matches;
   const body = about.querySelector(".statement");
   const TITLE_IN = 1.0, BODY_IN = 3.0, OUT = 1.2;
@@ -957,7 +987,8 @@ if (statementWash) {
     const vh = window.innerHeight;
     const pTarget = Math.max(0, Math.min(1, (vh - rect.top) / (vh * 0.95)));
     const P = statementProgress();
-    if (phone && !reduceMotion.matches) titleOn = coverGone;   // 폰: 표지 글씨가 사라지는 순간 함께
+    // 폰: 표지 글씨가 사라진 뒤, 서문 제목 자리가 화면 아래쪽에 들어오면 나타납니다.
+    if (phone && !reduceMotion.matches) titleOn = coverGone && (stLabel ? stLabel.getBoundingClientRect().top < vh * 0.85 : true);
     else if (P > 0.02) titleOn = true; else if (P <= 0) titleOn = false;
     if (P > 0.45 && tNow > 0.4) bodyOn = true; else if (P < 0.2) bodyOn = false;
     pNow += (pTarget - pNow) * (1 - Math.exp(-dt * 3));
@@ -994,4 +1025,73 @@ if (statementWash) {
     window.addEventListener("resize", () => { W = 0; drawnAt = -1; kick(); });
     kick();
   }
+}
+
+// ---------------------------------------------------------------------------
+// 폰: 표지~서문 구간은 '화면' 단위로 넘어갑니다. 크게 한 번 스크롤하면(얼마나 세게 밀었든)
+// 그 방향의 바로 다음 화면이 가운데로, 살짝 넘쳤다가 돌아오는 탄력 있는 움직임으로 맞춰집니다.
+// 조금만 움직였으면 원래 화면으로 돌아오고, 서문 아래(작품 목록)에서는 맞추지 않습니다.
+// ---------------------------------------------------------------------------
+if (window.matchMedia("(max-width: 780px)").matches && !reduceMotion.matches) {
+  let idle = 0, touching = false, anim = 0, snapping = false, fromIdx = -1;
+  const stopSnap = () => { if (anim) cancelAnimationFrame(anim); anim = 0; snapping = false; };
+  const easeOutBack = (t) => { const c = 1.25; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2; };
+  const nearest = (y) => {
+    let k = 0;
+    snapPoints.forEach((p, i) => { if (Math.abs(p - y) < Math.abs(snapPoints[k] - y)) k = i; });
+    return k;
+  };
+  // 지금 한 화면에 멈춰 있으면 그 화면 번호, 아니면 -1
+  const restingIdx = () => {
+    if (!snapPoints.length) return -1;
+    const k = nearest(window.scrollY);
+    return Math.abs(snapPoints[k] - window.scrollY) < 24 ? k : -1;
+  };
+  const glide = (to) => {
+    const from = window.scrollY, dur = 720;
+    if (Math.abs(to - from) < 2) return;
+    let t0 = 0;
+    snapping = true;
+    const step = (now) => {
+      if (!t0) t0 = now;
+      const t = Math.min(1, (now - t0) / dur);
+      window.scrollTo({ top: from + (to - from) * easeOutBack(t), behavior: "instant" });
+      if (t < 1) anim = requestAnimationFrame(step);
+      else { anim = 0; setTimeout(() => { snapping = false; fromIdx = restingIdx(); }, 60); }
+    };
+    anim = requestAnimationFrame(step);
+  };
+  const snap = () => {
+    if (touching || snapping || !snapPoints.length) return;
+    const y = window.scrollY, vh = window.innerHeight;
+    const last = snapPoints.length - 1;
+    if (y > snapPoints[last] + vh * 0.5) { fromIdx = -1; return; }
+    let target;
+    if (fromIdx >= 0) {
+      const d = y - snapPoints[fromIdx];
+      if (Math.abs(d) < 40) target = fromIdx;
+      else {
+        target = Math.max(0, Math.min(last, fromIdx + Math.sign(d)));
+        // 다음 화면을 한참 지나쳤으면(아주 세게 밀었으면) 가장 가까운 화면으로
+        if ((y - snapPoints[target]) * Math.sign(d) > vh * 0.6) target = nearest(y);
+      }
+    } else {
+      target = nearest(y);
+      if (Math.abs(snapPoints[target] - y) > vh * 0.5) return;
+    }
+    glide(snapPoints[target]);
+  };
+  window.addEventListener("touchstart", () => {
+    touching = true; clearTimeout(idle);
+    if (snapping) stopSnap();
+    if (fromIdx < 0 || Math.abs(window.scrollY - snapPoints[fromIdx]) > 24) fromIdx = restingIdx();
+  }, { passive: true });
+  window.addEventListener("touchend", () => { touching = false; clearTimeout(idle); idle = setTimeout(snap, 160); }, { passive: true });
+  window.addEventListener("wheel", () => { if (snapping) stopSnap(); }, { passive: true });
+  window.addEventListener("scroll", () => {
+    if (snapping) return;
+    clearTimeout(idle);
+    idle = setTimeout(snap, 160);
+  }, { passive: true });
+  fromIdx = restingIdx();
 }
