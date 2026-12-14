@@ -301,8 +301,7 @@ function showHeroText() {
   let artEnd = 0;
   const ramp = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v);
   const baseDrift = (y) => Math.min(Math.min(y, artEnd) * DRIFT, driftMax) - PULL * ramp((y - artEnd * 0.85) / PULL_SPAN);
-  // 사라지기 직전, 표지 글씨가 스크롤을 따라 다섯 줄(약 157px)쯤 더 끌려 내려왔다가 사라집니다.
-  // 따라오는 속도는 0에서 부드럽게 올랐다가 다시 0으로 내려갑니다.
+  // 표지 글씨가 스크롤을 따라 다섯 줄(약 157px)쯤 더 끌려 내려옵니다(속도는 부드럽게 붙었다 떨어짐).
   const FOLLOW = 157, FOLLOW_SPAN = 300;
   let followFrom = Infinity;
   const followAt = (y) => {
@@ -311,6 +310,8 @@ function showHeroText() {
     if (u >= 1) return FOLLOW;
     return FOLLOW * (u - Math.sin(2 * Math.PI * u) / (2 * Math.PI));
   };
+  // 다 따라 내려오기 세 줄(약 94px) 전에, 표지 글씨가 위로 당겨 올라가며 천천히 사라지기 시작합니다.
+  let goneAt = Infinity;
   const driftAt = (y) => baseDrift(y) + followAt(y);
   const titleEl = hero.querySelector(".hero-eyebrow");   // EXHIBITION 2026
   let titleEnd = 0;   // EXHIBITION 2026 줄 아래 끝(움직임 없을 때의 문서 위치)
@@ -320,11 +321,10 @@ function showHeroText() {
     driftMax = Math.max(60, (hero.getBoundingClientRect().bottom - lastEl - 40) * 0.8);
     artEnd = document.querySelector(".hero-art").getBoundingClientRect().bottom + window.scrollY;
     titleEnd = titleEl.getBoundingClientRect().bottom + window.scrollY;
-    // 따라 내려오기는, 원래 사라지던 지점보다 조금 앞에서 시작합니다.
-    followFrom = Infinity;
     let y0 = 0;
     while (y0 < 20000 && titleEnd - y0 + baseDrift(y0) >= 0) y0 += 2;
     followFrom = y0 - FOLLOW_SPAN * 0.5;
+    goneAt = y0 + FOLLOW - 94;
   };
   measure();
   if (reduceMotion.matches) { revealMore(); return; }
@@ -341,8 +341,8 @@ function showHeroText() {
     if (!shownRest && y > artEnd * 0.92) { shownRest = true; revealRest(); }
     // EXHIBITION 2026 줄이 화면 위로 가려지면, 표지 글씨 전체가 천천히(약 1.8초) 위로 올라가며 사라집니다.
     // 스크롤을 되돌려 제목 자리가 다시 보이면 내려오며 나타납니다.
-    const titleBottom = titleEnd - y + driftAt(y);
-    const gone = faded ? titleBottom < 40 : titleBottom < 0;
+    // 사라지는 지점에 이르면, 따라 내려오던 표지 글씨 전체가 위로 당겨 올라가며 천천히 사라집니다.
+    const gone = faded ? y > goneAt - 40 : y >= goneAt;
     if (gone !== faded) {
       faded = coverGone = gone;
       coverGoneAt = performance.now();
@@ -351,7 +351,7 @@ function showHeroText() {
     }
     const target = driftAt(y) - (faded ? LIFT : 0);
     // 목표 위치로 부드럽게 다가갑니다(약 0.5초에 걸쳐 따라붙음). 사라질 때는 조금 더 빠르게.
-    cur += (target - cur) * (1 - Math.exp(-dt * (faded ? 2.2 : 5)));
+    cur += (target - cur) * (1 - Math.exp(-dt * (faded ? 2.2 : 9)));
     if (Math.abs(target - cur) < 0.2) cur = target;
     copyBlock.style.transform = moreBlock.style.transform = cur ? `translate3d(0,${cur.toFixed(2)}px,0)` : "";
     if (cur !== target) requestAnimationFrame(frame);
