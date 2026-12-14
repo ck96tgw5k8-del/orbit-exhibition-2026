@@ -340,11 +340,13 @@ function showHeroText() {
   measure();
   if (reduceMotion.matches) { revealMore(); return; }
 
-  copyBlock.style.transition = moreBlock.style.transition = "opacity 1.11s cubic-bezier(.4,0,.2,1)";
-  const LIFT = 140;   // 표지 글씨가 사라지며 위로 올라가는 거리(px)
+  // 표지 글씨가 사라지는 정도는 시간이 아니라 스크롤 위치로 정합니다(튕기지 않고 스크롤을 그대로 따라감).
+  // 제목 아래 끝이 화면 위에서 FADE_FROM px 지점에 오면 흐려지기 시작해, FADE_SPAN px 더 올라가면 다 사라집니다.
+  const LIFT = 70, FADE_FROM = 160, FADE_SPAN = 340;
+  const ease = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v));
   const shownItem = moreItems.map(() => false);
   let lastStart = -10;
-  let faded = false, curC = 0, curM = 0, running = false, lastT = 0;
+  let faded = false, curC = 0, curM = 0, curO = 1, running = false, lastT = 0;
   const frame = (now) => {
     const dt = Math.min(0.05, (now - (lastT || now)) / 1000);
     lastT = now;
@@ -360,26 +362,30 @@ function showHeroText() {
         revealItem(i, start - t);
       }
     });
-    // 표지 제목이 화면 위로 다 가려지면, 표지 글씨 전체가 1초 동안 위로 올라가며 사라집니다.
-    // 스크롤을 되돌려 제목 자리가 다시 보이면 내려오며 나타납니다.
+    // 표지 제목이 화면 위쪽에 가까워지면, 표지 글씨 전체가 스크롤에 맞춰 조금씩 위로 올라가며 흐려집니다.
+    // 스크롤을 되돌리면 같은 길을 거꾸로 따라 다시 나타납니다.
     const titleBottom = titleEnd - y + copyAt(y);
     const gone = faded ? titleBottom < 40 : titleBottom < 0;
     if (gone !== faded) {
       faded = coverGone = gone;
-      copyBlock.style.opacity = moreBlock.style.opacity = gone ? "0" : "";
       window.dispatchEvent(new Event("covergone"));
     }
-    const tC = copyAt(y) - (faded ? LIFT : 0);
-    const tM = moreAt(y) - (faded ? LIFT : 0);
-    // 목표 위치로 부드럽게 다가갑니다(약 0.5초에 걸쳐 따라붙음). 사라질 때는 조금 더 빠르게(이전의 0.9배 속도).
-    const k = 1 - Math.exp(-dt * (faded ? 6.3 : 5));
+    const f = ease((FADE_FROM - titleBottom) / FADE_SPAN);
+    const tC = copyAt(y) - LIFT * f;
+    const tM = moreAt(y) - LIFT * f;
+    const tO = 1 - f;
+    // 목표 위치로 부드럽게 다가갑니다(물에 뜬 듯 살짝만 뒤따름).
+    const k = 1 - Math.exp(-dt * 6);
     curC += (tC - curC) * k;
     curM += (tM - curM) * k;
+    curO += (tO - curO) * k;
     if (Math.abs(tC - curC) < 0.2) curC = tC;
     if (Math.abs(tM - curM) < 0.2) curM = tM;
+    if (Math.abs(tO - curO) < 0.003) curO = tO;
+    copyBlock.style.opacity = moreBlock.style.opacity = curO < 1 ? curO.toFixed(3) : "";
     copyBlock.style.transform = curC ? `translate3d(0,${curC.toFixed(2)}px,0)` : "";
     moreBlock.style.transform = curM ? `translate3d(0,${curM.toFixed(2)}px,0)` : "";
-    if (curC !== tC || curM !== tM) requestAnimationFrame(frame);
+    if (curC !== tC || curM !== tM || curO !== tO) requestAnimationFrame(frame);
     else { running = false; lastT = 0; }
   };
   const kick = () => { if (!running) { running = true; requestAnimationFrame(frame); } };
