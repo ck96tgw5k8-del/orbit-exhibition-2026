@@ -934,7 +934,41 @@ if (statementWash) {
         px[i * 4 + 3] = Math.round(Math.max(paint * 185 * (1 - 0.92 * white), white * 150));
       }
     }
+    soften(px);
     wctx.putImageData(data, 0, 0);
+  }
+
+  // 넓게 흐리기(가로·세로 상자 흐림 두 번 = 화면에서 약 16px 흐림)와
+  // 위아래 끝을 옅게 사라지게 하기(위 32%·아래 30%). CSS filter·mask 대신 여기서 처리합니다.
+  let tmp = null;
+  function soften(px) {
+    const n = W * H * 4;
+    if (!tmp || tmp.length !== n) tmp = new Float32Array(n);
+    const R = 2;
+    const pass = (src, dst, len, count, stride, step) => {
+      for (let k = 0; k < count; k += 1) {
+        const base = k * stride;
+        for (let c = 0; c < 4; c += 1) {
+          for (let i = 0; i < len; i += 1) {
+            let acc = 0, m = 0;
+            for (let j = i - R; j <= i + R; j += 1) {
+              if (j < 0 || j >= len) continue;
+              acc += src[base + j * step + c]; m += 1;
+            }
+            dst[base + i * step + c] = acc / m;
+          }
+        }
+      }
+    };
+    for (let t = 0; t < 2; t += 1) {
+      pass(px, tmp, W, H, W * 4, 4);     // 가로
+      pass(tmp, px, H, W, 4, W * 4);     // 세로
+    }
+    for (let y = 0; y < H; y += 1) {
+      const v = y / (H - 1);
+      const fade = v < 0.32 ? v / 0.32 : v > 0.7 ? (1 - v) / 0.3 : 1;
+      for (let x = 0; x < W; x += 1) px[(y * W + x) * 4 + 3] *= fade;
+    }
   }
 
   // 서문은 스크롤 위치에 바로 묶지 않고, 정해진 자리에 이르면 시간에 맞춰 천천히 나타납니다.
