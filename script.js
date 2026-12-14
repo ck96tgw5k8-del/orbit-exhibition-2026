@@ -300,23 +300,7 @@ function showHeroText() {
   const PULL = 48, PULL_SPAN = 180;
   let artEnd = 0;
   const ramp = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v);
-  const baseDrift = (y) => Math.min(Math.min(y, artEnd) * DRIFT, driftMax) - PULL * ramp((y - artEnd * 0.85) / PULL_SPAN);
-  // 표지 글씨 묶음이 화면 가운데에 오면, 한동안 스크롤의 80%만큼 함께 끌려 내려와 가운데 근처에 머뭅니다.
-  // 머무는 구간의 앞뒤(EASE px)는 부드럽게 붙었다 떨어집니다.
-  const STAY_RATE = 0.8, EASE = 160;
-  let stayFrom = Infinity, STAY = 400;
-  const stayAt = (y) => {
-    const u = y - stayFrom;
-    if (u <= 0) return 0;
-    if (u < EASE) return STAY_RATE * (u * u) / (2 * EASE);
-    const a = STAY_RATE * EASE / 2;
-    if (u < EASE + STAY) return a + STAY_RATE * (u - EASE);
-    const v = u - EASE - STAY;
-    if (v < EASE) return a + STAY_RATE * STAY + STAY_RATE * (v - (v * v) / (2 * EASE));
-    return STAY_RATE * (STAY + EASE);
-  };
-  const driftAt = (y) => baseDrift(y) + stayAt(y);
-  const about = document.querySelector("#about");
+  const driftAt = (y) => Math.min(Math.min(y, artEnd) * DRIFT, driftMax) - PULL * ramp((y - artEnd * 0.85) / PULL_SPAN);
   const titleEl = hero.querySelector(".hero-eyebrow");   // EXHIBITION 2026
   let titleEnd = 0;   // EXHIBITION 2026 줄 아래 끝(움직임 없을 때의 문서 위치)
   const measure = () => {
@@ -325,29 +309,6 @@ function showHeroText() {
     driftMax = Math.max(60, (hero.getBoundingClientRect().bottom - lastEl - 40) * 0.8);
     artEnd = document.querySelector(".hero-art").getBoundingClientRect().bottom + window.scrollY;
     titleEnd = titleEl.getBoundingClientRect().bottom + window.scrollY;
-    // 묶음 가운데가 화면 가운데에 오는 스크롤 위치를 찾아, 거기서부터 머뭅니다.
-    const vh = window.innerHeight;
-    STAY = vh * 0.6;
-    // 머무는 구간 앞쪽은 부드럽게 붙으므로, 묶음 가운데가 화면 62% 높이(또는 EXHIBITION 2026이 위쪽 30%)에 오면 시작합니다.
-    const topDoc = titleEl.getBoundingClientRect().top + window.scrollY;
-    const groupMid = (topDoc + window.scrollY + lastEl) / 2;
-    stayFrom = Infinity;
-    for (let y = 0; y < groupMid + vh; y += 4) {
-      const d = baseDrift(y);
-      if (groupMid - y + d <= vh * 0.62 || topDoc - y + d <= vh * 0.3) { stayFrom = y; break; }
-    }
-    // 표지가 사라지는 스크롤 위치에서, 서문 제목 묶음이 화면 가운데보다 다섯 줄(160px)쯤 아래에 오도록
-    // 서문의 위 여백을 계산해 맞춥니다(머무는 거리가 화면 크기마다 달라서).
-    if (about && !reduceMotion.matches) {
-      about.style.marginTop = "";
-      let yGone = 0;
-      while (yGone < 20000 && titleEnd - yGone + driftAt(yGone) >= 0) yGone += 2;
-      const label = about.querySelector(".section-label");
-      const head = about.querySelector("#about-title");
-      const stMid = (label.getBoundingClientRect().top + head.getBoundingClientRect().bottom) / 2 + window.scrollY;
-      const base = parseFloat(getComputedStyle(about).marginTop) || 0;
-      about.style.marginTop = `${(base + vh / 2 + 160 + yGone - stMid).toFixed(0)}px`;
-    }
   };
   measure();
   if (reduceMotion.matches) { revealMore(); return; }
