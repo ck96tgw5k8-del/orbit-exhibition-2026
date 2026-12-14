@@ -1010,7 +1010,9 @@ if (statementWash) {
   const title = lines[0];
   const phone = window.matchMedia("(max-width: 780px)").matches;
   const body = about.querySelector(".statement");
-  const TITLE_IN = 1.0, BODY_IN = 3.0, OUT = 1.2;
+  const TITLE_IN = 1.0, BODY_IN = 3.0, TITLE_OUT = 1.0, BODY_OUT = 1.8;
+  // 위로 되돌아갈 때는 나타날 때와 같은 길을 거꾸로: 본문은 아래로 내려가며 흐려지고(배경도 다시 물감색으로),
+  // 제목은 다시 번지듯 흐려집니다. 본문은 나타난 자리(0.45)를 조금만 지나 되돌아가도(0.33) 사라지기 시작합니다.
   let pNow = 0, tNow = 0, bNow = 0, titleOn = false, bodyOn = false;
   let running = false, lastT = 0, lastTitle = "", lastBody = "";
   const easeOut = (v) => 1 - (1 - v) ** 3;
@@ -1024,11 +1026,11 @@ if (statementWash) {
     const P = statementProgress();
     if (phone && !reduceMotion.matches) titleOn = coverGone;   // 폰: 표지 글씨가 사라지는 순간 함께
     else if (P > 0.02) titleOn = true; else if (P <= 0) titleOn = false;
-    if (P > 0.45 && tNow > 0.4) bodyOn = true; else if (P < 0.2) bodyOn = false;
+    if (P > 0.45 && tNow > 0.4) bodyOn = true; else if (P < 0.33) bodyOn = false;
     pNow += (pTarget - pNow) * (1 - Math.exp(-dt * 3));
     if (Math.abs(pTarget - pNow) < 0.002) pNow = pTarget;
-    tNow = titleOn ? Math.min(1, tNow + dt / TITLE_IN) : Math.max(0, tNow - dt / OUT);
-    bNow = bodyOn ? Math.min(1, bNow + dt / BODY_IN) : Math.max(0, bNow - dt / OUT);
+    tNow = titleOn ? Math.min(1, tNow + dt / TITLE_IN) : Math.max(0, tNow - dt / TITLE_OUT);
+    bNow = bodyOn ? Math.min(1, bNow + dt / BODY_IN) : Math.max(0, bNow - dt / BODY_OUT);
     const eB = easeOut(bNow);
     if (rect.bottom > -vh && rect.top < vh * 2) paint(pNow, easeInOut(bNow));
     const tv = easeInOut(tNow).toFixed(3);
