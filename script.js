@@ -280,10 +280,12 @@ function showHeroText() {
       rule.classList.add("is-in");
     }
   };
+  // 기간·장소·버튼은 위에서 살짝 당겨 내려오며, 부제보다 1.4배 빠르게 떠오릅니다.
+  const REST_STEP = STEP / 1.4;
   const revealRest = (delay = 0) => {
     moreItems.slice(1).forEach((el, i) => {
-      el.style.setProperty("--d", `${(delay + i * STEP).toFixed(2)}s`);
-      el.classList.add("is-in");
+      el.style.setProperty("--d", `${(delay + i * REST_STEP).toFixed(2)}s`);
+      el.classList.add("is-in", "drop-in");
     });
   };
   const revealMore = () => { revealSub(); revealRest(STEP); };
@@ -786,7 +788,8 @@ if (statementWash) {
     // 캔버스는 서문 칸보다 위아래로 28vh씩 더 큽니다(CSS와 같은 값).
     const sec = about.getBoundingClientRect();
     const ext = window.innerHeight * 0.28;
-    const rect = { left: sec.left, top: sec.top - ext, width: sec.width, height: sec.height + ext * 2 };
+    // 좌우로도 48px씩 넘쳐, 흐림 처리로 옅어지는 가장자리가 화면 밖에 놓이게 합니다(CSS와 같은 값).
+    const rect = { left: sec.left - 48, top: sec.top - ext, width: sec.width + 96, height: sec.height + ext * 2 };
     const w = Math.max(48, Math.round(rect.width / 8));
     const h = Math.max(64, Math.round(rect.height / 8));
     if (w === W && h === H) return;
