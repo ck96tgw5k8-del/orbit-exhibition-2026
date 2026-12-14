@@ -299,12 +299,23 @@ function showHeroText() {
   let titleEnd = 0;   // 표지 제목 아래 끝(움직임 없을 때의 문서 위치)
   // 부제부터는 첫 화면 아래(G px 더 아래)에 놓여 있다가, 화면 아래 3분의 1 지점까지 올라왔을 때 떠오릅니다.
   // 그동안 제목은 부제 쪽으로 끌려 내려와 그 자리에서 만나고, 그다음부터는 둘이 함께 이전과 같이 움직입니다.
+  // 전시 정보(기간·장소·버튼)도 같은 방식입니다. 부제가 떠오른 뒤에도 G2 px 더 아래 화면 밖에 있다가,
+  // 스크롤하면 올라오고, 그동안 제목·부제 묶음은 정보 쪽으로 끌려 내려와 만나 함께 움직입니다.
   let G = 0, yos = 0, yMeet = 0, itemAt = [];
+  let G2 = 0, y2s = 0, yMeet2 = 1;
   const about = document.querySelector("#about");
-  const copyAt = (y) => (y < yMeet ? (driftAt(yos) + G) * (y / yMeet) : driftAt(y - G) + G);
-  const moreAt = (y) => (y < yMeet ? driftAt(yos) * (y / yMeet) : driftAt(y - G));
+  const infoEls = [hero.querySelector(".hero-meta"), hero.querySelector(".hero-more .primary-button")].filter(Boolean);
+  const lerpAt = (y, y0, v0, y1, v1) => v0 + (v1 - v0) * ((y - y0) / Math.max(1, y1 - y0));
+  const after = (y) => driftAt(y - G - G2) + G2;   // 모두 만난 뒤(정보와 합쳐진 뒤)
+  const copyAt = (y) => (y < yMeet ? (driftAt(yos) + G) * (y / yMeet)
+    : y < yMeet2 ? lerpAt(y, yMeet, driftAt(yos) + G, yMeet2, driftAt(y2s) + G + G2) : after(y) + G);
+  const moreAt = (y) => (y < yMeet ? driftAt(yos) * (y / yMeet)
+    : y < yMeet2 ? lerpAt(y, yMeet, driftAt(yos), yMeet2, driftAt(y2s) + G2) : after(y));
+  const infoAt = (y) => (y < yMeet ? driftAt(yos) * (y / yMeet) + G2
+    : y < yMeet2 ? lerpAt(y, yMeet, driftAt(yos) + G2, yMeet2, driftAt(y2s) + G2) : after(y));
   const measure = () => {
     copyBlock.style.transform = moreBlock.style.transform = "";
+    infoEls.forEach((el) => { el.style.translate = ""; });
     moreBlock.style.paddingTop = "";
     if (about) about.style.marginTop = "";
     const sy = window.scrollY, vh = window.innerHeight;
@@ -320,11 +331,22 @@ function showHeroText() {
     // 첫 화면에서 부제가 보이지 않을 만큼 아래로
     G = Math.max(0, Math.round(vh + 30 - subTop));
     yMeet = Math.max(1, yos + G);
+    // 전시 정보: 부제가 떠오를 때 정보 윗끝이 화면 아래 밖에 있도록 G2만큼 더 내리고,
+    // 이전 배치에서 정보 윗끝이 화면 아래 4분의 1 지점에 닿던 위치(y2s)에서 묶음과 만납니다.
+    G2 = 0; yMeet2 = yMeet + 1;
+    if (infoEls.length) {
+      const infoTop = infoEls[0].getBoundingClientRect().top + sy;
+      G2 = Math.max(0, Math.round(vh + 40 - (infoTop + G - yMeet + driftAt(yos))));
+      y2s = yos + 40;
+      while (y2s < 20000 && infoTop - y2s + driftAt(y2s) > vh * 0.75) y2s += 2;
+      yMeet2 = y2s + G + G2;
+    }
     // 각 줄(부제·기간·장소·버튼)은 그 줄 윗끝이 화면 아래 5분의 1 지점에 닿을 때 떠오르기 시작합니다.
     itemAt = moreItems.map((el) => {
       const top = el.getBoundingClientRect().top + sy;
       let y = 0;
-      while (y < 20000 && top + G - y + moreAt(y) > vh * 0.8) y += 2;
+      const at = el.closest(".hero-meta") || el.classList.contains("primary-button") ? infoAt : moreAt;
+      while (y < 20000 && top + G - y + at(y) > vh * 0.8) y += 2;
       return y;
     });
     moreBlock.style.paddingTop = `${(parseFloat(getComputedStyle(moreBlock).paddingTop) || 0) + G}px`;
@@ -332,7 +354,8 @@ function showHeroText() {
     if (about) {
       const stTop1 = about.getBoundingClientRect().top + window.scrollY;
       const base = parseFloat(getComputedStyle(about).marginTop) || 0;
-      about.style.marginTop = `${(base + stTop0 + G - stTop1).toFixed(0)}px`;
+      // 정보가 늦게 합쳐지는 만큼(G2) 서문도 더 아래로
+      about.style.marginTop = `${(base + stTop0 + G + G2 - stTop1).toFixed(0)}px`;
     }
   };
   measure();
@@ -341,7 +364,7 @@ function showHeroText() {
   copyBlock.style.transition = moreBlock.style.transition = "opacity 1.11s cubic-bezier(.4,0,.2,1)";
   const LIFT = 140;   // 표지 글씨가 사라지며 위로 올라가는 거리(px)
   const shownItem = moreItems.map(() => false);
-  let faded = false, curC = 0, curM = 0, running = false, lastT = 0;
+  let faded = false, curC = 0, curM = 0, curI = 0, running = false, lastT = 0;
   const frame = (now) => {
     const dt = Math.min(0.05, (now - (lastT || now)) / 1000);
     lastT = now;
@@ -360,15 +383,21 @@ function showHeroText() {
     }
     const tC = copyAt(y) - (faded ? LIFT : 0);
     const tM = moreAt(y) - (faded ? LIFT : 0);
+    const tI = infoAt(y) - (faded ? LIFT : 0);
     // 목표 위치로 부드럽게 다가갑니다(약 0.5초에 걸쳐 따라붙음). 사라질 때는 조금 더 빠르게(이전의 0.9배 속도).
     const k = 1 - Math.exp(-dt * (faded ? 6.3 : 5));
     curC += (tC - curC) * k;
     curM += (tM - curM) * k;
+    curI += (tI - curI) * k;
     if (Math.abs(tC - curC) < 0.2) curC = tC;
     if (Math.abs(tM - curM) < 0.2) curM = tM;
+    if (Math.abs(tI - curI) < 0.2) curI = tI;
     copyBlock.style.transform = curC ? `translate3d(0,${curC.toFixed(2)}px,0)` : "";
     moreBlock.style.transform = curM ? `translate3d(0,${curM.toFixed(2)}px,0)` : "";
-    if (curC !== tC || curM !== tM) requestAnimationFrame(frame);
+    // 정보 줄은 부제 묶음 안에서 따로 더 아래에 있다가 다가옵니다(애니메이션의 transform과 겹치지 않게 translate 사용).
+    const rel = curI - curM;
+    infoEls.forEach((el) => { el.style.translate = Math.abs(rel) > 0.05 ? `0 ${rel.toFixed(2)}px` : ""; });
+    if (curC !== tC || curM !== tM || curI !== tI) requestAnimationFrame(frame);
     else { running = false; lastT = 0; }
   };
   const kick = () => { if (!running) { running = true; requestAnimationFrame(frame); } };
