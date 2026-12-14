@@ -1068,3 +1068,38 @@ if (statementWash) {
     kick();
   }
 }
+
+// ---------------------------------------------------------------------------
+// 폰: 서문을 지나 더 내려가면, 표지 글씨가 사라질 때와 같은 효과·속도로 서문 글이 화면에서 빠집니다.
+// 본문의 위쪽 3분의 2가 화면 위 160px 선을 넘으면 흐려지기 시작해, 340px 더 스크롤하는 동안
+// 70px 살짝 올라가며 사라집니다. 되돌리면 같은 길로 다시 나타납니다.
+// ---------------------------------------------------------------------------
+{
+  const stCopy = document.querySelector("#about .statement-copy");
+  const stBody = document.querySelector("#about .statement");
+  if (stCopy && stBody && window.matchMedia("(max-width: 780px)").matches && !reduceMotion.matches) {
+    const LIFT = 70, FADE_FROM = 160, FADE_SPAN = 340;
+    const ease = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v));
+    let cur = 0, running = false, lastT = 0;
+    const target = () => {
+      // 이동 중인 값(cur*LIFT)을 빼고 본래 자리 기준으로 잽니다.
+      const r = stBody.getBoundingClientRect();
+      const mark = r.top + r.height * (2 / 3) + cur * LIFT;
+      return ease((FADE_FROM - mark) / FADE_SPAN);
+    };
+    const frame = (now) => {
+      const dt = Math.min(0.05, (now - (lastT || now)) / 1000);
+      lastT = now;
+      const t = target();
+      cur += (t - cur) * (1 - Math.exp(-dt * 6));
+      if (Math.abs(t - cur) < 0.003) cur = t;
+      stCopy.style.opacity = cur > 0 ? (1 - cur).toFixed(3) : "";
+      stCopy.style.translate = cur > 0 ? `0 ${(-LIFT * cur).toFixed(2)}px` : "";
+      if (cur !== t) requestAnimationFrame(frame);
+      else { running = false; lastT = 0; }
+    };
+    const kick = () => { if (!running) { running = true; requestAnimationFrame(frame); } };
+    window.addEventListener("scroll", kick, { passive: true });
+    kick();
+  }
+}
