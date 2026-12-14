@@ -1087,9 +1087,9 @@ if (statementWash) {
   const title = lines[0];
   const phone = window.matchMedia("(max-width: 780px)").matches;
   const body = about.querySelector(".statement");
-  const TITLE_IN = 1.0, BODY_IN = 1.4, TITLE_OUT = 1.0, BODY_OUT = 1.8;
+  const TITLE_IN = 1.0, TITLE_OUT = 1.0;
   // 위로 되돌아갈 때는 나타날 때와 같은 길을 거꾸로: 본문은 아래로 내려가며 흐려지고(배경도 다시 물감색으로),
-  // 제목은 다시 번지듯 흐려집니다. 본문은 제목과 거의 함께(0.2) 1.4초 동안 나타나, 빠르게 넘겨도 지나치기 전에 보입니다. 되돌아가 0.08 아래로 가면 사라집니다.
+  // 제목은 다시 번지듯 흐려집니다. 본문은 스크롤 위치에 묶여 드러납니다(아래 bTarget).
   let pNow = 0, tNow = 0, bNow = 0, titleOn = false, bodyOn = false;
   let running = false, lastT = 0, lastTitle = "", lastBody = "";
   const easeOut = (v) => 1 - (1 - v) ** 3;
@@ -1103,11 +1103,15 @@ if (statementWash) {
     const P = statementProgress();
     if (phone && !reduceMotion.matches) titleOn = coverGone;   // 폰: 표지 글씨가 사라지는 순간 함께
     else if (P > 0.02) titleOn = true; else if (P <= 0) titleOn = false;
-    if (P > 0.2 && tNow > 0.2) bodyOn = true; else if (P < 0.08) bodyOn = false;
     pNow += (pTarget - pNow) * (1 - Math.exp(-dt * 3));
     if (Math.abs(pTarget - pNow) < 0.002) pNow = pTarget;
     tNow = titleOn ? Math.min(1, tNow + dt / TITLE_IN) : Math.max(0, tNow - dt / TITLE_OUT);
-    bNow = bodyOn ? Math.min(1, bNow + dt / BODY_IN) : Math.max(0, bNow - dt / BODY_OUT);
+    // 본문은 시간이 아니라 스크롤 위치로 드러납니다: 진행도 0.1에서 시작해 0.6이면 다 드러남.
+    // 빠르게 넘기면 빠르게, 천천히 넘기면 천천히 나타나고, 되돌리면 같은 길로 사라집니다.
+    const bTarget = Math.max(0, Math.min(1, (P - 0.1) / 0.5));
+    bNow += (bTarget - bNow) * (1 - Math.exp(-dt * 14));
+    if (Math.abs(bTarget - bNow) < 0.002) bNow = bTarget;
+    bodyOn = bTarget > 0;
     const eB = easeOut(bNow);
     if (rect.bottom > -vh && rect.top < vh * 2) paint(pNow, easeInOut(bNow));
     const tv = easeInOut(tNow).toFixed(3);
@@ -1122,7 +1126,7 @@ if (statementWash) {
       body.style.opacity = bv;
       body.style.transform = eB < 1 ? `translate3d(0,${((1 - eB) * 36).toFixed(1)}px,0)` : "";
     }
-    const done = pNow === pTarget && tNow === (titleOn ? 1 : 0) && bNow === (bodyOn ? 1 : 0);
+    const done = pNow === pTarget && tNow === (titleOn ? 1 : 0) && bNow === bTarget;
     if (done) { running = false; lastT = 0; } else requestAnimationFrame(frame);
   }
   const kick = () => { if (!running) { running = true; requestAnimationFrame(frame); } };
