@@ -301,19 +301,28 @@ function showHeroText() {
   let artEnd = 0;
   const ramp = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v);
   const baseDrift = (y) => Math.min(Math.min(y, artEnd) * DRIFT, driftMax) - PULL * ramp((y - artEnd * 0.85) / PULL_SPAN);
-  // 표지 글씨 묶음이 화면 가운데에 오면, 한동안 스크롤의 80%만큼 함께 끌려 내려와 가운데 근처에 머뭅니다.
-  // 머무는 구간의 앞뒤(EASE px)는 부드럽게 붙었다 떨어집니다.
-  const STAY_RATE = 0.8, EASE = 160;
-  let stayFrom = Infinity, STAY = 400;
+  // 표지 글씨 묶음이 화면 가운데 근처에 오면, 기준점을 사이에 두고
+  // 앞쪽에서는 스크롤을 따라 아래로 끌려 내려와 머물고(최대 스크롤의 80%),
+  // 기준점을 지나면 반대로 위로 당겨 올라갑니다(최대 스크롤의 50%만큼 더 빠르게). 속도는 부드럽게 바뀝니다.
+  const DOWN_RATE = 0.8, UP_RATE = 0.5, DOWN_PART = 0.6;
+  let stayFrom = Infinity, STAY = 400, stayTable = new Float32Array(1);
+  const STEP_PX = 2;
+  const buildStay = () => {
+    const n = Math.ceil(STAY / STEP_PX) + 1;
+    stayTable = new Float32Array(n + 1);
+    const down = STAY * DOWN_PART, up = STAY - down;
+    for (let i = 1; i <= n; i += 1) {
+      const u = (i - 0.5) * STEP_PX;
+      const r = u < down ? DOWN_RATE * Math.sin(Math.PI * u / down)
+        : u < STAY ? -UP_RATE * Math.sin(Math.PI * (u - down) / up) : 0;
+      stayTable[i] = stayTable[i - 1] + r * STEP_PX;
+    }
+  };
   const stayAt = (y) => {
     const u = y - stayFrom;
-    if (u <= 0) return 0;
-    if (u < EASE) return STAY_RATE * (u * u) / (2 * EASE);
-    const a = STAY_RATE * EASE / 2;
-    if (u < EASE + STAY) return a + STAY_RATE * (u - EASE);
-    const v = u - EASE - STAY;
-    if (v < EASE) return a + STAY_RATE * STAY + STAY_RATE * (v - (v * v) / (2 * EASE));
-    return STAY_RATE * (STAY + EASE);
+    if (!(u > 0)) return 0;
+    const i = Math.min(stayTable.length - 1, Math.floor(u / STEP_PX));
+    return stayTable[i];
   };
   const driftAt = (y) => baseDrift(y) + stayAt(y);
   const about = document.querySelector("#about");
@@ -327,7 +336,8 @@ function showHeroText() {
     titleEnd = titleEl.getBoundingClientRect().bottom + window.scrollY;
     // 묶음 가운데가 화면 가운데에 오는 스크롤 위치를 찾아, 거기서부터 머뭅니다.
     const vh = window.innerHeight;
-    STAY = vh * 0.6;
+    STAY = (vh * 0.6 + 320) * 0.8;   // 끌려 내려왔다 올라가는 전체 스크롤 거리(이전 구간의 0.8배)
+    buildStay();
     // 머무는 구간 앞쪽은 부드럽게 붙으므로, 묶음 가운데가 화면 62% 높이(또는 EXHIBITION 2026이 위쪽 30%)에 오면 시작합니다.
     const topDoc = titleEl.getBoundingClientRect().top + window.scrollY;
     const groupMid = (topDoc + window.scrollY + lastEl) / 2;
