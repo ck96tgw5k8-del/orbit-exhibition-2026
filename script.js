@@ -301,8 +301,10 @@ function showHeroText() {
   let artEnd = 0;
   const ramp = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v);
   const baseDrift = (y) => Math.min(Math.min(y, artEnd) * DRIFT, driftMax) - PULL * ramp((y - artEnd * 0.85) / PULL_SPAN);
-  // 표지 글씨가 스크롤을 따라 다섯 줄(약 157px)쯤 더 끌려 내려옵니다(속도는 부드럽게 붙었다 떨어짐).
-  const FOLLOW = 157, FOLLOW_SPAN = 300;
+  // 표지 글씨가 스크롤을 따라 더 끌려 내려옵니다(속도는 부드럽게 붙었다 떨어짐).
+  const FOLLOW = 136, FOLLOW_SPAN = 300;
+  // 따라 내려오는 전체 길이 비율(이전의 0.8배). 다 내려온 뒤에는 그 자리에 고정되어 더 따라오지 않습니다.
+  const DOWN_SCALE = 0.8;
   let followFrom = Infinity;
   const followAt = (y) => {
     const u = (y - followFrom) / FOLLOW_SPAN;
@@ -310,9 +312,9 @@ function showHeroText() {
     if (u >= 1) return FOLLOW;
     return FOLLOW * (u - Math.sin(2 * Math.PI * u) / (2 * Math.PI));
   };
-  // 다 따라 내려오기 세 줄(약 94px) 전에, 표지 글씨가 위로 당겨 올라가며 천천히 사라지기 시작합니다.
+  // 다 따라 내려온 지점을 지나 더 스크롤하면, 표지 글씨가 위로 당겨 올라가며 천천히 사라집니다.
   let goneAt = Infinity;
-  const driftAt = (y) => baseDrift(y) + followAt(y);
+  const driftAt = (y) => (baseDrift(y) + followAt(y)) * DOWN_SCALE;
   const titleEl = hero.querySelector(".hero-eyebrow");   // EXHIBITION 2026
   let titleEnd = 0;   // EXHIBITION 2026 줄 아래 끝(움직임 없을 때의 문서 위치)
   const measure = () => {
@@ -321,10 +323,24 @@ function showHeroText() {
     driftMax = Math.max(60, (hero.getBoundingClientRect().bottom - lastEl - 40) * 0.8);
     artEnd = document.querySelector(".hero-art").getBoundingClientRect().bottom + window.scrollY;
     titleEnd = titleEl.getBoundingClientRect().bottom + window.scrollY;
+    followFrom = Infinity;
     let y0 = 0;
-    while (y0 < 20000 && titleEnd - y0 + baseDrift(y0) >= 0) y0 += 2;
+    while (y0 < 20000 && titleEnd - y0 + baseDrift(y0) * DOWN_SCALE >= 0) y0 += 2;
     followFrom = y0 - FOLLOW_SPAN * 0.5;
-    goneAt = y0 + FOLLOW - 94;
+    goneAt = followFrom + FOLLOW_SPAN;
+    // 표지가 사라지는 순간 서문 제목 묶음이 화면 가운데보다 약 280px(이전보다 세 줄 더) 아래에 오도록
+    // 서문 위 여백을 맞춥니다(작은 화면에서는 제목이 화면 안에 들어오도록 제한).
+    const about = document.querySelector("#about");
+    if (about) {
+      about.style.marginTop = "";
+      const vh = window.innerHeight;
+      const label = about.querySelector(".section-label");
+      const head = about.querySelector("#about-title");
+      const stMid = (label.getBoundingClientRect().top + head.getBoundingClientRect().bottom) / 2 + window.scrollY;
+      const want = Math.min(vh / 2 + 280, vh - 95);
+      const base = parseFloat(getComputedStyle(about).marginTop) || 0;
+      about.style.marginTop = `${(base + want + goneAt - stMid).toFixed(0)}px`;
+    }
   };
   measure();
   if (reduceMotion.matches) { revealMore(); return; }
