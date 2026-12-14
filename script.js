@@ -880,12 +880,14 @@ if (statementWash) {
 
   // 서문은 스크롤 위치에 바로 묶지 않고, 정해진 자리에 이르면 시간에 맞춰 천천히 나타납니다.
   // - 물감 번짐(p)은 스크롤을 부드럽게 뒤따라갑니다.
-  // - 제목: 서문 제목이 화면 아래 3분의 1 지점에 오면 2.4초 동안 번지듯 또렷해집니다.
+  // - 제목: 부제가 화면 위로 올라가 가려질 때(PC는 서문 제목이 화면 아래 3분의 1 지점에 올 때) 1.9초 동안 번지듯 또렷해집니다.
   // - 본문: 조금 더 올라오면(진행도 0.45), 뒤 배경이 밝아지는 것과 함께 3초 동안
   //   아래에서 살짝 당겨 올라오며 나타납니다. 스크롤을 되돌리면 천천히 다시 사라집니다.
   const title = lines[0];
+  const heroSub = document.querySelector(".hero .subtitle");
+  const phone = window.matchMedia("(max-width: 780px)").matches;
   const body = about.querySelector(".statement");
-  const TITLE_IN = 2.4, BODY_IN = 3.0, OUT = 1.2;
+  const TITLE_IN = 1.9, BODY_IN = 3.0, OUT = 1.2;
   let pNow = 0, tNow = 0, bNow = 0, titleOn = false, bodyOn = false;
   let running = false, lastT = 0, lastTitle = "", lastBody = "";
   const easeOut = (v) => 1 - (1 - v) ** 3;
@@ -897,7 +899,11 @@ if (statementWash) {
     const vh = window.innerHeight;
     const pTarget = Math.max(0, Math.min(1, (vh - rect.top) / (vh * 0.95)));
     const P = statementProgress();
-    if (P > 0.02) titleOn = true; else if (P <= 0) titleOn = false;
+    if (phone && heroSub) {
+      // 폰: 부제가 화면 위로 올라가 가려질 때 나타나고, 부제가 다시 보이면 사라집니다.
+      const sb = heroSub.getBoundingClientRect().bottom;
+      if (sb < 0 || P > 0.3) titleOn = true; else if (sb > 40 && P < 0.3) titleOn = false;
+    } else if (P > 0.02) titleOn = true; else if (P <= 0) titleOn = false;
     if (P > 0.45 && tNow > 0.4) bodyOn = true; else if (P < 0.2) bodyOn = false;
     pNow += (pTarget - pNow) * (1 - Math.exp(-dt * 3));
     if (Math.abs(pTarget - pNow) < 0.002) pNow = pTarget;
