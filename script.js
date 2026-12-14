@@ -229,7 +229,7 @@ const bleedCanvas = document.querySelector("#hero-bleed");
 const heroCaption = document.querySelector("#hero-caption");
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 // 폰: 표지 제목이 화면 위로 가려지면 true. 이때 표지 글씨는 위로 올라가며 사라지고 서문 제목이 나타납니다.
-let coverGone = false, coverGoneAt = 0;
+let coverGone = false;
 
 function preload(src) {
   const img = new Image();
@@ -271,24 +271,16 @@ function showHeroText() {
   const moreItems = [...hero.querySelectorAll(".subtitle, .meta-line, .hero-more .primary-button")];
   const rule = hero.querySelector(".hero-rule");
   const STEP = 0.5, FADE = 1.83;   // 줄 사이 간격(초), 한 줄이 떠오르는 시간(초)
-  // 부제(+초록 선)와, 그 아래 기간·장소·버튼을 따로 띄울 수 있게 나눕니다.
-  const revealSub = () => {
-    moreItems[0].style.setProperty("--d", "0s");
-    moreItems[0].classList.add("is-in");
+  const revealMore = () => {
+    moreItems.forEach((el, i) => {
+      el.style.setProperty("--d", `${(i * STEP).toFixed(2)}s`);
+      el.classList.add("is-in");
+    });
     if (rule) {
       rule.style.setProperty("--d", `${(FADE * 0.8).toFixed(2)}s`);
       rule.classList.add("is-in");
     }
   };
-  // 기간·장소·버튼은 위에서 살짝 당겨 내려오며, 부제보다 1.4배 빠르게 떠오릅니다.
-  const REST_STEP = STEP / 1.4;
-  const revealRest = (delay = 0) => {
-    moreItems.slice(1).forEach((el, i) => {
-      el.style.setProperty("--d", `${(delay + i * REST_STEP).toFixed(2)}s`);
-      el.classList.add("is-in", "drop-in");
-    });
-  };
-  const revealMore = () => { revealSub(); revealRest(STEP); };
   // PC: 스크롤과 상관없이, 제목에 이어 차례로 떠오릅니다.
   if (window.matchMedia("(min-width: 781px)").matches) {
     setTimeout(revealMore, 1200);
@@ -300,74 +292,39 @@ function showHeroText() {
   const PULL = 48, PULL_SPAN = 180;
   let artEnd = 0;
   const ramp = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v);
-  const baseDrift = (y) => Math.min(Math.min(y, artEnd) * DRIFT, driftMax) - PULL * ramp((y - artEnd * 0.85) / PULL_SPAN);
-  // 표지 글씨가 스크롤을 따라 더 끌려 내려옵니다(속도는 부드럽게 붙었다 떨어짐).
-  const FOLLOW = 136, FOLLOW_SPAN = 300;
-  // 따라 내려오는 전체 길이 비율(이전의 0.8배). 다 내려온 뒤에는 그 자리에 고정되어 더 따라오지 않습니다.
-  const DOWN_SCALE = 0.8;
-  let followFrom = Infinity;
-  const followAt = (y) => {
-    const u = (y - followFrom) / FOLLOW_SPAN;
-    if (!(u > 0)) return 0;
-    if (u >= 1) return FOLLOW;
-    return FOLLOW * (u - Math.sin(2 * Math.PI * u) / (2 * Math.PI));
-  };
-  // 다 따라 내려온 지점을 지나 더 스크롤하면, 표지 글씨가 위로 당겨 올라가며 천천히 사라집니다.
-  let goneAt = Infinity;
-  const driftAt = (y) => (baseDrift(y) + followAt(y)) * DOWN_SCALE;
-  const titleEl = hero.querySelector(".hero-eyebrow");   // EXHIBITION 2026
-  let titleEnd = 0;   // EXHIBITION 2026 줄 아래 끝(움직임 없을 때의 문서 위치)
+  const driftAt = (y) => Math.min(Math.min(y, artEnd) * DRIFT, driftMax) - PULL * ramp((y - artEnd * 0.85) / PULL_SPAN);
+  const titleEl = hero.querySelector("h1");
+  let titleEnd = 0;   // 표지 제목 아래 끝(움직임 없을 때의 문서 위치)
   const measure = () => {
     copyBlock.style.transform = moreBlock.style.transform = "";
     const lastEl = moreItems[moreItems.length - 1].getBoundingClientRect().bottom;
     driftMax = Math.max(60, (hero.getBoundingClientRect().bottom - lastEl - 40) * 0.8);
     artEnd = document.querySelector(".hero-art").getBoundingClientRect().bottom + window.scrollY;
     titleEnd = titleEl.getBoundingClientRect().bottom + window.scrollY;
-    followFrom = Infinity;
-    let y0 = 0;
-    while (y0 < 20000 && titleEnd - y0 + baseDrift(y0) * DOWN_SCALE >= 0) y0 += 2;
-    followFrom = y0 - FOLLOW_SPAN * 0.5;
-    goneAt = followFrom + FOLLOW_SPAN;
-    // 표지가 사라지는 순간 서문 제목 묶음이 화면 가운데보다 약 280px(이전보다 세 줄 더) 아래에 오도록
-    // 서문 위 여백을 맞춥니다(작은 화면에서는 제목이 화면 안에 들어오도록 제한).
-    const about = document.querySelector("#about");
-    if (about) {
-      about.style.marginTop = "";
-      const vh = window.innerHeight;
-      const label = about.querySelector(".section-label");
-      const head = about.querySelector("#about-title");
-      const stMid = (label.getBoundingClientRect().top + head.getBoundingClientRect().bottom) / 2 + window.scrollY;
-      const want = Math.min(vh / 2 + 280, vh - 95);
-      const base = parseFloat(getComputedStyle(about).marginTop) || 0;
-      about.style.marginTop = `${(base + want + goneAt - stMid).toFixed(0)}px`;
-    }
   };
   measure();
   if (reduceMotion.matches) { revealMore(); return; }
 
-  copyBlock.style.transition = moreBlock.style.transition = "opacity 1.6s cubic-bezier(.25,.1,.25,1)";
+  copyBlock.style.transition = moreBlock.style.transition = "opacity 1s cubic-bezier(.4,0,.2,1)";
   const LIFT = 140;   // 표지 글씨가 사라지며 위로 올라가는 거리(px)
-  let shown = false, shownRest = false, faded = false, cur = 0, running = false, lastT = 0;
+  let shown = false, faded = false, cur = 0, running = false, lastT = 0;
   const frame = (now) => {
     const dt = Math.min(0.05, (now - (lastT || now)) / 1000);
     lastT = now;
     const y = window.scrollY;
-    // 그림이 반쯤 가려지면 부제만, 그림이 거의 다 나가면 기간·장소·버튼이 차례로 떠오릅니다.
-    if (!shown && y > artEnd * 0.5) { shown = true; revealSub(); }
-    if (!shownRest && y > artEnd * 0.92) { shownRest = true; revealRest(); }
-    // EXHIBITION 2026 줄이 화면 위로 가려지면, 표지 글씨 전체가 천천히(약 1.8초) 위로 올라가며 사라집니다.
+    if (!shown && y > artEnd * 0.5) { shown = true; revealMore(); }
+    // 표지 제목이 화면 위로 다 가려지면, 표지 글씨 전체가 1초 동안 위로 올라가며 사라집니다.
     // 스크롤을 되돌려 제목 자리가 다시 보이면 내려오며 나타납니다.
-    // 사라지는 지점에 이르면, 따라 내려오던 표지 글씨 전체가 위로 당겨 올라가며 천천히 사라집니다.
-    const gone = faded ? y > goneAt - 40 : y >= goneAt;
+    const titleBottom = titleEnd - y + driftAt(y);
+    const gone = faded ? titleBottom < 40 : titleBottom < 0;
     if (gone !== faded) {
       faded = coverGone = gone;
-      coverGoneAt = performance.now();
       copyBlock.style.opacity = moreBlock.style.opacity = gone ? "0" : "";
       window.dispatchEvent(new Event("covergone"));
     }
     const target = driftAt(y) - (faded ? LIFT : 0);
     // 목표 위치로 부드럽게 다가갑니다(약 0.5초에 걸쳐 따라붙음). 사라질 때는 조금 더 빠르게.
-    cur += (target - cur) * (1 - Math.exp(-dt * (faded ? 2.2 : 9)));
+    cur += (target - cur) * (1 - Math.exp(-dt * (faded ? 7 : 5)));
     if (Math.abs(target - cur) < 0.2) cur = target;
     copyBlock.style.transform = moreBlock.style.transform = cur ? `translate3d(0,${cur.toFixed(2)}px,0)` : "";
     if (cur !== target) requestAnimationFrame(frame);
@@ -821,8 +778,7 @@ if (statementWash) {
     // 캔버스는 서문 칸보다 위아래로 28vh씩 더 큽니다(CSS와 같은 값).
     const sec = about.getBoundingClientRect();
     const ext = window.innerHeight * 0.28;
-    // 좌우로도 48px씩 넘쳐, 흐림 처리로 옅어지는 가장자리가 화면 밖에 놓이게 합니다(CSS와 같은 값).
-    const rect = { left: sec.left - 48, top: sec.top - ext, width: sec.width + 96, height: sec.height + ext * 2 };
+    const rect = { left: sec.left, top: sec.top - ext, width: sec.width, height: sec.height + ext * 2 };
     const w = Math.max(48, Math.round(rect.width / 8));
     const h = Math.max(64, Math.round(rect.height / 8));
     if (w === W && h === H) return;
@@ -940,7 +896,6 @@ if (statementWash) {
   // - 본문: 조금 더 올라오면(진행도 0.45), 뒤 배경이 밝아지는 것과 함께 3초 동안
   //   아래에서 살짝 당겨 올라오며 나타납니다. 스크롤을 되돌리면 천천히 다시 사라집니다.
   const title = lines[0];
-  const label = about.querySelector(".statement-copy .section-label");   // 'EXHIBITION STATEMENT'도 제목과 함께
   const phone = window.matchMedia("(max-width: 780px)").matches;
   const body = about.querySelector(".statement");
   const TITLE_IN = 1.0, BODY_IN = 3.0, OUT = 1.2;
@@ -955,10 +910,9 @@ if (statementWash) {
     const vh = window.innerHeight;
     const pTarget = Math.max(0, Math.min(1, (vh - rect.top) / (vh * 0.95)));
     const P = statementProgress();
-    // 폰: 표지 글씨가 사라지기 시작하고 0.5초 뒤에 나타납니다.
-    if (phone && !reduceMotion.matches) titleOn = coverGone && now - coverGoneAt >= 500;
+    if (phone && !reduceMotion.matches) titleOn = coverGone;   // 폰: 표지 글씨가 사라지는 순간 함께
     else if (P > 0.02) titleOn = true; else if (P <= 0) titleOn = false;
-    if (P > 0.45 && tNow >= 1) bodyOn = true; else if (P < 0.2) bodyOn = false;
+    if (P > 0.45 && tNow > 0.4) bodyOn = true; else if (P < 0.2) bodyOn = false;
     pNow += (pTarget - pNow) * (1 - Math.exp(-dt * 3));
     if (Math.abs(pTarget - pNow) < 0.002) pNow = pTarget;
     tNow = titleOn ? Math.min(1, tNow + dt / TITLE_IN) : Math.max(0, tNow - dt / OUT);
@@ -969,7 +923,6 @@ if (statementWash) {
     if (tv !== lastTitle) {
       lastTitle = tv;
       title.style.setProperty("--t", tv);
-      if (label) label.style.opacity = tv;
       title.classList.toggle("is-clear", tNow >= 1);
     }
     const bv = eB.toFixed(3);
@@ -978,7 +931,7 @@ if (statementWash) {
       body.style.opacity = bv;
       body.style.transform = eB < 1 ? `translate3d(0,${((1 - eB) * 36).toFixed(1)}px,0)` : "";
     }
-    const done = !(coverGone && !titleOn && phone) && pNow === pTarget && tNow === (titleOn ? 1 : 0) && bNow === (bodyOn ? 1 : 0);
+    const done = pNow === pTarget && tNow === (titleOn ? 1 : 0) && bNow === (bodyOn ? 1 : 0);
     if (done) { running = false; lastT = 0; } else requestAnimationFrame(frame);
   }
   const kick = () => { if (!running) { running = true; requestAnimationFrame(frame); } };
@@ -989,7 +942,6 @@ if (statementWash) {
     title.classList.add("is-clear");
   } else {
     body.style.opacity = "0";
-    if (label) label.style.opacity = "0";
     window.addEventListener("scroll", kick, { passive: true });
     window.addEventListener("covergone", kick);
     window.addEventListener("resize", () => { W = 0; drawnAt = -1; kick(); });

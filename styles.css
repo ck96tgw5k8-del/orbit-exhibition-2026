@@ -194,13 +194,6 @@ a { color: inherit; text-decoration: none; }
 /* 부제 아래 글씨는 스크롤에 맞춰 조금 더 빠르게 */
 .hero-eyebrow.is-in, .hero-line.is-in { animation-duration: 2.3s; }
 .hero-more .is-in:not(.hero-rule) { animation-duration: 1.83s; }
-/* 기간·장소·버튼: 위에서 살짝 당겨 내려오며 떠오릅니다(부제보다 1.4배 빠르게). */
-.hero-more .is-in.drop-in { animation: drop-in 1.31s cubic-bezier(.25,.6,.25,1) var(--d, 0s) both; }
-@keyframes drop-in {
-  from { opacity: 0; translate: 0 -14px; filter: blur(4px); color: var(--petal); }
-  50% { opacity: .8; filter: blur(1px); }
-  to { opacity: 1; translate: none; filter: blur(0); }
-}
 .hero-rule.is-in { animation: draw-rule .92s cubic-bezier(.45,0,.2,1) var(--d, 0s) both; }
 
 @keyframes ink-in {
@@ -258,17 +251,17 @@ a { color: inherit; text-decoration: none; }
 .statement-wash {
   position: absolute;
   /* 칸 위아래로 넉넉히 넘쳐 표지와 작가 소개 쪽으로 옅게 스며들어, 칸의 경계가 보이지 않습니다. */
-  left: -48px;
+  left: 0;
   top: -28vh;
-  width: calc(100% + 96px);
+  width: 100%;
   height: calc(100% + 56vh);
   z-index: -1;
   pointer-events: none;
   /* 물감 자국과 하얀 자리의 경계가 또렷하지 않도록 넓게 흐립니다. */
   filter: blur(16px);
   /* 위끝은 표지 쪽으로 옅게 사라지게 해, 두 칸이 경계 없이 이어집니다. */
-  -webkit-mask-image: linear-gradient(transparent, rgb(0 0 0 / .35) 18%, #000 42%, #000 70%, transparent);
-  mask-image: linear-gradient(transparent, rgb(0 0 0 / .35) 18%, #000 42%, #000 70%, transparent);
+  -webkit-mask-image: linear-gradient(transparent, #000 32%, #000 70%, transparent);
+  mask-image: linear-gradient(transparent, #000 32%, #000 70%, transparent);
 }
 .statement-copy { position: relative; max-width: 560px; margin: 0 auto; padding: max(0px, calc(12vh - 66px)) 28px 24vh; }
 .statement-copy .section-label { color: var(--leaf); }
@@ -295,8 +288,6 @@ a { color: inherit; text-decoration: none; }
 .statement .st-line.is-clear { -webkit-mask-image: none; mask-image: none; }
 @media (max-width: 780px) {
   .statement-copy { padding: max(0px, calc(10vh - 44px)) 26px 22svh; }
-  /* EXHIBITION 2026이 가려지며 표지 글씨가 사라질 때, 서문 제목이 화면 가운데보다 여섯 줄쯤 아래에 오도록 서문을 끌어올립니다. */
-  .about { margin-top: -207px; }
   .statement-copy #about-title { font-size: 34px; }
   .statement-copy .statement { font-size: 17px; }
 }
