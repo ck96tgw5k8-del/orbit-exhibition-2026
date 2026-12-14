@@ -332,7 +332,7 @@ function showHeroText() {
   measure();
   if (reduceMotion.matches) { revealMore(); return; }
 
-  copyBlock.style.transition = moreBlock.style.transition = "opacity 1s cubic-bezier(.4,0,.2,1)";
+  copyBlock.style.transition = moreBlock.style.transition = "opacity 1.11s cubic-bezier(.4,0,.2,1)";
   const LIFT = 140;   // 표지 글씨가 사라지며 위로 올라가는 거리(px)
   let shown = false, faded = false, curC = 0, curM = 0, running = false, lastT = 0;
   const frame = (now) => {
@@ -351,8 +351,8 @@ function showHeroText() {
     }
     const tC = copyAt(y) - (faded ? LIFT : 0);
     const tM = moreAt(y) - (faded ? LIFT : 0);
-    // 목표 위치로 부드럽게 다가갑니다(약 0.5초에 걸쳐 따라붙음). 사라질 때는 조금 더 빠르게.
-    const k = 1 - Math.exp(-dt * (faded ? 7 : 5));
+    // 목표 위치로 부드럽게 다가갑니다(약 0.5초에 걸쳐 따라붙음). 사라질 때는 조금 더 빠르게(이전의 0.9배 속도).
+    const k = 1 - Math.exp(-dt * (faded ? 6.3 : 5));
     curC += (tC - curC) * k;
     curM += (tM - curM) * k;
     if (Math.abs(tC - curC) < 0.2) curC = tC;
