@@ -265,11 +265,8 @@ a { color: inherit; text-decoration: none; }
   height: calc(100% + 56vh);
   z-index: -1;
   pointer-events: none;
-  /* 물감 자국과 하얀 자리의 경계가 또렷하지 않도록 넓게 흐립니다. */
-  filter: blur(16px);
-  /* 위끝은 표지 쪽으로 옅게 사라지게 해, 두 칸이 경계 없이 이어집니다. */
-  -webkit-mask-image: linear-gradient(transparent, #000 32%, #000 70%, transparent);
-  mask-image: linear-gradient(transparent, #000 32%, #000 70%, transparent);
+  /* 흐림과 위아래 옅어짐은 script.js가 캔버스 안에서 직접 처리합니다.
+     (CSS blur·mask를 큰 칸에 걸면 아이폰 Safari가 조각으로 나눠 그리면서 네모난 경계가 생깁니다.) */
 }
 .statement-copy { position: relative; max-width: 560px; margin: 0 auto; padding: max(0px, calc(12vh - 66px)) 28px 24vh; }
 .statement-copy .section-label { color: var(--leaf); }
