@@ -319,7 +319,10 @@ function showHeroText() {
     if (about) about.style.marginTop = "";
     const sy = window.scrollY, vh = window.innerHeight;
     const lastEl = moreItems[moreItems.length - 1].getBoundingClientRect().bottom;
-    driftMax = Math.max(60, (hero.getBoundingClientRect().bottom - lastEl - 40) * 0.8);
+    // 전시 정보를 두 줄 내린 만큼(drop)은 빼고 재서, 글씨가 따라 내려오는 양은 이전과 같게 둡니다.
+    const meta = hero.querySelector(".hero-meta");
+    const drop = meta ? parseFloat(getComputedStyle(meta).marginTop) || 0 : 0;
+    driftMax = Math.max(60, (hero.getBoundingClientRect().bottom - lastEl - 40 + drop) * 0.8);
     artEnd = document.querySelector(".hero-art").getBoundingClientRect().bottom + sy;
     titleEnd = titleEl.getBoundingClientRect().bottom + sy;
     const subTop = moreItems[0].getBoundingClientRect().top + sy;
@@ -334,7 +337,8 @@ function showHeroText() {
     // 전시 정보(기간·장소·버튼)는 조금 더 올라온 화면 아래 4분의 1 지점(0.74)에서 시작해, 부제와 한 박자 떨어져 나타납니다.
     itemAt = moreItems.map((el, i) => {
       const top = el.getBoundingClientRect().top + sy;
-      const line = i === 0 ? 0.8 : 0.74;
+      // 정보 줄은 내려간 만큼(drop) 더 아래 위치에서 뜨기 시작합니다. 그래서 나타나는 스크롤 시점은 이전과 같습니다.
+      const line = i === 0 ? 0.8 : 0.74 + drop / vh;
       let y = 0;
       while (y < 20000 && top + G - y + moreAt(y) > vh * line) y += 2;
       return y;
