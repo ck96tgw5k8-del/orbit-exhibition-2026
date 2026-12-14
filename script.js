@@ -271,23 +271,18 @@ function showHeroText() {
   const moreItems = [...hero.querySelectorAll(".subtitle, .meta-line, .hero-more .primary-button")];
   const rule = hero.querySelector(".hero-rule");
   const STEP = 0.5, FADE = 1.83;   // 줄 사이 간격(초), 한 줄이 떠오르는 시간(초)
-  // 부제와 초록 선
-  const revealSub = () => {
-    moreItems[0].style.setProperty("--d", "0s");
-    moreItems[0].classList.add("is-in");
-    if (rule) {
-      rule.style.setProperty("--d", `${(FADE * 0.8).toFixed(2)}s`);
+  // 부제·기간·장소·버튼은 모두 같은 효과(아래에서 탄력 있게 올라오며 페이드인)로 나타납니다.
+  // 초록 선은 부제가 나타나기 시작하고 0.5초 뒤에 빠르게 그어집니다.
+  const revealItem = (i, delay = 0) => {
+    const el = moreItems[i];
+    el.style.setProperty("--d", `${delay.toFixed(2)}s`);
+    el.classList.add("is-in", "rise");
+    if (i === 0 && rule) {
+      rule.style.setProperty("--d", `${(delay + 0.5).toFixed(2)}s`);
       rule.classList.add("is-in");
     }
   };
-  // 전시 기간·장소·버튼: 한 줄씩 빠르게(한 줄 0.3초, 0.15초 간격) 나타납니다.
-  const revealRest = (delay = 0) => {
-    moreItems.slice(1).forEach((el, i) => {
-      el.style.setProperty("--d", `${(delay + i * 0.15).toFixed(2)}s`);
-      el.classList.add("is-in", "quick-in");
-    });
-  };
-  const revealMore = () => { revealSub(); revealRest(FADE * 0.8 + 0.6); };
+  const revealMore = () => moreItems.forEach((el, i) => revealItem(i, i * STEP));
   // PC: 스크롤과 상관없이, 제목에 이어 차례로 떠오릅니다.
   if (window.matchMedia("(min-width: 781px)").matches) {
     setTimeout(revealMore, 1200);
@@ -304,7 +299,7 @@ function showHeroText() {
   let titleEnd = 0;   // 표지 제목 아래 끝(움직임 없을 때의 문서 위치)
   // 부제부터는 첫 화면 아래(G px 더 아래)에 놓여 있다가, 화면 아래 3분의 1 지점까지 올라왔을 때 떠오릅니다.
   // 그동안 제목은 부제 쪽으로 끌려 내려와 그 자리에서 만나고, 그다음부터는 둘이 함께 이전과 같이 움직입니다.
-  let G = 0, yos = 0, yMeet = 0, yReveal = 0, yCenter = 0;
+  let G = 0, yos = 0, yMeet = 0, itemAt = [];
   const about = document.querySelector("#about");
   const copyAt = (y) => (y < yMeet ? (driftAt(yos) + G) * (y / yMeet) : driftAt(y - G) + G);
   const moreAt = (y) => (y < yMeet ? driftAt(yos) * (y / yMeet) : driftAt(y - G));
@@ -325,13 +320,13 @@ function showHeroText() {
     // 첫 화면에서 부제가 보이지 않을 만큼 아래로
     G = Math.max(0, Math.round(vh + 30 - subTop));
     yMeet = Math.max(1, yos + G);
-    // 부제 윗끝이 화면 아래 5분의 1 지점에 닿는 스크롤 위치에서 떠오르기 시작합니다.
-    yReveal = 0;
-    while (yReveal < yMeet && subTop + G - yReveal + moreAt(yReveal) > vh * 0.8) yReveal += 2;
-    // 부제 가운데가 화면 가운데에 오는 스크롤 위치에서 기간·장소가 나타납니다.
-    const subMid = subTop + moreItems[0].getBoundingClientRect().height / 2;
-    yCenter = yReveal;
-    while (yCenter < 20000 && subMid + G - yCenter + moreAt(yCenter) > vh / 2) yCenter += 2;
+    // 각 줄(부제·기간·장소·버튼)은 그 줄 윗끝이 화면 아래 5분의 1 지점에 닿을 때 떠오르기 시작합니다.
+    itemAt = moreItems.map((el) => {
+      const top = el.getBoundingClientRect().top + sy;
+      let y = 0;
+      while (y < 20000 && top + G - y + moreAt(y) > vh * 0.8) y += 2;
+      return y;
+    });
     moreBlock.style.paddingTop = `${(parseFloat(getComputedStyle(moreBlock).paddingTop) || 0) + G}px`;
     // 늘어난 만큼 서문도 정확히 G만큼 아래로(모든 타이밍이 G만큼 뒤로 밀림)
     if (about) {
@@ -345,14 +340,15 @@ function showHeroText() {
 
   copyBlock.style.transition = moreBlock.style.transition = "opacity 1.11s cubic-bezier(.4,0,.2,1)";
   const LIFT = 140;   // 표지 글씨가 사라지며 위로 올라가는 거리(px)
-  let shown = false, shownRest = false, faded = false, curC = 0, curM = 0, running = false, lastT = 0;
+  const shownItem = moreItems.map(() => false);
+  let faded = false, curC = 0, curM = 0, running = false, lastT = 0;
   const frame = (now) => {
     const dt = Math.min(0.05, (now - (lastT || now)) / 1000);
     lastT = now;
     const y = window.scrollY;
-    // 부제와 초록 선은 화면 아래 5분의 1 지점에서, 기간·장소·버튼은 부제가 화면 가운데에 올 때 나타납니다.
-    if (!shown && y >= yReveal) { shown = true; revealSub(); }
-    if (!shownRest && y >= yCenter) { shownRest = true; revealRest(); }
+    moreItems.forEach((el, i) => {
+      if (!shownItem[i] && y >= itemAt[i]) { shownItem[i] = true; revealItem(i); }
+    });
     // 표지 제목이 화면 위로 다 가려지면, 표지 글씨 전체가 1초 동안 위로 올라가며 사라집니다.
     // 스크롤을 되돌려 제목 자리가 다시 보이면 내려오며 나타납니다.
     const titleBottom = titleEnd - y + copyAt(y);
