@@ -206,7 +206,7 @@ const defaultThemeColor = themeColorMeta ? themeColorMeta.content : "#f3eee6";
 // 스크롤 등장 효과
 // ---------------------------------------------------------------------------
 const revealTargets = document.querySelectorAll(
-  ".artist-row, .info-panel, .qr-panel"
+  ".works .section-heading, .artist-row, .info-panel, .qr-panel"
 );
 const revealObserver = new IntersectionObserver((entries) => {
   entries.forEach((entry) => {
@@ -295,44 +295,79 @@ function showHeroText() {
   const driftAt = (y) => Math.min(Math.min(y, artEnd) * DRIFT, driftMax) - PULL * ramp((y - artEnd * 0.85) / PULL_SPAN);
   const titleEl = hero.querySelector("h1");
   let titleEnd = 0;   // 표지 제목 아래 끝(움직임 없을 때의 문서 위치)
+  // 부제부터는 첫 화면 아래(G px 더 아래)에 놓여 있다가, 화면 아래 3분의 1 지점까지 올라왔을 때 떠오릅니다.
+  // 그동안 제목은 부제 쪽으로 끌려 내려와 그 자리에서 만나고, 그다음부터는 둘이 함께 이전과 같이 움직입니다.
+  let G = 0, yos = 0, yMeet = 0;
+  const about = document.querySelector("#about");
+  const copyAt = (y) => (y < yMeet ? (driftAt(yos) + G) * (y / yMeet) : driftAt(y - G) + G);
+  const moreAt = (y) => (y < yMeet ? driftAt(yos) * (y / yMeet) : driftAt(y - G));
   const measure = () => {
     copyBlock.style.transform = moreBlock.style.transform = "";
+    moreBlock.style.paddingTop = "";
+    if (about) about.style.marginTop = "";
+    const sy = window.scrollY, vh = window.innerHeight;
     const lastEl = moreItems[moreItems.length - 1].getBoundingClientRect().bottom;
     driftMax = Math.max(60, (hero.getBoundingClientRect().bottom - lastEl - 40) * 0.8);
-    artEnd = document.querySelector(".hero-art").getBoundingClientRect().bottom + window.scrollY;
-    titleEnd = titleEl.getBoundingClientRect().bottom + window.scrollY;
+    artEnd = document.querySelector(".hero-art").getBoundingClientRect().bottom + sy;
+    titleEnd = titleEl.getBoundingClientRect().bottom + sy;
+    const subTop = moreItems[0].getBoundingClientRect().top + sy;
+    const stTop0 = about ? about.getBoundingClientRect().top + sy : 0;
+    // 이전 배치에서 부제 윗끝이 화면 아래 3분의 1 지점에 닿던 스크롤 위치
+    yos = 0;
+    while (yos < 20000 && subTop - yos + driftAt(yos) > vh * (2 / 3)) yos += 2;
+    // 첫 화면에서 부제가 보이지 않을 만큼 아래로
+    G = Math.max(0, Math.round(vh + 30 - subTop));
+    yMeet = Math.max(1, yos + G);
+    moreBlock.style.paddingTop = `${(parseFloat(getComputedStyle(moreBlock).paddingTop) || 0) + G}px`;
+    // 늘어난 만큼 서문도 정확히 G만큼 아래로(모든 타이밍이 G만큼 뒤로 밀림)
+    if (about) {
+      const stTop1 = about.getBoundingClientRect().top + window.scrollY;
+      const base = parseFloat(getComputedStyle(about).marginTop) || 0;
+      about.style.marginTop = `${(base + stTop0 + G - stTop1).toFixed(0)}px`;
+    }
   };
   measure();
   if (reduceMotion.matches) { revealMore(); return; }
 
   copyBlock.style.transition = moreBlock.style.transition = "opacity 1s cubic-bezier(.4,0,.2,1)";
   const LIFT = 140;   // 표지 글씨가 사라지며 위로 올라가는 거리(px)
-  let shown = false, faded = false, cur = 0, running = false, lastT = 0;
+  let shown = false, faded = false, curC = 0, curM = 0, running = false, lastT = 0;
   const frame = (now) => {
     const dt = Math.min(0.05, (now - (lastT || now)) / 1000);
     lastT = now;
     const y = window.scrollY;
-    if (!shown && y > artEnd * 0.5) { shown = true; revealMore(); }
+    if (!shown && y >= yMeet) { shown = true; revealMore(); }
     // 표지 제목이 화면 위로 다 가려지면, 표지 글씨 전체가 1초 동안 위로 올라가며 사라집니다.
     // 스크롤을 되돌려 제목 자리가 다시 보이면 내려오며 나타납니다.
-    const titleBottom = titleEnd - y + driftAt(y);
+    const titleBottom = titleEnd - y + copyAt(y);
     const gone = faded ? titleBottom < 40 : titleBottom < 0;
     if (gone !== faded) {
       faded = coverGone = gone;
       copyBlock.style.opacity = moreBlock.style.opacity = gone ? "0" : "";
       window.dispatchEvent(new Event("covergone"));
     }
-    const target = driftAt(y) - (faded ? LIFT : 0);
+    const tC = copyAt(y) - (faded ? LIFT : 0);
+    const tM = moreAt(y) - (faded ? LIFT : 0);
     // 목표 위치로 부드럽게 다가갑니다(약 0.5초에 걸쳐 따라붙음). 사라질 때는 조금 더 빠르게.
-    cur += (target - cur) * (1 - Math.exp(-dt * (faded ? 7 : 5)));
-    if (Math.abs(target - cur) < 0.2) cur = target;
-    copyBlock.style.transform = moreBlock.style.transform = cur ? `translate3d(0,${cur.toFixed(2)}px,0)` : "";
-    if (cur !== target) requestAnimationFrame(frame);
+    const k = 1 - Math.exp(-dt * (faded ? 7 : 5));
+    curC += (tC - curC) * k;
+    curM += (tM - curM) * k;
+    if (Math.abs(tC - curC) < 0.2) curC = tC;
+    if (Math.abs(tM - curM) < 0.2) curM = tM;
+    copyBlock.style.transform = curC ? `translate3d(0,${curC.toFixed(2)}px,0)` : "";
+    moreBlock.style.transform = curM ? `translate3d(0,${curM.toFixed(2)}px,0)` : "";
+    if (curC !== tC || curM !== tM) requestAnimationFrame(frame);
     else { running = false; lastT = 0; }
   };
   const kick = () => { if (!running) { running = true; requestAnimationFrame(frame); } };
   window.addEventListener("scroll", kick, { passive: true });
-  window.addEventListener("resize", () => { measure(); kick(); });
+  // 폰 주소창이 나타나고 사라질 때(높이만 바뀔 때)는 다시 재지 않아 글씨가 튀지 않게 합니다.
+  let lastW = window.innerWidth;
+  window.addEventListener("resize", () => {
+    if (window.innerWidth === lastW) return;
+    lastW = window.innerWidth;
+    measure(); kick();
+  });
   kick();
 }
 
