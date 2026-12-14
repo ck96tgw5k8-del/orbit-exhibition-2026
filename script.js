@@ -228,6 +228,15 @@ const hero = document.querySelector(".hero");
 const bleedCanvas = document.querySelector("#hero-bleed");
 const heroCaption = document.querySelector("#hero-caption");
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+// 스크롤에 묶인 움직임을 브라우저가 화면 스크롤과 같은 박자로 직접 그리게 할 수 있는지(Safari 26+, Chrome 115+).
+// 되면 CSS 스크롤 애니메이션으로, 안 되면 예전처럼 스크립트로 움직입니다. 스크립트로 움직이면 빠르게 스크롤할 때
+// 위치 계산이 화면보다 한 박자 늦어 글씨가 떨려 보일 수 있습니다.
+const scrollAnim = typeof CSS !== "undefined" && CSS.supports("animation-timeline: scroll()") && CSS.supports("animation-range: 0px 100px");
+function setScrollAnimCss(id, css) {
+  let el = document.getElementById(id);
+  if (!el) { el = document.createElement("style"); el.id = id; document.head.appendChild(el); }
+  el.textContent = css;
+}
 // 폰: 표지 제목이 화면 위로 가려지면 true. 이때 표지 글씨는 위로 올라가며 사라지고 서문 제목이 나타납니다.
 let coverGone = false;
 
@@ -328,6 +337,8 @@ function showHeroText() {
   const measure = () => {
     copyBlock.style.transform = moreBlock.style.transform = "";
     if (info) info.style.transform = "";
+    // CSS 스크롤 애니메이션이 걸려 있으면 잠시 끄고 잽니다.
+    [copyBlock, moreBlock, info].forEach((el) => { if (el) el.style.animation = "none"; });
     moreBlock.style.paddingTop = "";
     if (about) about.style.marginTop = "";
     const sy = window.scrollY, vh = window.innerHeight;
@@ -375,6 +386,9 @@ function showHeroText() {
       // 정보가 G2만큼 늦게 합쳐지므로 서문도 G2만큼 더 내려, 버튼과 서문 사이 간격은 그대로 둡니다.
       about.style.marginTop = `${(base + stTop0 + G + G2 - stTop1).toFixed(0)}px`;
     }
+    [copyBlock, moreBlock, info].forEach((el) => { if (el) el.style.animation = ""; });
+    if (typeof buildHeroAnim === "function") buildHeroAnim();
+    window.dispatchEvent(new Event("herolayout"));
   };
   measure();
   if (reduceMotion.matches) { revealMore(); return; }
@@ -387,6 +401,32 @@ function showHeroText() {
   let lastStart = -10;
   const HIDE_BACK = 90;   // 나타난 자리보다 이만큼 더 위로 되돌아가면 사라짐
   let faded = false, curC = 0, curM = 0, curI = 0, curO = 1, running = false, lastT = 0;
+  // CSS 스크롤 애니메이션: 위 움직임(따라 내려옴·끌려 내려옴·위로 흐려짐)을 스크롤 위치별로 미리 계산해 키프레임으로 넘깁니다.
+  var buildHeroAnim = () => {
+    if (!scrollAnim) return;
+    const vh = window.innerHeight;
+    let end = yMeet2 + 200;
+    while (end < 20000 && ease((FADE_FROM - (titleEnd - end + copyAt(end))) / FADE_SPAN) < 1) end += 20;
+    end += 40;
+    const STEP = 8, kc = [], km = [], ki = [];
+    end = Math.ceil(end / STEP) * STEP;   // 마지막 키프레임(100%)이 꼭 들어가도록
+    for (let y = 0; y <= end; y += STEP) {
+      const pct = ((y / end) * 100).toFixed(3);
+      const f = ease((FADE_FROM - (titleEnd - y + copyAt(y))) / FADE_SPAN);
+      const op = (1 - f).toFixed(3);
+      const c = copyAt(y) - LIFT * f, m = moreAt(y) - LIFT * f, i = infoAt(y) - LIFT * f;
+      kc.push(`${pct}%{transform:translate3d(0,${c.toFixed(1)}px,0);opacity:${op}}`);
+      km.push(`${pct}%{transform:translate3d(0,${m.toFixed(1)}px,0);opacity:${op}}`);
+      ki.push(`${pct}%{transform:translate3d(0,${(i - m).toFixed(1)}px,0)}`);
+    }
+    const run = (name) => `animation:${name} linear both;animation-timeline:scroll(root block);animation-range:0px ${end}px;`;
+    setScrollAnimCss("hero-scroll-anim", `@keyframes hero-copy-k{${kc.join("")}}@keyframes hero-more-k{${km.join("")}}@keyframes hero-info-k{${ki.join("")}}`
+      + `@media (max-width:780px){.hero-copy{${run("hero-copy-k")}}.hero-more{${run("hero-more-k")}}.hero-info{${run("hero-info-k")}}}`);
+    copyBlock.style.transform = moreBlock.style.transform = copyBlock.style.opacity = moreBlock.style.opacity = "";
+    if (info) info.style.transform = "";
+    void vh;
+  };
+  buildHeroAnim();
   const frame = (now) => {
     const dt = Math.min(0.05, (now - (lastT || now)) / 1000);
     lastT = now;
@@ -418,6 +458,7 @@ function showHeroText() {
     const tM = moreAt(y) - LIFT * f;
     const tI = infoAt(y) - LIFT * f;
     const tO = 1 - f;
+    if (scrollAnim) { running = false; lastT = 0; return; }   // 움직임은 CSS가 맡습니다
     // 목표 위치로 부드럽게 다가갑니다(물에 뜬 듯 살짝만 뒤따름).
     const k = 1 - Math.exp(-dt * 6);
     curC += (tC - curC) * k;
@@ -1129,7 +1170,25 @@ if (statementWash) {
       else { running = false; lastT = 0; }
     };
     const kick = () => { if (!running) { running = true; requestAnimationFrame(frame); } };
-    window.addEventListener("scroll", kick, { passive: true });
-    kick();
+    if (scrollAnim) {
+      // CSS 스크롤 애니메이션: 시작점(본문 3분의 2가 160px 선에 닿는 스크롤 위치)부터 340px 동안
+      const build = () => {
+        stCopy.style.opacity = stCopy.style.translate = "";
+        // 움직임(transform)에 흔들리지 않는 문서상 위치로 잽니다.
+        let top = 0;
+        for (let el = stBody; el; el = el.offsetParent) top += el.offsetTop;
+        const start = Math.max(0, Math.round(top + stBody.offsetHeight * (2 / 3) - FADE_FROM));
+        setScrollAnimCss("statement-scroll-anim", `@keyframes st-out-k{from{opacity:1;translate:0 0}to{opacity:0;translate:0 ${-LIFT}px}}`
+          + `@media (max-width:780px){#about .statement-copy{animation:st-out-k cubic-bezier(.45,0,.55,1) both;animation-timeline:scroll(root block);animation-range:${start}px ${start + FADE_SPAN}px;}}`);
+      };
+      build();
+      window.addEventListener("herolayout", build);
+      window.addEventListener("load", build);
+      let lastW = window.innerWidth;
+      window.addEventListener("resize", () => { if (window.innerWidth !== lastW) { lastW = window.innerWidth; build(); } });
+    } else {
+      window.addEventListener("scroll", kick, { passive: true });
+      kick();
+    }
   }
 }
