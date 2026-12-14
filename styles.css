@@ -539,12 +539,13 @@ dialog:not(.has-many) .ring-nav, dialog:not(.has-many) .ring-dots { display: non
   .topbar { position: absolute; left: 0; right: 0; top: 0; text-shadow: 0 0 8px var(--paper), 0 0 3px var(--paper); }
   .brand-mark { background: rgb(244 241 232 / .7); }
   /* 표지 = 그림 + 한 화면 높이. 그림이 스크롤로 다 가려질 때까지 서문은 화면에 들어오지 않습니다. */
-  .hero { min-height: calc(max(280px, (100svh - 236px) * .9) + 108svh + 31px); display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; }
+  .hero { min-height: calc(max(280px, (100svh - 236px) * .9) + 108svh + 87px); display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; }
   /* 첫 화면: 그림 + "제3회 오르빛 회원전"까지 한 화면에 꼭 맞게 */
   .hero-art { order: -1; width: 100%; aspect-ratio: auto; height: max(280px, calc((100svh - 236px) * .9)); max-height: none; }
   /* 글씨는 왼쪽 정렬, 그림 아래 번진 가장자리에 한 줄쯤 올라가 걸칩니다. */
   .hero-copy, .hero-more { align-self: stretch; }
-  .hero-copy { padding: 0 20px; margin-top: -24px; }
+  /* 제목 묶음은 그림 아래끝에서 두 줄쯤(56px) 내려온 자리에서 시작합니다. */
+  .hero-copy { padding: 0 20px; margin-top: 32px; }
   /* 부제부터는 제목 바로 아래에 붙여 놓고, 남은 아래 자리는 스크롤할 때 글씨가 내려올 공간으로 씁니다. */
   .hero-more { flex: 1; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; padding: 62px 20px 0; }
   .hero-eyebrow { margin-bottom: 14px; }
