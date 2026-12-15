@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#efe9df">
-  <title>복도를 걷다 | 제3회 오르빛회원전 「색을 담다」</title>
-  <meta name="description" content="스크롤하면 갤러리 복도를 따라 걸으며 오르빛 회원전 작품을 만납니다.">
+  <title>전시 둘러보기 | 제3회 오르빛회원전 「색을 담다」</title>
+  <meta name="description" content="전시실 전체를 한눈에 보고, 원하는 작품부터 벽을 따라 둘러봅니다.">
   <link rel="canonical" href="https://ck96tgw5k8-del.github.io/orbit-exhibition-2026/corridor/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="오르빛 회원전">
   <meta property="og:url" content="https://ck96tgw5k8-del.github.io/orbit-exhibition-2026/corridor/">
-  <meta property="og:title" content="복도를 걷다 · 제3회 오르빛회원전 「색을 담다」">
-  <meta property="og:description" content="스크롤하면 갤러리 복도를 따라 걸으며 다섯 작가의 작품을 만납니다. 2026. 12. 22.(화) - 12. 27.(일) · 금강문화관 세종보 갤러리">
+  <meta property="og:title" content="전시 둘러보기 · 제3회 오르빛회원전 「색을 담다」">
+  <meta property="og:description" content="전시실 전체를 한눈에 보고, 원하는 작품부터 둘러봅니다. 2026. 12. 22.(화) - 12. 27.(일) · 금강문화관 세종보 갤러리">
   <meta property="og:image" content="https://ck96tgw5k8-del.github.io/orbit-exhibition-2026/assets/og-image.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="corridor.css?v=4">
+  <link rel="stylesheet" href="gallery.css?v=1">
 </head>
 <body>
   <header class="bar">
@@ -29,34 +29,35 @@
       <span class="brand-mark" aria-hidden="true"></span>
       <span>오르빛 회원전</span>
     </a>
-    <a class="bar-link" href="../#info">전시 안내</a>
+    <span class="bar-links">
+      <button class="bar-link" id="to-overview" type="button" hidden>전체 보기</button>
+      <a class="bar-link" href="../#info">전시 안내</a>
+    </span>
   </header>
 
-  <!-- 복도: 화면에 고정된 3D 공간. 스크롤한 만큼 앞으로 걸어갑니다 (corridor.js). -->
-  <div class="stage" id="stage">
-    <div class="world" id="world" aria-hidden="false"></div>
-  </div>
+  <!-- 1. 전시실 전체: 위에서 비스듬히 내려다본 직사각형 전시실 (gallery.js 「전시실 전체」) -->
+  <main class="overview" id="overview">
+    <div class="ov-head">
+      <p class="ov-eyebrow">Exhibition 2026</p>
+      <h1>제3회 오르빛 회원전 <span>「색을 담다」</span></h1>
+    </div>
+    <div class="room-stage" id="room-stage">
+      <div class="room-zoom" id="room-zoom">
+        <div class="room" id="room"></div>
+      </div>
+    </div>
+    <p class="ov-hint">가운데를 누르면 처음부터, 작품을 누르면 그 작품부터 둘러봐요</p>
+  </main>
 
-  <!-- 옆으로 밀었을 때 보이는 정면 벽 (corridor.js 「정면 벽 화면」) -->
-  <div class="wall-view" id="wall-view">
-    <div class="wall-track" id="wall-track"></div>
-  </div>
-
-  <!-- 걸어온 만큼 채워지는 길 표시. 점을 누르면 그 작품 앞으로 갑니다. -->
-  <nav class="rail" id="rail" aria-label="작품 위치">
-    <span class="rail-line" aria-hidden="true"><span class="rail-fill" id="rail-fill"></span></span>
-  </nav>
-
-  <p class="hint" id="hint">스크롤하면 복도를 따라 걸어 들어가요 <span aria-hidden="true">↓</span></p>
-  <p class="near" id="near" aria-live="polite"></p>
-  <p class="swipe-hint" id="swipe-hint" aria-hidden="true"><span>‹</span> 옆으로 밀면 벽의 그림을 정면으로 봐요 <span>›</span></p>
-
-  <!-- 컴퓨터에서는 버튼이나 ←/→ 키로 고개를 돌립니다(폰은 옆으로 밀기). -->
-  <button class="turn turn-left" type="button" data-dir="-1" aria-pressed="false" aria-label="왼쪽 벽 보기">‹</button>
-  <button class="turn turn-right" type="button" data-dir="1" aria-pressed="false" aria-label="오른쪽 벽 보기">›</button>
-
-  <!-- 스크롤 길이만 만드는 빈 칸 -->
-  <div class="track" id="track" aria-hidden="true"></div>
+  <!-- 2. 관람: 벽을 따라 옆으로 넘기며 한 점씩 (gallery.js 「관람」) -->
+  <section class="tour" id="tour" aria-label="작품 관람" hidden>
+    <div class="tour-track" id="tour-track"></div>
+    <div class="tour-nav">
+      <button class="tour-arrow" id="tour-prev" type="button" aria-label="이전">‹</button>
+      <p class="tour-count" id="tour-count" aria-live="polite"></p>
+      <button class="tour-arrow" id="tour-next" type="button" aria-label="다음">›</button>
+    </div>
+  </section>
 
   <dialog class="viewer" id="viewer" aria-label="작품 크게 보기">
     <button class="viewer-close" type="button" aria-label="닫기">×</button>
@@ -73,6 +74,6 @@
 
   <noscript><p class="noscript">이 페이지는 자바스크립트가 필요해요. <a href="../">전시 사이트</a>에서 작품을 볼 수 있어요.</p></noscript>
   <script src="../data.js?v=1"></script>
-  <script src="corridor.js?v=4"></script>
+  <script src="gallery.js?v=1"></script>
 </body>
 </html>
