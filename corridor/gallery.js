@@ -17,14 +17,16 @@ const WALLS = [
   { no: "IV", theme: "결실", note: "햇살 아래 익어가는 열매", titles: ["햇살의 흔적", "달콤한 계절", "풍요를 꿈꾸며"] }
 ];
 // 실측 기준(cm): 화면의 벽 띠(천장 아래 ~ 마루 위)가 벽 높이 3m가 되도록 1cm당 px(k)를 정합니다.
-const ROOM_CM = 600; // 벽 길이. 네 벽이 같아 6m × 6m 정사각형 방
+const MIN_ROOM_CM = 600; // 벽 길이 최소값. 작품이 늘면 가장 붐비는 벽에 맞춰 방이 커집니다(네 벽이 같은 정사각형)
+const HANG_SCALE = 1.4; // 작품을 실제 크기의 1.4배로 겁니다(화면에서 보기 좋게)
+const GAP_CM = 70; // 이웃한 작품(명제표 포함) 사이 최소 간격
+const CORNER_CM = 90; // 모서리에서 첫 작품까지 최소 여백
 const WALL_CM = 300; // 벽 높이
 const EYE_CM = 160; // 눈높이
 const VIEW_CM = 250; // 작품에서 물러서서 보는 거리
 const HANG_CM = 150; // 작품 한가운데 높이(미술관 기준)
 const DADO_CM = 75; // 판벽 높이
-const WORK_CM = 160; // 작품 하나가 차지하는 벽 폭(빛 웅덩이, 명제표 포함)
-const SEGS = 8; // 벽 한 면을 나눈 칸 수(75cm씩). 비스듬한 큰 면은 크롬에서 모서리 쪽이 잘려 그려져 잘게 나눕니다
+const SEG_CM = 75; // 벽 한 칸 폭. 비스듬한 큰 면은 크롬에서 모서리 쪽이 잘려 그려져 잘게 나눕니다
 
 const STATEMENT_TITLE = ["계절의 빛을", "그림에 담다."];
 const STATEMENT = [
@@ -54,17 +56,45 @@ function el(tag, cls, html) {
   return node;
 }
 
+// 작품 실제 크기: "65.1 × 53.0cm" → 가로 65.1cm. 크기가 없으면 20호(72.7cm)로 둡니다.
+function realSize(work) {
+  const m = /([\d.]+)\s*[×x]\s*([\d.]+)/.exec(work.size || "");
+  return m ? { w: +m[1], h: +m[2] } : { w: 72.7, h: 53 };
+}
+// 벽에서 작품 하나가 차지하는 폭(cm): 걸린 그림 + 액자·안틀 양쪽 + 오른쪽 명제표
+const boxWidth = (work) => realSize(work).w * HANG_SCALE + 24 + 30;
+
+// 네 벽에 이름이 없는 새 작품은 작품이 가장 적은 벽 끝에 붙입니다.
+const wallWorks = WALLS.map((wall) => wall.titles.map((t) => byTitle.get(t)).filter(Boolean));
+const placed = new Set(wallWorks.flat());
+allWorks.filter((w) => !placed.has(w)).forEach((w) => {
+  const s = wallWorks.reduce((best, list, i) => (list.length < wallWorks[best].length ? i : best), 0);
+  wallWorks[s].push(w);
+});
+
+// 방 크기: 가장 붐비는 벽이 들어가도록
+const ROOM_CM = Math.max(
+  MIN_ROOM_CM,
+  ...wallWorks.map((list) => list.reduce((sum, w) => sum + boxWidth(w), 0) + GAP_CM * (list.length - 1) + CORNER_CM * 2)
+);
+const SEGS = Math.ceil(ROOM_CM / SEG_CM);
+
 // 벽 방향: 바닥을 위에서 본 x(오른쪽), z(보는 사람 쪽). 벽 s는 d 방향으로 뻗고 n 쪽(방 안)을 봅니다.
 const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 const NORMS = [[0, 1], [-1, 0], [0, -1], [1, 0]];
 const ORIGINS = [[0, 0], [ROOM_CM, 0], [ROOM_CM, ROOM_CM], [0, ROOM_CM]]; // cm
 
-// 멈춰 서는 자리: 작품마다 하나(벽 왼쪽 끝에서 cm).
+// 멈춰 서는 자리: 작품마다 하나(벽 왼쪽 끝에서 cm). 남는 벽은 작품 사이와 양끝에 고르게 나눕니다.
 const stops = [];
-WALLS.forEach((wall, s) => {
-  const list = wall.titles.map((t) => byTitle.get(t)).filter(Boolean);
-  const spots = list.length === 3 ? [140, 300, 460] : list.length === 2 ? [205, 395] : [300];
-  list.forEach((work, k) => stops.push({ s, k, at: spots[k], work, count: list.length }));
+wallWorks.forEach((list, s) => {
+  const used = list.reduce((sum, w) => sum + boxWidth(w), 0);
+  const space = (ROOM_CM - used) / (list.length + 1);
+  let x = space;
+  list.forEach((work, k) => {
+    const bw = boxWidth(work);
+    stops.push({ s, k, at: x + bw / 2, box: bw, work, count: list.length });
+    x += bw + space;
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -72,11 +102,6 @@ WALLS.forEach((wall, s) => {
 // ---------------------------------------------------------------------------
 const things = []; // { el, s, a0, a1, off } a0~a1: 벽을 따라 차지하는 구간(cm), off: 벽에서 띄운 거리(px)
 
-// 작품 실제 크기: "65.1 × 53.0cm" → 가로 65.1cm. 크기가 없으면 20호(72.7cm)로 둡니다.
-function realSize(work) {
-  const m = /([\d.]+)\s*[×x]\s*([\d.]+)/.exec(work.size || "");
-  return m ? { w: +m[1], h: +m[2] } : { w: 72.7, h: 53 };
-}
 
 for (let s = 0; s < 4; s++) {
   const step = ROOM_CM / SEGS;
@@ -120,7 +145,7 @@ stops.forEach((stop, i) => {
   });
   world.append(node);
   stop.el = node;
-  things.push({ el: node, s: stop.s, a0: stop.at - WORK_CM / 2, a1: stop.at + WORK_CM / 2, off: 2, work: true, stop });
+  things.push({ el: node, s: stop.s, a0: stop.at - stop.box / 2 - 20, a1: stop.at + stop.box / 2 + 20, off: 2, work: true, stop });
 });
 
 // 바닥, 벽 윗면(두께), 가운데 벤치: 위에서 내려다볼 때 보이는 것들
@@ -191,12 +216,15 @@ function measure() {
     }
     if (t.stop) {
       // 작품 한가운데를 바닥에서 150cm에, 실제 크기로
-      const rw = t.stop.real.w;
+      const rw = t.stop.real.w * HANG_SCALE;
       const cy = wallH - k * HANG_CM;
       const piece = t.el.querySelector(".piece");
       piece.style.top = cy + "px";
       t.el.querySelector("img").style.width = rw * k + "px";
-      t.el.querySelector(".pool").style.top = cy + "px";
+      const pool = t.el.querySelector(".pool");
+      pool.style.top = cy + "px";
+      pool.style.width = k * (rw + 90) + "px"; // 빛 웅덩이는 그림보다 사방 45cm쯤 넓게
+      pool.style.height = k * (t.stop.real.h * HANG_SCALE + 80) + "px";
     }
     t.ends = [[x, z], [x + dx * w, z + dz * w]];
     t.n = NORMS[t.s];
