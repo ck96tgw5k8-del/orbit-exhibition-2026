@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // 전시 둘러보기: 네 벽으로 둘러싸인 고전 미술관
-// 처음에는 전시장을 위에서 내려다본 평면도와 서문이 뜨고, 가운데 '입장하기'를 누르면
-// 첫 벽 앞 눈높이로 내려갑니다. 작품은 주제에 따라 네 벽에 나뉘어 걸려 있고,
+// 처음에는 실제 전시실을 위에서 비스듬히 내려다보고, 스크롤을 내리면 첫 벽 앞 눈높이로
+// 내려가 들어가며, 올리면 다시 위로 빠져나옵니다. 작품은 주제에 따라 네 벽에 나뉘어 걸려 있고,
 // 한 벽을 다 보면 모서리에서 오른쪽으로 90도 돌아 다음 벽을 봅니다.
 // 벽과 작품은 CSS 3D로 방 안에 세워 두고, 카메라(보는 사람)만 옮깁니다.
 // 작품 목록은 ../data.js 의 artists 입니다.
@@ -16,7 +16,17 @@ const WALLS = [
   { no: "III", theme: "가을과 겨울", note: "물드는 가을, 눈 덮인 겨울", titles: ["가을 「단영 丹影」", "겨울 「설야 雪野」"] },
   { no: "IV", theme: "결실", note: "햇살 아래 익어가는 열매", titles: ["햇살의 흔적", "달콤한 계절", "풍요를 꿈꾸며"] }
 ];
-const WALL_LEN = 3; // 벽 길이(칸 수). 네 벽이 같아 정사각형 방이 됩니다.
+// 실측 기준(cm): 화면의 벽 띠(천장 아래 ~ 마루 위)가 벽 높이 3m가 되도록 1cm당 px(k)를 정합니다.
+const MIN_ROOM_CM = 600; // 벽 길이 최소값. 작품이 늘면 가장 붐비는 벽에 맞춰 방이 커집니다(네 벽이 같은 정사각형)
+const HANG_SCALE = 1.4; // 작품을 실제 크기의 1.4배로 겁니다(화면에서 보기 좋게)
+const GAP_CM = 70; // 이웃한 작품(명제표 포함) 사이 최소 간격
+const CORNER_CM = 90; // 모서리에서 첫 작품까지 최소 여백
+const WALL_CM = 300; // 벽 높이
+const EYE_CM = 160; // 눈높이
+const VIEW_CM = 250; // 작품에서 물러서서 보는 거리
+const HANG_CM = 150; // 작품 한가운데 높이(미술관 기준)
+const DADO_CM = 75; // 판벽 높이
+const SEG_CM = 75; // 벽 한 칸 폭. 비스듬한 큰 면은 크롬에서 모서리 쪽이 잘려 그려져 잘게 나눕니다
 
 const STATEMENT_TITLE = ["계절의 빛을", "그림에 담다."];
 const STATEMENT = [
@@ -26,8 +36,7 @@ const STATEMENT = [
 
 const stage = document.getElementById("stage");
 const world = document.getElementById("world");
-const entry = document.getElementById("entry");
-const plan = document.getElementById("plan");
+const intro = document.getElementById("intro");
 const countEl = document.getElementById("count");
 const prevBtn = document.getElementById("prev");
 const nextBtn = document.getElementById("next");
@@ -47,42 +56,74 @@ function el(tag, cls, html) {
   return node;
 }
 
+// 작품 실제 크기: "65.1 × 53.0cm" → 가로 65.1cm. 크기가 없으면 20호(72.7cm)로 둡니다.
+function realSize(work) {
+  const m = /([\d.]+)\s*[×x]\s*([\d.]+)/.exec(work.size || "");
+  return m ? { w: +m[1], h: +m[2] } : { w: 72.7, h: 53 };
+}
+// 벽에서 작품 하나가 차지하는 폭(cm): 걸린 그림 + 액자·안틀 양쪽 + 오른쪽 명제표
+const boxWidth = (work) => realSize(work).w * HANG_SCALE + 24 + 30;
+
+// 네 벽에 이름이 없는 새 작품은 작품이 가장 적은 벽 끝에 붙입니다.
+const wallWorks = WALLS.map((wall) => wall.titles.map((t) => byTitle.get(t)).filter(Boolean));
+const placed = new Set(wallWorks.flat());
+allWorks.filter((w) => !placed.has(w)).forEach((w) => {
+  const s = wallWorks.reduce((best, list, i) => (list.length < wallWorks[best].length ? i : best), 0);
+  wallWorks[s].push(w);
+});
+
+// 방 크기: 가장 붐비는 벽이 들어가도록
+const ROOM_CM = Math.max(
+  MIN_ROOM_CM,
+  ...wallWorks.map((list) => list.reduce((sum, w) => sum + boxWidth(w), 0) + GAP_CM * (list.length - 1) + CORNER_CM * 2)
+);
+const SEGS = Math.ceil(ROOM_CM / SEG_CM);
+
 // 벽 방향: 바닥을 위에서 본 x(오른쪽), z(보는 사람 쪽). 벽 s는 d 방향으로 뻗고 n 쪽(방 안)을 봅니다.
 const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 const NORMS = [[0, 1], [-1, 0], [0, -1], [1, 0]];
-const ORIGINS = [[0, 0], [WALL_LEN, 0], [WALL_LEN, WALL_LEN], [0, WALL_LEN]]; // 칸 단위
+const ORIGINS = [[0, 0], [ROOM_CM, 0], [ROOM_CM, ROOM_CM], [0, ROOM_CM]]; // cm
 
-// 멈춰 서는 자리: 작품마다 하나. 두 점 벽은 칸 사이를 넓혀 겁니다.
+// 멈춰 서는 자리: 작품마다 하나(벽 왼쪽 끝에서 cm). 남는 벽은 작품 사이와 양끝에 고르게 나눕니다.
 const stops = [];
-WALLS.forEach((wall, s) => {
-  const list = wall.titles.map((t) => byTitle.get(t)).filter(Boolean);
-  const spots = list.length === 3 ? [0.5, 1.5, 2.5] : list.length === 2 ? [0.85, 2.15] : [1.5];
-  list.forEach((work, k) => stops.push({ s, k, at: spots[k], work, count: list.length }));
+wallWorks.forEach((list, s) => {
+  const used = list.reduce((sum, w) => sum + boxWidth(w), 0);
+  const space = (ROOM_CM - used) / (list.length + 1);
+  let x = space;
+  list.forEach((work, k) => {
+    const bw = boxWidth(work);
+    stops.push({ s, k, at: x + bw / 2, box: bw, work, count: list.length });
+    x += bw + space;
+  });
 });
 
 // ---------------------------------------------------------------------------
 // 방 짓기: 벽 칸, 벽 제목, 작품
 // ---------------------------------------------------------------------------
-const things = []; // { el, s, a0, a1, off } a0~a1: 벽을 따라 차지하는 구간(칸 단위)
+const things = []; // { el, s, a0, a1, off } a0~a1: 벽을 따라 차지하는 구간(cm), off: 벽에서 띄운 거리(px)
+
 
 for (let s = 0; s < 4; s++) {
-  for (let k = 0; k < WALL_LEN; k++) {
-    const seg = el("div", "seg" + (k === 0 ? " corner-l" : "") + (k === WALL_LEN - 1 ? " corner-r" : ""));
+  const step = ROOM_CM / SEGS;
+  for (let k = 0; k < SEGS; k++) {
+    const seg = el("div", "seg" + (k === 0 ? " corner-l" : "") + (k === SEGS - 1 ? " corner-r" : ""));
     seg.setAttribute("aria-hidden", "true");
     world.append(seg);
-    things.push({ el: seg, s, a0: k, a1: k + 1, off: 0, seg: true });
+    things.push({ el: seg, s, a0: k * step, a1: (k + 1) * step, off: 0, seg: true });
   }
   const title = el("div", "wall-title", `<small>${WALLS[s].no}</small><b>${WALLS[s].theme}</b>`);
   title.setAttribute("aria-hidden", "true");
   world.append(title);
-  things.push({ el: title, s, a0: 1, a1: 2, off: 1, title: true });
+  things.push({ el: title, s, a0: ROOM_CM / 2 - 100, a1: ROOM_CM / 2 + 100, off: 1, title: true });
 }
 
 stops.forEach((stop, i) => {
   const { work } = stop;
   const node = el("section", "work");
   const size = [work.size, work.medium].filter(Boolean).join(" · ");
+  stop.real = realSize(work);
   node.innerHTML = `
+    <i class="pool"></i>
     <div class="piece">
       <button class="art" type="button" aria-label="${work.artist}, ${work.title} 크게 보기">
         <span class="frame"><img src="${ASSET_ROOT}${work.src}" alt="${work.artist}의 ${work.title}" decoding="async"></span>
@@ -96,111 +137,190 @@ stops.forEach((stop, i) => {
     </div>`;
   node.querySelector(".art").addEventListener("click", () => {
     if (swiped) return;
-    // 가운데가 아닌 작품을 누르면 그 앞으로, 가운데 작품을 누르면 크게 봅니다.
-    if (current !== i) goTo(i);
+    // 위에서 보다가 누르면 그 작품 앞으로 내려가고,
+    // 안에서는 가운데가 아닌 작품을 누르면 그 앞으로, 가운데 작품을 누르면 크게 봅니다.
+    if (depth < 0.98) { goTo(i, 0); glideDepth(1, 1300); }
+    else if (current !== i) goTo(i);
     else openViewer(work, node.querySelector("img"));
   });
   world.append(node);
   stop.el = node;
-  things.push({ el: node, s: stop.s, a0: stop.at - 0.5, a1: stop.at + 0.5, off: 2, work: true });
+  things.push({ el: node, s: stop.s, a0: stop.at - stop.box / 2 - 20, a1: stop.at + stop.box / 2 + 20, off: 2, work: true, stop });
 });
 
-// ---------------------------------------------------------------------------
-// 위에서 내려다본 평면도
-// ---------------------------------------------------------------------------
-function buildPlan() {
-  const room = plan.querySelector(".plan-room");
-  WALLS.forEach((wall, s) => {
-    const label = el("button", `plan-wall w${s}`, `<small>${wall.no}</small><b>${wall.theme}</b><span>${wall.note}</span>`);
-    label.type = "button";
-    label.addEventListener("click", () => enter(stops.findIndex((st) => st.s === s)));
-    room.append(label);
-  });
-  stops.forEach((stop, i) => {
-    // 벽 위 작품 자리: 금빛 막대와 번호. 누르면 그 작품 앞으로 들어갑니다.
-    const mark = el("button", `plan-art w${stop.s}`, `<i></i><span>${i + 1}</span>`);
-    mark.type = "button";
-    mark.style.setProperty("--at", (stop.at / WALL_LEN) * 100 + "%");
-    mark.setAttribute("aria-label", `${stop.work.artist}, ${stop.work.title}부터 보기`);
-    mark.addEventListener("click", () => enter(i));
-    room.append(mark);
-  });
-  plan.querySelector(".plan-text").innerHTML = `
-    <small>Exhibition Statement</small>
-    <h1>${STATEMENT_TITLE.join("<br>")}</h1>
-    ${STATEMENT.map((p) => `<p>${p.join("<br>")}</p>`).join("")}
-    <button class="enter" type="button">입장하기</button>
-    <em>네 벽을 오른쪽으로 돌며 아홉 점을 봅니다</em>`;
-  plan.querySelector(".enter").addEventListener("click", () => enter(0));
-}
-buildPlan();
+// 바닥, 벽 윗면(두께), 가운데 벤치: 위에서 내려다볼 때 보이는 것들
+const floor3d = el("div", "floor3d");
+const bench3d = el("div", "bench3d");
+floor3d.setAttribute("aria-hidden", "true");
+bench3d.setAttribute("aria-hidden", "true");
+world.prepend(floor3d, bench3d);
+const caps = [0, 1, 2, 3].map((s) => {
+  const cap = el("div", "cap");
+  cap.setAttribute("aria-hidden", "true");
+  world.append(cap);
+  return cap;
+});
+
+intro.innerHTML = `
+  <small>Exhibition Statement</small>
+  <h1>${STATEMENT_TITLE.join("<br>")}</h1>
+  ${STATEMENT.map((p) => `<p>${p.join("<br>")}</p>`).join("")}`;
 
 // ---------------------------------------------------------------------------
-// 카메라: 칸 너비(pw)와 거리(1.5칸)로 방 안에 서서 작품을 정면으로 봅니다.
+// 카메라: 눈높이 160cm, 작품에서 2.5m 물러나 정면으로 봅니다.
+// 들어가기 전에는 방 바깥 위에서 비스듬히 내려다봅니다. depth(0~1)가 그 사이를 잇습니다.
 // ---------------------------------------------------------------------------
 let geo = null;
-let cam = { x: 0, z: 0, yaw: 0 };
+let cam = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }; // 눈높이에서 보는 자리(작품 사이를 오갈 때 움직임)
+let view = cam; // 실제로 그리는 카메라 = 위 ↔ 눈높이를 depth로 섞은 것
 let current = 0;
+let depth = 0; // 0: 위에서 내려다봄, 1: 눈높이로 들어옴
 let anim = 0;
 
 function measure() {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const pw = vw <= 700 ? vw * 0.8 : Math.min(vw * 0.8, 640);
   const ceilB = document.querySelector(".ceiling").getBoundingClientRect().bottom;
   const floorT = document.querySelector(".floor").getBoundingClientRect().top;
   const wallH = floorT - ceilB;
-  const eyeY = ceilB + wallH * 0.42;
-  const P = pw * 1.5;
-  geo = { vw, vh, pw, P, wallH, eyeY, top: ceilB - eyeY };
+  const k = wallH / WALL_CM; // 1cm = k px (보는 거리에서)
+  const P = k * VIEW_CM;
+  const eyeY = floorT - k * EYE_CM;
+  const top = ceilB - eyeY;
+  const floorY = top + wallH;
+  geo = { vw, vh, k, P, wallH, eyeY, top, floorY };
   stage.style.perspective = P + "px";
   stage.style.perspectiveOrigin = `50% ${eyeY}px`;
   world.style.top = eyeY + "px";
-  document.documentElement.style.setProperty("--pw", pw + "px");
-  document.documentElement.style.setProperty("--wall-h", wallH + "px");
+  const root = document.documentElement.style;
+  root.setProperty("--k", k + "px");
+  root.setProperty("--wall-h", wallH + "px");
+  root.setProperty("--dado", floorT - k * DADO_CM + "px");
   // 방 안 자리 잡기
   things.forEach((t) => {
     const [ox, oz] = ORIGINS[t.s];
     const [dx, dz] = DIRS[t.s];
     const [nx, nz] = NORMS[t.s];
-    const x = (ox + dx * t.a0) * pw + nx * t.off;
-    const z = (oz + dz * t.a0) * pw + nz * t.off;
-    const w = (t.a1 - t.a0) * pw + (t.seg ? 1 : 0);
-    t.el.style.width = w + "px";
-    if (!t.title) t.el.style.height = wallH + "px";
-    t.el.style.transform = `translate3d(${x}px, ${geo.top}px, ${z}px) rotateY(${-90 * t.s}deg)`;
+    const x = (ox + dx * t.a0) * k + nx * t.off;
+    const z = (oz + dz * t.a0) * k + nz * t.off;
+    const w = (t.a1 - t.a0) * k + (t.seg && t.a1 < ROOM_CM ? 1 : 0); // 칸 사이 틈만 1px 겹치고, 모서리에서는 옆 벽을 뚫지 않게
+    if (t.seg) {
+      // 벽 칸은 무늬 없는 그라데이션뿐이라 반 크기로 그려 두 배로 키웁니다(폰 메모리 절약).
+      t.el.style.width = w / 2 + "px";
+      t.el.style.height = wallH / 2 + "px";
+      t.el.style.transform = `translate3d(${x}px, ${top}px, ${z}px) rotateY(${-90 * t.s}deg) scale(2)`;
+    } else {
+      t.el.style.width = w + "px";
+      if (!t.title) t.el.style.height = wallH + "px";
+      t.el.style.transform = `translate3d(${x}px, ${top + (t.title ? wallH - k * 262 : 0)}px, ${z}px) rotateY(${-90 * t.s}deg)`;
+    }
+    if (t.stop) {
+      // 작품 한가운데를 바닥에서 150cm에, 실제 크기로
+      const rw = t.stop.real.w * HANG_SCALE;
+      const cy = wallH - k * HANG_CM;
+      const piece = t.el.querySelector(".piece");
+      piece.style.top = cy + "px";
+      t.el.querySelector("img").style.width = rw * k + "px";
+      const pool = t.el.querySelector(".pool");
+      pool.style.top = cy + "px";
+      pool.style.width = k * (rw + 90) + "px"; // 빛 웅덩이는 그림보다 사방 45cm쯤 넓게
+      pool.style.height = k * (t.stop.real.h * HANG_SCALE + 80) + "px";
+    }
     t.ends = [[x, z], [x + dx * w, z + dz * w]];
+    t.n = NORMS[t.s];
+  });
+  // 바닥: 반 크기로 그려 두 배로 (위에서 볼 때만 씁니다). 헤링본 한 조각 7 × 35cm
+  const room = ROOM_CM * k;
+  floor3d.style.width = floor3d.style.height = room / 2 + "px";
+  floor3d.style.backgroundSize = `${(k * 49.5) / 2}px ${(k * 9.9) / 2}px`;
+  floor3d.style.transform = `translate3d(0, ${floorY}px, 0) rotateX(90deg) scale(2)`;
+  // 가운데 벤치(위에서 본 윗면): 160 × 45cm, 높이 45cm
+  const bw = k * 160;
+  const bd = k * 45;
+  bench3d.style.width = bw + "px";
+  bench3d.style.height = bd + "px";
+  bench3d.style.transform = `translate3d(${room / 2 - bw / 2}px, ${floorY - k * 45}px, ${room / 2 - bd / 2}px) rotateX(90deg)`;
+  // 벽 윗면: 벽 바깥쪽으로 두께 20cm
+  const cap = k * 20;
+  caps.forEach((el, s) => {
+    const [ox, oz] = ORIGINS[s];
+    const [nx, nz] = NORMS[s];
+    const [dx, dz] = DIRS[s];
+    const x = ox * k - nx * cap - dx * cap;
+    const z = oz * k - nz * cap - dz * cap;
+    el.style.width = room + cap * 2 + "px";
+    el.style.height = cap + "px";
+    el.style.transform = `translate3d(${x}px, ${top}px, ${z}px) rotateY(${-90 * s}deg) rotateX(90deg)`;
   });
 }
 
 function camFor(i) {
   const st = stops[i];
-  const { pw, P } = geo;
+  const { k, P } = geo;
   const [ox, oz] = ORIGINS[st.s];
   const [dx, dz] = DIRS[st.s];
   const [nx, nz] = NORMS[st.s];
-  return { x: (ox + dx * st.at) * pw + nx * P, z: (oz + dz * st.at) * pw + nz * P, yaw: 90 * st.s };
+  return { x: (ox + dx * st.at) * k + nx * P, y: 0, z: (oz + dz * st.at) * k + nz * P, yaw: 90 * st.s, pitch: 0 };
 }
+
+// 위에서 내려다보는 자리: 지금 보는 벽의 맞은편 위쪽, 방 전체가 화면에 들어오는 거리
+function overFor(s) {
+  const { k, P, vw, vh, top, wallH } = geo;
+  const room = ROOM_CM * k;
+  const pitch = 52;
+  const fit = Math.max((room * 1.3 * P) / vw, (room * 1.2 * P) / (vh * (vw > 700 ? 0.62 : 0.5)));
+  const dist = Math.max(fit, room * 1.1);
+  const [nx, nz] = NORMS[s];
+  const r = (pitch * Math.PI) / 180;
+  // 방 한가운데(바닥에서 조금 위)를 봅니다. 서문 자리는 화면을 아래로 내려 비웁니다(CSS --eye).
+  const cx = room / 2;
+  const cz = room / 2;
+  const cy = top + wallH * 0.75;
+  return { x: cx + nx * dist * Math.cos(r), y: cy - dist * Math.sin(r), z: cz + nz * dist * Math.cos(r), yaw: 90 * s, pitch };
+}
+
+const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 function render() {
   const { P } = geo;
-  world.style.transform = `translateZ(${P}px) rotateY(${cam.yaw}deg) translate3d(${-cam.x}px, 0, ${-cam.z}px)`;
-  // 보는 사람 뒤로 넘어가는 면은 숨깁니다(3D 면이 카메라를 지나면 깨져 보여서).
-  const r = (cam.yaw * Math.PI) / 180;
-  const fx = Math.sin(r);
-  const fz = -Math.cos(r);
+  const over = overFor(stops[current].s);
+  const e = ease(depth);
+  const mix = (k) => over[k] + (cam[k] - over[k]) * e;
+  view = { x: mix("x"), y: mix("y"), z: mix("z"), yaw: mix("yaw"), pitch: mix("pitch") };
+  world.style.transform = `translateZ(${P}px) rotateX(${-view.pitch}deg) rotateY(${view.yaw}deg) translate3d(${-view.x}px, ${-view.y}px, ${-view.z}px)`;
+  // 보는 사람 뒤로 넘어가는 면, 등을 보이는 벽은 숨깁니다.
+  const ry = (view.yaw * Math.PI) / 180;
+  const rp = (view.pitch * Math.PI) / 180;
+  const fx = Math.sin(ry) * Math.cos(rp);
+  const fy = Math.sin(rp);
+  const fz = -Math.cos(ry) * Math.cos(rp);
+  const midY = geo.top + geo.wallH / 2 - view.y;
   things.forEach((t) => {
-    const d0 = (t.ends[0][0] - cam.x) * fx + (t.ends[0][1] - cam.z) * fz;
-    const d1 = (t.ends[1][0] - cam.x) * fx + (t.ends[1][1] - cam.z) * fz;
-    const show = Math.min(d0, d1) > 4;
+    const d0 = (t.ends[0][0] - view.x) * fx + midY * fy + (t.ends[0][1] - view.z) * fz;
+    const d1 = (t.ends[1][0] - view.x) * fx + midY * fy + (t.ends[1][1] - view.z) * fz;
+    const facing = (view.x - t.ends[0][0]) * t.n[0] + (view.z - t.ends[0][1]) * t.n[1] > 0;
+    const show = facing && Math.min(d0, d1) > 4;
     if (t.shown !== show) {
       t.el.style.display = show ? "" : "none";
       t.shown = show;
     }
   });
+  // 눈높이에 가까워질수록 화면에 고정된 천장, 마루, 조명, 벤치가 나타나고 서문은 사라집니다.
+  const eye = smooth(0.8, 0.98, depth);
+  document.documentElement.style.setProperty("--eye", eye.toFixed(3));
+  document.documentElement.style.setProperty("--out", (1 - smooth(0, 0.3, depth)).toFixed(3));
+  floor3d.style.display = bench3d.style.display = depth > 0.97 ? "none" : "";
+  // 벽 윗면은 등을 보이는(가장 가까운) 벽 것은 숨겨 방 안이 들여다보이게 합니다.
+  caps.forEach((c, s) => {
+    const [ox, oz] = ORIGINS[s];
+    const facing = (view.x - ox * geo.k) * NORMS[s][0] + (view.z - oz * geo.k) * NORMS[s][1] > 0;
+    c.style.display = depth > 0.97 || !facing ? "none" : "";
+  });
+  const inside = depth > 0.98;
+  document.body.classList.toggle("is-inside", inside);
+  intro.inert = inside;
 }
-
-const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 function moveCam(to, ms) {
   cancelAnimationFrame(anim);
@@ -214,7 +334,8 @@ function moveCam(to, ms) {
   const step = (now) => {
     const t = Math.min(1, (now - t0) / ms);
     const e = ease(t);
-    cam = { x: from.x + (to.x - from.x) * e, z: from.z + (to.z - from.z) * e, yaw: from.yaw + (to.yaw - from.yaw) * e };
+    cam = {};
+    for (const k of Object.keys(to)) cam[k] = from[k] + (to[k] - from[k]) * e;
     render();
     if (t < 1) anim = requestAnimationFrame(step);
   };
@@ -234,65 +355,102 @@ function light() {
   stops.forEach((x, k) => x.el.classList.toggle("is-lit", k === current));
   countEl.textContent = `${WALLS[st.s].no} ${WALLS[st.s].theme} · ${current + 1}/${stops.length} · ${st.work.artist} · ${st.work.title}`;
   prevBtn.disabled = current === 0;
-  nextBtn.setAttribute("aria-label", current === stops.length - 1 ? "전시장 위로 나가기" : "다음 작품");
-  nextBtn.classList.toggle("is-exit", current === stops.length - 1);
-  if (current > 0) hint.classList.add("is-gone");
+  nextBtn.disabled = current === stops.length - 1;
+  hint.textContent = current === 0 ? "옆으로 넘기며 한 점씩, 위로 스크롤하면 나가요" : "";
 }
 
 // ---------------------------------------------------------------------------
-// 입장 · 나가기
+// 스크롤로 들어가고 나오기: 내리면 내려가 들어가고, 올리면 위로 빠져나옵니다.
 // ---------------------------------------------------------------------------
-function enter(i) {
-  goTo(i, 0);
-  document.body.classList.add("is-inside");
-  entry.setAttribute("aria-hidden", "true");
-  entry.inert = true;
-  hint.textContent = WALLS[stops[i].s].no + " " + WALLS[stops[i].s].theme + " · 옆으로 넘기며 한 점씩 감상해요";
+let depthAnim = 0;
+let settleTimer = 0;
+
+function setDepth(d) {
+  depth = Math.min(1, Math.max(0, d));
+  render();
 }
-function leave() {
-  document.body.classList.remove("is-inside");
-  entry.removeAttribute("aria-hidden");
-  entry.inert = false;
+function glideDepth(to, ms = 900) {
+  cancelAnimationFrame(depthAnim);
+  if (reduceMotion) return setDepth(to);
+  const from = depth;
+  const t0 = performance.now();
+  const dur = ms * Math.abs(to - from) + 120;
+  const step = (now) => {
+    const t = Math.min(1, (now - t0) / dur);
+    setDepth(from + (to - from) * (1 - Math.pow(1 - t, 3)));
+    if (t < 1) depthAnim = requestAnimationFrame(step);
+  };
+  depthAnim = requestAnimationFrame(step);
+}
+// 스크롤이 멈추면 가까운 쪽(들어가거나 나오거나)으로 마저 갑니다.
+function settle(dir) {
+  clearTimeout(settleTimer);
+  settleTimer = setTimeout(() => glideDepth(dir > 0 ? (depth > 0.15 ? 1 : 0) : (depth < 0.85 ? 0 : 1)), 160);
 }
 
 prevBtn.addEventListener("click", () => goTo(current - 1));
-nextBtn.addEventListener("click", () => (current === stops.length - 1 ? leave() : goTo(current + 1)));
-document.getElementById("to-plan").addEventListener("click", leave);
+nextBtn.addEventListener("click", () => goTo(current + 1));
+document.getElementById("to-plan").addEventListener("click", () => glideDepth(0, 1400));
 
-// 손가락으로 옆으로 밀기
+// 손가락: 위아래로 밀면 들어가고 나오기, 안에서 옆으로 밀면 작품 넘기기
 let downX = null;
 let downY = 0;
+let downDepth = 0;
+let mode = "";
 let swiped = false;
-stage.addEventListener("pointerdown", (e) => { downX = e.clientX; downY = e.clientY; swiped = false; });
+stage.addEventListener("pointerdown", (e) => {
+  downX = e.clientX; downY = e.clientY; downDepth = depth; mode = ""; swiped = false;
+  cancelAnimationFrame(depthAnim);
+});
+stage.addEventListener("pointermove", (e) => {
+  if (downX == null) return;
+  const dx = e.clientX - downX;
+  const dy = e.clientY - downY;
+  if (!mode && Math.hypot(dx, dy) > 10) mode = Math.abs(dy) > Math.abs(dx) ? "v" : "h";
+  if (mode === "v") setDepth(downDepth - dy / (geo.vh * 0.7));
+});
 stage.addEventListener("pointerup", (e) => {
   if (downX == null) return;
   const dx = e.clientX - downX;
   const dy = e.clientY - downY;
   downX = null;
-  if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+  if (mode === "v") {
     swiped = true;
     setTimeout(() => (swiped = false), 50);
-    if (dx < 0 && current < stops.length - 1) goTo(current + 1);
-    if (dx > 0) goTo(current - 1);
+    glideDepth(dy < 0 ? (depth > 0.12 ? 1 : 0) : (depth < 0.88 ? 0 : 1));
+  } else if (mode === "h" && depth > 0.98 && Math.abs(dx) > 40) {
+    swiped = true;
+    setTimeout(() => (swiped = false), 50);
+    if (dx < 0) goTo(current + 1);
+    else goTo(current - 1);
   }
 });
+stage.addEventListener("pointercancel", () => { downX = null; if (depth > 0 && depth < 1) glideDepth(depth > 0.5 ? 1 : 0); });
 
-// 컴퓨터: 휠 한 번에 한 점, 키보드 ←/→
+// 컴퓨터: 휠을 내리면 들어가고 올리면 나옵니다. 안에서는 가로 휠(트랙패드)이나 ←/→로 넘깁니다.
 let wheelLock = 0;
-stage.addEventListener("wheel", (e) => {
+window.addEventListener("wheel", (e) => {
+  if (viewer.open) return;
   e.preventDefault();
-  const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
   const now = Date.now();
-  if (now < wheelLock || Math.abs(delta) < 4) return;
-  wheelLock = now + 500;
-  if (delta > 0 && current < stops.length - 1) goTo(current + 1);
-  if (delta < 0) goTo(current - 1);
+  if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+    if (depth < 0.98 || now < wheelLock || Math.abs(e.deltaX) < 4) return;
+    wheelLock = now + 500;
+    goTo(current + (e.deltaX > 0 ? 1 : -1));
+    return;
+  }
+  if (depth >= 1 && e.deltaY > 0) return; // 이미 들어와 있으면 더 내려가지 않습니다
+  cancelAnimationFrame(depthAnim);
+  setDepth(depth + Math.max(-120, Math.min(120, e.deltaY)) / 900);
+  settle(e.deltaY);
 }, { passive: false });
 window.addEventListener("keydown", (e) => {
-  if (viewer.open || !document.body.classList.contains("is-inside")) return;
-  if (e.key === "ArrowRight" && current < stops.length - 1) { e.preventDefault(); goTo(current + 1); }
+  if (viewer.open) return;
+  if (e.key === "ArrowDown" || e.key === "PageDown" || e.key === " ") { e.preventDefault(); glideDepth(1); }
+  if (e.key === "ArrowUp" || e.key === "PageUp" || e.key === "Escape") { e.preventDefault(); glideDepth(0); }
+  if (depth < 0.98) return;
+  if (e.key === "ArrowRight") { e.preventDefault(); goTo(current + 1); }
   if (e.key === "ArrowLeft") { e.preventDefault(); goTo(current - 1); }
-  if (e.key === "Escape") leave();
 });
 
 // ---------------------------------------------------------------------------
