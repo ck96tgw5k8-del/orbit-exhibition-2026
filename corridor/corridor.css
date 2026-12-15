@@ -44,8 +44,7 @@ a { text-decoration: none; }
   padding: 6px 12px;
   border: 1px solid #26312633;
   border-radius: 999px;
-  background: #ffffff8c;
-  backdrop-filter: blur(6px);
+  background: #fbf8f2e6;
 }
 
 /* ── 3D 복도 ──────────────────────────────────────── */
@@ -70,7 +69,7 @@ a { text-decoration: none; }
 .floor {
   background:
     linear-gradient(90deg, #3b281640, #0000 12% 88%, #3b281640),
-    repeating-linear-gradient(90deg, #0000 0 calc(var(--corridor-w) / 9 - 2px), #5b3f2433 calc(var(--corridor-w) / 9 - 2px) calc(var(--corridor-w) / 9)),
+    repeating-linear-gradient(90deg, #0000 0 calc(100% / 9 - .5px), #5b3f2433 calc(100% / 9 - .5px) calc(100% / 9)),
     repeating-linear-gradient(90deg, #b48f68 0 7%, #a07b55 7% 13%, #ab8660 13% 22%, #9a7550 22% 29%, #b18c65 29% 38%),
     var(--wood);
 }
@@ -79,13 +78,13 @@ a { text-decoration: none; }
 /* 벽: 아래에 걸레받이, 위에 옅은 그늘 */
 .wall {
   background:
-    linear-gradient(to bottom, #d9d1c400, #0000 12%, #0000 calc(100% - 22px), #c8bba8 calc(100% - 22px), #b9ab96),
+    linear-gradient(to bottom, #d9d1c400, #0000 12%, #0000 calc(100% - 6px), #c8bba8 calc(100% - 6px), #b9ab96),
     linear-gradient(to bottom, #e7e1d6, var(--wall) 25% 75%, #e5ddcf);
 }
 .lamp {
-  background: #fffdf7;
-  border-radius: 4px;
-  box-shadow: 0 0 40px 18px #fffaf0, 0 0 4px #fff;
+  /* 큰 흐림 그림자 대신 가장자리를 번지게 칠한 빛 */
+  background: radial-gradient(closest-side, #fffdf8 55%, #fffaf0aa 75%, #fffaf000);
+  border-radius: 50%;
 }
 
 /* 작품 */
@@ -100,7 +99,7 @@ a { text-decoration: none; }
 }
 .art-glow {
   position: absolute;
-  inset: -45% -35%;
+  inset: -22% -18%;
   z-index: -1;
   background: radial-gradient(closest-side, #fffaf0 0%, #fffaf0aa 40%, #fff0 100%);
   pointer-events: none;
@@ -279,8 +278,8 @@ a { text-decoration: none; }
   padding: 10px 18px;
   border-radius: 999px;
   background: #fbf8f2e6;
+  background: #fbf8f2;
   box-shadow: 0 6px 20px #3b28163a;
-  backdrop-filter: blur(8px);
   cursor: pointer;
   opacity: 0;
   transform: translate(-50%, 10px);
@@ -301,7 +300,7 @@ body.at-end .near { opacity: 0; pointer-events: none; }
   background: transparent;
   color: var(--ink);
 }
-.viewer::backdrop { background: #1f1b16d9; backdrop-filter: blur(4px); }
+.viewer::backdrop { background: #1f1b16eb; }
 .viewer figure {
   margin: 0;
   display: grid;

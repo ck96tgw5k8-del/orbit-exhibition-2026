@@ -65,9 +65,16 @@ function measure() {
 }
 
 // 요소를 복도 안 (x, y, z)에 놓습니다. rot는 벽에 붙일 때의 회전입니다.
-function place(el, x, y, z, rot = "") {
-  el.style.transform = `translate3d(${x}px, ${y}px, ${z}px) ${rot} translate(-50%, -50%)`;
+// scale을 주면 요소를 그만큼 작게 만들어 두고 키워서 놓습니다(벽·바닥처럼 큰 면).
+function place(el, x, y, z, rot = "", scale = 1) {
+  const s = scale === 1 ? "" : ` scale(${scale})`;
+  el.style.transform = `translate3d(${x}px, ${y}px, ${z}px) ${rot}${s} translate(-50%, -50%)`;
 }
+
+// 바닥·천장·벽은 무늬가 단순해서, 1/4 크기로 그린 뒤 4배로 키웁니다.
+// 아이폰 사파리는 3D 면마다 화면 배율(3배)로 그림을 따로 들고 있어서,
+// 원래 크기로 그리면 메모리가 넘쳐 "문제가 발생했다"며 페이지를 다시 엽니다.
+const PLANE_SCALE = 4;
 
 function el(tag, cls, html) {
   const node = document.createElement(tag);
@@ -107,9 +114,9 @@ function build() {
     ];
     for (const [cls, w, h, x, y, rot] of parts) {
       const seg = el("div", `plane ${cls}`);
-      seg.style.width = `${w}px`;
-      seg.style.height = `${h}px`;
-      place(seg, x, y, zc, rot);
+      seg.style.width = `${w / PLANE_SCALE}px`;
+      seg.style.height = `${h / PLANE_SCALE}px`;
+      place(seg, x, y, zc, rot, PLANE_SCALE);
       world.append(seg);
       placed.segs.push({ el: seg, near: z0, far: z0 - len });
     }
@@ -118,9 +125,9 @@ function build() {
   // 천장 조명
   for (let z = startZ - step * 0.6; z > endZ + step * 0.3; z -= step * 0.75) {
     const lamp = el("div", "lamp");
-    lamp.style.width = `${W * 0.24}px`;
-    lamp.style.height = `${step * 0.22}px`;
-    place(lamp, 0, ceilY + 1, z, "rotateX(-90deg)");
+    lamp.style.width = `${(W * 0.3) / PLANE_SCALE}px`;
+    lamp.style.height = `${(step * 0.3) / PLANE_SCALE}px`;
+    place(lamp, 0, ceilY + 1, z, "rotateX(-90deg)", PLANE_SCALE);
     world.append(lamp);
   }
 
@@ -217,7 +224,7 @@ function render() {
   // 카메라 뒤로 완전히 지나간 바닥·벽 조각은 숨깁니다.
   for (const sg of placed.segs) {
     const hide = sg.far + camZ > P - 2;
-    if (sg.hidden !== hide) { sg.hidden = hide; sg.el.style.visibility = hide ? "hidden" : "visible"; }
+    if (sg.hidden !== hide) { sg.hidden = hide; sg.el.style.display = hide ? "none" : ""; }
   }
 
   // 서문 문장: 멀리서 떠올랐다가, 바로 앞에 오면 옅어지며 지나갑니다.
@@ -235,7 +242,8 @@ function render() {
   let bestScore = Infinity;
   for (const p of placed.works) {
     const d = P - (p.z + camZ);
-    p.el.style.visibility = d < 20 || d > P * 9 ? "hidden" : "visible";
+    const off = d < 20;
+    if (p.off !== off) { p.off = off; p.el.style.display = off ? "none" : ""; }
     if (d < edgeD * 0.75 || d > edgeD * 2.4) continue;
     const score = Math.abs(d - edgeD * 1.3);
     if (score < bestScore) { bestScore = score; best = p; }
