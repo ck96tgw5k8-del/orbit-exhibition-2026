@@ -16,7 +16,15 @@ const WALLS = [
   { no: "III", theme: "가을과 겨울", note: "물드는 가을, 눈 덮인 겨울", titles: ["가을 「단영 丹影」", "겨울 「설야 雪野」"] },
   { no: "IV", theme: "결실", note: "햇살 아래 익어가는 열매", titles: ["햇살의 흔적", "달콤한 계절", "풍요를 꿈꾸며"] }
 ];
-const WALL_LEN = 3; // 벽 길이(칸 수). 네 벽이 같아 정사각형 방이 됩니다.
+// 실측 기준(cm): 화면의 벽 띠(천장 아래 ~ 마루 위)가 벽 높이 3m가 되도록 1cm당 px(k)를 정합니다.
+const ROOM_CM = 600; // 벽 길이. 네 벽이 같아 6m × 6m 정사각형 방
+const WALL_CM = 300; // 벽 높이
+const EYE_CM = 160; // 눈높이
+const VIEW_CM = 250; // 작품에서 물러서서 보는 거리
+const HANG_CM = 150; // 작품 한가운데 높이(미술관 기준)
+const DADO_CM = 75; // 판벽 높이
+const WORK_CM = 160; // 작품 하나가 차지하는 벽 폭(빛 웅덩이, 명제표 포함)
+const SEGS = 8; // 벽 한 면을 나눈 칸 수(75cm씩). 비스듬한 큰 면은 크롬에서 모서리 쪽이 잘려 그려져 잘게 나눕니다
 
 const STATEMENT_TITLE = ["계절의 빛을", "그림에 담다."];
 const STATEMENT = [
@@ -49,39 +57,48 @@ function el(tag, cls, html) {
 // 벽 방향: 바닥을 위에서 본 x(오른쪽), z(보는 사람 쪽). 벽 s는 d 방향으로 뻗고 n 쪽(방 안)을 봅니다.
 const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 const NORMS = [[0, 1], [-1, 0], [0, -1], [1, 0]];
-const ORIGINS = [[0, 0], [WALL_LEN, 0], [WALL_LEN, WALL_LEN], [0, WALL_LEN]]; // 칸 단위
+const ORIGINS = [[0, 0], [ROOM_CM, 0], [ROOM_CM, ROOM_CM], [0, ROOM_CM]]; // cm
 
-// 멈춰 서는 자리: 작품마다 하나. 두 점 벽은 칸 사이를 넓혀 겁니다.
+// 멈춰 서는 자리: 작품마다 하나(벽 왼쪽 끝에서 cm).
 const stops = [];
 WALLS.forEach((wall, s) => {
   const list = wall.titles.map((t) => byTitle.get(t)).filter(Boolean);
-  const spots = list.length === 3 ? [0.5, 1.5, 2.5] : list.length === 2 ? [0.85, 2.15] : [1.5];
+  const spots = list.length === 3 ? [140, 300, 460] : list.length === 2 ? [205, 395] : [300];
   list.forEach((work, k) => stops.push({ s, k, at: spots[k], work, count: list.length }));
 });
 
 // ---------------------------------------------------------------------------
 // 방 짓기: 벽 칸, 벽 제목, 작품
 // ---------------------------------------------------------------------------
-const things = []; // { el, s, a0, a1, off } a0~a1: 벽을 따라 차지하는 구간(칸 단위)
+const things = []; // { el, s, a0, a1, off } a0~a1: 벽을 따라 차지하는 구간(cm), off: 벽에서 띄운 거리(px)
+
+// 작품 실제 크기: "65.1 × 53.0cm" → 가로 65.1cm. 크기가 없으면 20호(72.7cm)로 둡니다.
+function realSize(work) {
+  const m = /([\d.]+)\s*[×x]\s*([\d.]+)/.exec(work.size || "");
+  return m ? { w: +m[1], h: +m[2] } : { w: 72.7, h: 53 };
+}
 
 for (let s = 0; s < 4; s++) {
-  for (let k = 0; k < WALL_LEN; k++) {
-    const seg = el("div", "seg" + (k === 0 ? " corner-l" : "") + (k === WALL_LEN - 1 ? " corner-r" : ""));
+  const step = ROOM_CM / SEGS;
+  for (let k = 0; k < SEGS; k++) {
+    const seg = el("div", "seg" + (k === 0 ? " corner-l" : "") + (k === SEGS - 1 ? " corner-r" : ""));
     seg.setAttribute("aria-hidden", "true");
     world.append(seg);
-    things.push({ el: seg, s, a0: k, a1: k + 1, off: 0, seg: true });
+    things.push({ el: seg, s, a0: k * step, a1: (k + 1) * step, off: 0, seg: true });
   }
   const title = el("div", "wall-title", `<small>${WALLS[s].no}</small><b>${WALLS[s].theme}</b>`);
   title.setAttribute("aria-hidden", "true");
   world.append(title);
-  things.push({ el: title, s, a0: 1, a1: 2, off: 1, title: true });
+  things.push({ el: title, s, a0: ROOM_CM / 2 - 100, a1: ROOM_CM / 2 + 100, off: 1, title: true });
 }
 
 stops.forEach((stop, i) => {
   const { work } = stop;
   const node = el("section", "work");
   const size = [work.size, work.medium].filter(Boolean).join(" · ");
+  stop.real = realSize(work);
   node.innerHTML = `
+    <i class="pool"></i>
     <div class="piece">
       <button class="art" type="button" aria-label="${work.artist}, ${work.title} 크게 보기">
         <span class="frame"><img src="${ASSET_ROOT}${work.src}" alt="${work.artist}의 ${work.title}" decoding="async"></span>
@@ -103,7 +120,7 @@ stops.forEach((stop, i) => {
   });
   world.append(node);
   stop.el = node;
-  things.push({ el: node, s: stop.s, a0: stop.at - 0.5, a1: stop.at + 0.5, off: 2, work: true });
+  things.push({ el: node, s: stop.s, a0: stop.at - WORK_CM / 2, a1: stop.at + WORK_CM / 2, off: 2, work: true, stop });
 });
 
 // 바닥, 벽 윗면(두께), 가운데 벤치: 위에서 내려다볼 때 보이는 것들
@@ -125,7 +142,7 @@ intro.innerHTML = `
   ${STATEMENT.map((p) => `<p>${p.join("<br>")}</p>`).join("")}`;
 
 // ---------------------------------------------------------------------------
-// 카메라: 칸 너비(pw)와 거리(1.5칸)로 방 안에 서서 작품을 정면으로 봅니다.
+// 카메라: 눈높이 160cm, 작품에서 2.5m 물러나 정면으로 봅니다.
 // 들어가기 전에는 방 바깥 위에서 비스듬히 내려다봅니다. depth(0~1)가 그 사이를 잇습니다.
 // ---------------------------------------------------------------------------
 let geo = null;
@@ -134,33 +151,34 @@ let view = cam; // 실제로 그리는 카메라 = 위 ↔ 눈높이를 depth로
 let current = 0;
 let depth = 0; // 0: 위에서 내려다봄, 1: 눈높이로 들어옴
 let anim = 0;
-const CAP = 16; // 벽 두께(px)
 
 function measure() {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const pw = vw <= 700 ? vw * 0.8 : Math.min(vw * 0.8, 640);
   const ceilB = document.querySelector(".ceiling").getBoundingClientRect().bottom;
   const floorT = document.querySelector(".floor").getBoundingClientRect().top;
   const wallH = floorT - ceilB;
-  const eyeY = ceilB + wallH * 0.42;
-  const P = pw * 1.5;
+  const k = wallH / WALL_CM; // 1cm = k px (보는 거리에서)
+  const P = k * VIEW_CM;
+  const eyeY = floorT - k * EYE_CM;
   const top = ceilB - eyeY;
   const floorY = top + wallH;
-  geo = { vw, vh, pw, P, wallH, eyeY, top, floorY };
+  geo = { vw, vh, k, P, wallH, eyeY, top, floorY };
   stage.style.perspective = P + "px";
   stage.style.perspectiveOrigin = `50% ${eyeY}px`;
   world.style.top = eyeY + "px";
-  document.documentElement.style.setProperty("--pw", pw + "px");
-  document.documentElement.style.setProperty("--wall-h", wallH + "px");
+  const root = document.documentElement.style;
+  root.setProperty("--k", k + "px");
+  root.setProperty("--wall-h", wallH + "px");
+  root.setProperty("--dado", floorT - k * DADO_CM + "px");
   // 방 안 자리 잡기
   things.forEach((t) => {
     const [ox, oz] = ORIGINS[t.s];
     const [dx, dz] = DIRS[t.s];
     const [nx, nz] = NORMS[t.s];
-    const x = (ox + dx * t.a0) * pw + nx * t.off;
-    const z = (oz + dz * t.a0) * pw + nz * t.off;
-    const w = (t.a1 - t.a0) * pw + (t.seg ? 1 : 0);
+    const x = (ox + dx * t.a0) * k + nx * t.off;
+    const z = (oz + dz * t.a0) * k + nz * t.off;
+    const w = (t.a1 - t.a0) * k + (t.seg && t.a1 < ROOM_CM ? 1 : 0); // 칸 사이 틈만 1px 겹치고, 모서리에서는 옆 벽을 뚫지 않게
     if (t.seg) {
       // 벽 칸은 무늬 없는 그라데이션뿐이라 반 크기로 그려 두 배로 키웁니다(폰 메모리 절약).
       t.el.style.width = w / 2 + "px";
@@ -169,48 +187,58 @@ function measure() {
     } else {
       t.el.style.width = w + "px";
       if (!t.title) t.el.style.height = wallH + "px";
-      t.el.style.transform = `translate3d(${x}px, ${top}px, ${z}px) rotateY(${-90 * t.s}deg)`;
+      t.el.style.transform = `translate3d(${x}px, ${top + (t.title ? wallH - k * 262 : 0)}px, ${z}px) rotateY(${-90 * t.s}deg)`;
+    }
+    if (t.stop) {
+      // 작품 한가운데를 바닥에서 150cm에, 실제 크기로
+      const rw = t.stop.real.w;
+      const cy = wallH - k * HANG_CM;
+      const piece = t.el.querySelector(".piece");
+      piece.style.top = cy + "px";
+      t.el.querySelector("img").style.width = rw * k + "px";
+      t.el.querySelector(".pool").style.top = cy + "px";
     }
     t.ends = [[x, z], [x + dx * w, z + dz * w]];
     t.n = NORMS[t.s];
   });
-  // 바닥: 반 크기로 그려 두 배로 (위에서 볼 때만 씁니다)
-  const room = WALL_LEN * pw;
+  // 바닥: 반 크기로 그려 두 배로 (위에서 볼 때만 씁니다). 헤링본 한 조각 7 × 35cm
+  const room = ROOM_CM * k;
   floor3d.style.width = floor3d.style.height = room / 2 + "px";
-  floor3d.style.backgroundSize = `${70.71 / 2}px ${14.14 / 2}px`;
+  floor3d.style.backgroundSize = `${(k * 49.5) / 2}px ${(k * 9.9) / 2}px`;
   floor3d.style.transform = `translate3d(0, ${floorY}px, 0) rotateX(90deg) scale(2)`;
-  // 가운데 벤치(위에서 본 윗면)
-  const bw = pw * 0.62;
-  const bd = pw * 0.16;
+  // 가운데 벤치(위에서 본 윗면): 160 × 45cm, 높이 45cm
+  const bw = k * 160;
+  const bd = k * 45;
   bench3d.style.width = bw + "px";
   bench3d.style.height = bd + "px";
-  bench3d.style.transform = `translate3d(${room / 2 - bw / 2}px, ${floorY - wallH * 0.1}px, ${room / 2 - bd / 2}px) rotateX(90deg)`;
-  // 벽 윗면: 벽 바깥쪽으로 두께만큼
-  caps.forEach((cap, s) => {
+  bench3d.style.transform = `translate3d(${room / 2 - bw / 2}px, ${floorY - k * 45}px, ${room / 2 - bd / 2}px) rotateX(90deg)`;
+  // 벽 윗면: 벽 바깥쪽으로 두께 20cm
+  const cap = k * 20;
+  caps.forEach((el, s) => {
     const [ox, oz] = ORIGINS[s];
     const [nx, nz] = NORMS[s];
     const [dx, dz] = DIRS[s];
-    const x = ox * pw - nx * CAP - dx * CAP;
-    const z = oz * pw - nz * CAP - dz * CAP;
-    cap.style.width = room + CAP * 2 + "px";
-    cap.style.height = CAP + "px";
-    cap.style.transform = `translate3d(${x}px, ${top}px, ${z}px) rotateY(${-90 * s}deg) rotateX(90deg)`;
+    const x = ox * k - nx * cap - dx * cap;
+    const z = oz * k - nz * cap - dz * cap;
+    el.style.width = room + cap * 2 + "px";
+    el.style.height = cap + "px";
+    el.style.transform = `translate3d(${x}px, ${top}px, ${z}px) rotateY(${-90 * s}deg) rotateX(90deg)`;
   });
 }
 
 function camFor(i) {
   const st = stops[i];
-  const { pw, P } = geo;
+  const { k, P } = geo;
   const [ox, oz] = ORIGINS[st.s];
   const [dx, dz] = DIRS[st.s];
   const [nx, nz] = NORMS[st.s];
-  return { x: (ox + dx * st.at) * pw + nx * P, y: 0, z: (oz + dz * st.at) * pw + nz * P, yaw: 90 * st.s, pitch: 0 };
+  return { x: (ox + dx * st.at) * k + nx * P, y: 0, z: (oz + dz * st.at) * k + nz * P, yaw: 90 * st.s, pitch: 0 };
 }
 
 // 위에서 내려다보는 자리: 지금 보는 벽의 맞은편 위쪽, 방 전체가 화면에 들어오는 거리
 function overFor(s) {
-  const { pw, P, vw, vh, top, wallH } = geo;
-  const room = WALL_LEN * pw;
+  const { k, P, vw, vh, top, wallH } = geo;
+  const room = ROOM_CM * k;
   const pitch = 52;
   const fit = Math.max((room * 1.3 * P) / vw, (room * 1.2 * P) / (vh * (vw > 700 ? 0.62 : 0.5)));
   const dist = Math.max(fit, room * 1.1);
@@ -258,7 +286,7 @@ function render() {
   // 벽 윗면은 등을 보이는(가장 가까운) 벽 것은 숨겨 방 안이 들여다보이게 합니다.
   caps.forEach((c, s) => {
     const [ox, oz] = ORIGINS[s];
-    const facing = (view.x - ox * geo.pw) * NORMS[s][0] + (view.z - oz * geo.pw) * NORMS[s][1] > 0;
+    const facing = (view.x - ox * geo.k) * NORMS[s][0] + (view.z - oz * geo.k) * NORMS[s][1] > 0;
     c.style.display = depth > 0.97 || !facing ? "none" : "";
   });
   const inside = depth > 0.98;
