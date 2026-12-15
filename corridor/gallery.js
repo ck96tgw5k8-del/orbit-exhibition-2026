@@ -217,7 +217,7 @@ stops.forEach((stop, i) => {
     if (swiped) return;
     // 로비에서 누르면 그 작품 앞으로 걸어 들어가고,
     // 안에서는 가운데가 아닌 작품을 누르면 그 앞으로, 가운데 작품을 누르면 크게 봅니다.
-    if (depth < 0.98) { goTo(i, 0); glideDepth(1, 1800); }
+    if (depth < 0.98) { goTo(i, 0); glideDepth(1, 3400); }
     else if (current !== i) goTo(i);
     else openViewer(work, node.querySelector("img"));
   });
@@ -293,13 +293,15 @@ function measure() {
   });
 }
 
-// 로비에서 서는 자리: 서문 앞 2.1m(폰) 또는 서문과 입구 사이 3m(넓은 화면)
+// 로비에서 서는 자리: 서문, 입구, 안내판이 한눈에 들어오도록 가운데에 서고,
+// 화면이 좁으면(폰) 그만큼 뒤로 물러섭니다(보는 거리 2.5m에서 1cm = k px).
 function lobbyCam() {
   const { k, vw } = geo;
-  const a = (statementCenter() + (vw > 700 ? EXT_DOOR0 + DOOR_W / 2 : statementCenter())) / 2;
-  return { x: (EXT_G.O[0] + a) * k, y: 0, z: (ROOM_CM + THICK_CM + (vw > 700 ? LOBBY_CM : 210)) * k, yaw: 0, pitch: 0 };
+  const left = EXT_DOOR0 - 60 - 170 - 25;
+  const right = EXT_DOOR1 + 40 + 140 + 25;
+  const back = Math.max(LOBBY_CM, ((right - left) * k * VIEW_CM) / vw);
+  return { x: (EXT_G.O[0] + (left + right) / 2) * k, y: 0, z: (ROOM_CM + THICK_CM + back) * k, yaw: 0, pitch: 0 };
 }
-const statementCenter = () => EXT_DOOR0 - 60 - 85;
 // 입구 바로 앞(로비 쪽)
 function doorCam() {
   const { k } = geo;
@@ -434,7 +436,7 @@ function setDepth(d) {
   depth = Math.min(1, Math.max(0, d));
   render();
 }
-function glideDepth(to, ms = 900) {
+function glideDepth(to, ms = 2600) {
   cancelAnimationFrame(depthAnim);
   if (reduceMotion) return setDepth(to);
   const from = depth;
@@ -442,7 +444,7 @@ function glideDepth(to, ms = 900) {
   const dur = ms * Math.abs(to - from) + 120;
   const step = (now) => {
     const t = Math.min(1, (now - t0) / dur);
-    setDepth(from + (to - from) * (1 - Math.pow(1 - t, 3)));
+    setDepth(from + (to - from) * ease(t)); // 걷듯이 천천히 출발해 천천히 멈춥니다
     if (t < 1) depthAnim = requestAnimationFrame(step);
   };
   depthAnim = requestAnimationFrame(step);
@@ -455,7 +457,7 @@ function settle(dir) {
 
 prevBtn.addEventListener("click", () => goTo(current - 1));
 nextBtn.addEventListener("click", () => goTo(current + 1));
-document.getElementById("to-plan").addEventListener("click", () => glideDepth(0, 1800));
+document.getElementById("to-plan").addEventListener("click", () => glideDepth(0, 3000));
 
 // 손가락: 위아래로 밀면 들어가고 나오기, 안에서 옆으로 밀면 작품 넘기기
 let downX = null;
@@ -472,7 +474,7 @@ stage.addEventListener("pointermove", (e) => {
   const dx = e.clientX - downX;
   const dy = e.clientY - downY;
   if (!mode && Math.hypot(dx, dy) > 10) mode = Math.abs(dy) > Math.abs(dx) ? "v" : "h";
-  if (mode === "v") setDepth(downDepth + dy / (geo.vh * 0.7)); // 아래로 당기면 들어갑니다
+  if (mode === "v") setDepth(downDepth + dy / (geo.vh * 1.3)); // 아래로 당기면 들어갑니다
 });
 stage.addEventListener("pointerup", (e) => {
   if (downX == null) return;
@@ -507,13 +509,13 @@ window.addEventListener("wheel", (e) => {
   if (depth >= 1 && e.deltaY < 0) return; // 이미 들어와 있으면 더 들어가지 않습니다
   if (depth <= 0 && e.deltaY > 0) return;
   cancelAnimationFrame(depthAnim);
-  setDepth(depth - Math.max(-120, Math.min(120, e.deltaY)) / 900);
+  setDepth(depth - Math.max(-120, Math.min(120, e.deltaY)) / 1700);
   settle(-e.deltaY);
 }, { passive: false });
 window.addEventListener("keydown", (e) => {
   if (viewer.open) return;
-  if (e.key === "ArrowUp" || e.key === "PageUp" || e.key === "Enter" || e.key === " ") { e.preventDefault(); glideDepth(1, 1600); }
-  if (e.key === "ArrowDown" || e.key === "PageDown" || e.key === "Escape") { e.preventDefault(); glideDepth(0, 1600); }
+  if (e.key === "ArrowUp" || e.key === "PageUp" || e.key === "Enter" || e.key === " ") { e.preventDefault(); glideDepth(1, 3200); }
+  if (e.key === "ArrowDown" || e.key === "PageDown" || e.key === "Escape") { e.preventDefault(); glideDepth(0, 2800); }
   if (depth < 0.98) return;
   if (e.key === "ArrowRight") { e.preventDefault(); goTo(current + 1); }
   if (e.key === "ArrowLeft") { e.preventDefault(); goTo(current - 1); }
