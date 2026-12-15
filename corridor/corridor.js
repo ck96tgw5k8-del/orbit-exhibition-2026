@@ -22,6 +22,9 @@ const track = document.getElementById("track");
 const rail = document.getElementById("rail");
 const railFill = document.getElementById("rail-fill");
 const hint = document.getElementById("hint");
+if (window.matchMedia("(hover: none) and (pointer: coarse)").matches) {
+  hint.innerHTML = `화면을 아래로 당기면 복도 안으로 걸어 들어가요 <span aria-hidden="true">↓</span>`;
+}
 const near = document.getElementById("near");
 const viewer = document.getElementById("viewer");
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -195,7 +198,9 @@ function build() {
     const dot = el("button", "rail-dot");
     dot.type = "button";
     dot.setAttribute("aria-label", `${work.artist} · ${work.title} 앞으로 가기`);
-    dot.style.top = `${(viewZ(i) / geo.maxCam) * 100}%`;
+    // 폰은 아래로 당겨 들어가므로 길 표시도 아래(입구)에서 위(끝)로 갑니다.
+    const pos = viewZ(i) / geo.maxCam;
+    dot.style.top = `${(pullToWalk ? 1 - pos : pos) * 100}%`;
     if (work.lead) dot.classList.add("is-lead");
     dot.addEventListener("click", () => {
       if (look !== 0) setLook(works[i].side, false);
@@ -216,8 +221,14 @@ function viewZ(i) {
   return Math.max(0, Math.min(geo.maxCam, geo.P - geo.workZ(i) - d));
 }
 
+// 폰(터치 화면)에서는 스크롤 방향을 뒤집어, 화면을 아래로 당길수록 안으로 걸어 들어갑니다.
+// 그래서 폰에서는 페이지 맨 아래에서 시작하고, 위로 올라갈수록 복도 끝에 가까워집니다.
+const pullToWalk = window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+const toScroll = (z) => (pullToWalk ? geo.maxCam - z : z);
+const fromScroll = (y) => (pullToWalk ? geo.maxCam - y : y);
+
 function goTo(z) {
-  window.scrollTo({ top: z, behavior: reduceMotion ? "auto" : "smooth" });
+  window.scrollTo({ top: toScroll(z), behavior: reduceMotion ? "auto" : "smooth" });
 }
 
 // ---------------------------------------------------------------------------
@@ -291,7 +302,9 @@ function render() {
 
   const t = maxCam ? camZ / maxCam : 0;
   railFill.style.transform = `scaleY(${t.toFixed(4)})`;
+  railFill.style.transformOrigin = pullToWalk ? "bottom" : "top";
   hint.classList.toggle("is-gone", camZ > 40);
+  document.body.classList.toggle("at-start", camZ <= 40);
   swipeHint.classList.toggle("is-on", !turnedOnce && look === 0 && !!best && t < 0.985);
   document.body.dataset.look = String(look);
   document.body.classList.toggle("at-end", t > 0.985);
@@ -369,15 +382,19 @@ function setLook(next, snap = true) {
     turnedOnce = true;
     if (look !== wallSide) fillWallView(look);
     if (snap) {
-      // 그쪽 벽에서 가장 가까운 작품이 정면에 오도록 몇 걸음 옮깁니다(약간 앞쪽을 우선).
+      // 돌리기 직전 그쪽 벽에서 화면에 가장 가깝게(크게) 보이던 작품이 정면에 오도록 걸어갑니다.
+      // 벽이 화면 가장자리에 닿는 거리(edgeD)보다 가까운 작품은 이미 화면 밖이라 건너뜁니다.
       let bestI = -1;
-      let bestScore = Infinity;
+      let bestD = Infinity;
+      let fallbackI = -1;
+      let fallbackD = Infinity;
       works.forEach((w, i) => {
         if (w.side !== look) return;
-        const d = geo.P - (geo.workZ(i) + camZ);
-        const score = d < -geo.W * 0.3 ? Math.abs(d) * 3 : Math.abs(d - geo.W * 0.3);
-        if (score < bestScore) { bestScore = score; bestI = i; }
+        const d = geo.P - (geo.workZ(i) + targetZ);
+        if (d >= geo.edgeD * 0.7 && d < bestD) { bestD = d; bestI = i; }
+        if (Math.abs(d) < fallbackD) { fallbackD = Math.abs(d); fallbackI = i; }
       });
+      if (bestI < 0) bestI = fallbackI;
       if (bestI >= 0) goTo(viewZ(bestI));
     }
   }
@@ -415,7 +432,7 @@ window.addEventListener("keydown", (e) => {
 });
 
 function onScroll() {
-  targetZ = Math.max(0, Math.min(geo.maxCam, window.scrollY));
+  targetZ = Math.max(0, Math.min(geo.maxCam, fromScroll(window.scrollY)));
   kick();
 }
 
@@ -450,7 +467,7 @@ function relayout() {
   build();
   if (wallSide) fillWallView(wallSide);
   targetZ = camZ = progress * geo.maxCam;
-  window.scrollTo(0, camZ);
+  window.scrollTo(0, toScroll(camZ));
   render();
 }
 

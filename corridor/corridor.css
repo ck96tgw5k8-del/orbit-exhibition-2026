@@ -329,7 +329,8 @@ a { text-decoration: none; }
 .near.is-on { opacity: 1; transform: translateX(-50%); pointer-events: auto; }
 .near b { margin-right: 6px; }
 .near span { color: #77756b; font-size: 12px; }
-body.at-end .near { opacity: 0; pointer-events: none; }
+body.at-end .near, body.at-start .near { opacity: 0; pointer-events: none; }
+body.at-start .swipe-hint { opacity: 0; }
 
 /* 옆으로 밀기 안내: 작품 옆을 지날 때 이름 위에 잠깐 */
 .swipe-hint {
