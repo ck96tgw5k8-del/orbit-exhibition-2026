@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#efe9df">
+  <title>복도를 걷다 | 제3회 오르빛회원전 「색을 담다」</title>
+  <meta name="description" content="스크롤하면 갤러리 복도를 따라 걸으며 오르빛 회원전 작품을 만납니다.">
+  <link rel="canonical" href="https://ck96tgw5k8-del.github.io/orbit-exhibition-2026/corridor/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="오르빛 회원전">
+  <meta property="og:url" content="https://ck96tgw5k8-del.github.io/orbit-exhibition-2026/corridor/">
+  <meta property="og:title" content="복도를 걷다 · 제3회 오르빛회원전 「색을 담다」">
+  <meta property="og:description" content="스크롤하면 갤러리 복도를 따라 걸으며 다섯 작가의 작품을 만납니다. 2026. 12. 22.(화) - 12. 27.(일) · 금강문화관 세종보 갤러리">
+  <meta property="og:image" content="https://ck96tgw5k8-del.github.io/orbit-exhibition-2026/assets/og-image.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content="ko_KR">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="corridor.css?v=1">
+</head>
+<body>
+  <header class="bar">
+    <a class="brand" href="../" aria-label="전시 사이트로 이동">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span>오르빛 회원전</span>
+    </a>
+    <a class="bar-link" href="../#info">전시 안내</a>
+  </header>
+
+  <!-- 복도: 화면에 고정된 3D 공간. 스크롤한 만큼 앞으로 걸어갑니다 (corridor.js). -->
+  <div class="stage" id="stage">
+    <div class="world" id="world" aria-hidden="false"></div>
+  </div>
+
+  <!-- 걸어온 만큼 채워지는 길 표시. 점을 누르면 그 작품 앞으로 갑니다. -->
+  <nav class="rail" id="rail" aria-label="작품 위치">
+    <span class="rail-line" aria-hidden="true"><span class="rail-fill" id="rail-fill"></span></span>
+  </nav>
+
+  <p class="hint" id="hint">스크롤하면 복도를 따라 걸어 들어가요 <span aria-hidden="true">↓</span></p>
+  <p class="near" id="near" aria-live="polite"></p>
+
+  <!-- 스크롤 길이만 만드는 빈 칸 -->
+  <div class="track" id="track" aria-hidden="true"></div>
+
+  <dialog class="viewer" id="viewer" aria-label="작품 크게 보기">
+    <button class="viewer-close" type="button" aria-label="닫기">×</button>
+    <figure>
+      <img id="viewer-img" alt="">
+      <figcaption>
+        <small id="viewer-artist"></small>
+        <b id="viewer-title"></b>
+        <span id="viewer-size"></span>
+        <p id="viewer-desc"></p>
+      </figcaption>
+    </figure>
+  </dialog>
+
+  <noscript><p class="noscript">이 페이지는 자바스크립트가 필요해요. <a href="../">전시 사이트</a>에서 작품을 볼 수 있어요.</p></noscript>
+  <script src="../data.js?v=1"></script>
+  <script src="corridor.js?v=1"></script>
+</body>
+</html>
