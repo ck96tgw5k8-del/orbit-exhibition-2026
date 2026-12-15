@@ -35,6 +35,9 @@ let geo = null;          // 화면 크기에 맞춘 복도 치수
 let camZ = 0;            // 지금 걸어 들어간 거리
 let targetZ = 0;         // 스크롤이 가리키는 거리
 let rafId = 0;
+let look = 0;            // 바라보는 쪽: -1 왼쪽 벽, 0 앞, 1 오른쪽 벽
+let turn = 0;            // 고개를 돌린 정도(-1 ~ 1), look을 부드럽게 따라갑니다
+let turnedOnce = false;
 const placed = { works: [], words: [], dots: [], segs: [] };
 
 // ---------------------------------------------------------------------------
@@ -49,7 +52,7 @@ function measure() {
   const W = Math.round(Math.min(1250, Math.max(540, vw * (portrait ? 1.45 : 0.85))));
   const floorY = Math.round(vh * 0.44);
   const ceilY = -Math.round(vh * 0.62);
-  const paintH = Math.round(Math.min(W * 0.3, vh * (portrait ? 0.27 : 0.3)));
+  const paintH = Math.round(Math.min(W * (portrait ? 0.27 : 0.3), vh * (portrait ? 0.27 : 0.3)));
   const step = Math.round(W * (portrait ? 0.95 : 0.8));
   // 벽이 화면 가장자리에 닿는 거리. 이보다 가까운 벽의 작품은 화면 밖입니다.
   const edgeD = (W / 2) * P / (vw / 2);
@@ -98,6 +101,8 @@ function build() {
   stage.style.perspective = `${P}px`;
   document.documentElement.style.setProperty("--paint-h", `${paintH}px`);
   document.documentElement.style.setProperty("--corridor-w", `${W}px`);
+  // 정면 벽 화면에서의 그림 높이
+  document.documentElement.style.setProperty("--wall-h", `${Math.round(Math.min(geo.vh * 0.34, geo.vw * 0.42))}px`);
 
   // 바닥 · 천장 · 양쪽 벽. 한 장으로 길게 만들면 카메라를 지나는 면이 깨져 보여서,
   // 걸음 한 칸 길이의 조각으로 나눠 이어 붙이고 지나간 조각은 숨깁니다.
@@ -142,6 +147,7 @@ function build() {
       <span class="art-frame"><img src="${ASSET_ROOT}${work.src}" alt="" decoding="async"></span>
       <span class="art-plate"><b>${work.artist}</b><span>${work.title}</span></span>`;
     const z = workZ(i);
+    work.side = side;
     place(art, side * (W / 2 - 3), -paintH * 0.08, z, side < 0 ? "rotateY(90deg)" : "rotateY(-90deg)");
     art.addEventListener("click", () => openViewer(work));
     art.addEventListener("focus", () => goTo(viewZ(i)));
@@ -191,7 +197,10 @@ function build() {
     dot.setAttribute("aria-label", `${work.artist} · ${work.title} 앞으로 가기`);
     dot.style.top = `${(viewZ(i) / geo.maxCam) * 100}%`;
     if (work.lead) dot.classList.add("is-lead");
-    dot.addEventListener("click", () => goTo(viewZ(i)));
+    dot.addEventListener("click", () => {
+      if (look !== 0) setLook(works[i].side, false);
+      goTo(viewZ(i));
+    });
     rail.append(dot);
     return dot;
   });
@@ -200,7 +209,9 @@ function build() {
 }
 
 // i번째 작품이 옆 벽에서 잘 보이는 지점까지 걸어간 거리
+// 고개를 돌린 상태라면 그 작품이 바로 정면에 오는 지점입니다.
 function viewZ(i) {
+  if (look !== 0) return Math.max(0, Math.min(geo.maxCam, geo.P - geo.workZ(i)));
   const d = geo.edgeD * 1.25 + geo.step * 0.15;
   return Math.max(0, Math.min(geo.maxCam, geo.P - geo.workZ(i) - d));
 }
@@ -219,11 +230,20 @@ const smooth = (a, b, x) => {
 
 function render() {
   const { P, maxCam, edgeD } = geo;
-  world.style.transform = `translate3d(0, 0, ${camZ}px)`;
+  // 고개 돌리기: 복도는 눈 위치를 축으로 살짝만 돌고, 그 사이 벽을 정면으로 본 화면(wallView)이 겹쳐 들어옵니다.
+  // 3D 복도를 90도까지 돌리면 아이폰이 무거워하고 면 사이가 비어 보여서, 정면 벽은 평면으로 그립니다.
+  const W = geo.W;
+  const a = Math.abs(turn);
+  const yaw = turn * 40;
+  world.style.transform = a < 0.001
+    ? `translate3d(0, 0, ${camZ}px)`
+    : `translateZ(${P}px) rotateY(${yaw.toFixed(3)}deg) translateZ(${-P}px) translate3d(0, 0, ${camZ}px)`;
+  const behind = a > 0.001 ? W * 0.6 : -2;
+  renderWallView(a);
 
   // 카메라 뒤로 완전히 지나간 바닥·벽 조각은 숨깁니다.
   for (const sg of placed.segs) {
-    const hide = sg.far + camZ > P - 2;
+    const hide = sg.far + camZ > P + behind;
     if (sg.hidden !== hide) { sg.hidden = hide; sg.el.style.display = hide ? "none" : ""; }
   }
 
@@ -232,7 +252,7 @@ function render() {
     const d = P - (w.z + camZ);
     const appear = w.title ? 1 : smooth(P * 2.3, P * 1.7, d);
     const leave = smooth(P * 0.7, P * 1.15, d);
-    const o = appear * leave;
+    const o = appear * leave * (1 - Math.abs(turn));
     w.el.style.opacity = o.toFixed(3);
     w.el.style.visibility = o < 0.01 ? "hidden" : "visible";
   }
@@ -242,8 +262,15 @@ function render() {
   let bestScore = Infinity;
   for (const p of placed.works) {
     const d = P - (p.z + camZ);
-    const off = d < 20;
+    const off = d < -behind;
     if (p.off !== off) { p.off = off; p.el.style.display = off ? "none" : ""; }
+    if (look !== 0) {
+      // 옆을 볼 때: 그쪽 벽에서 정면에 가장 가까운 작품
+      if (p.work.side !== look || Math.abs(d) > W * 0.6) continue;
+      const score = Math.abs(d);
+      if (score < bestScore) { bestScore = score; best = p; }
+      continue;
+    }
     if (d < edgeD * 0.75 || d > edgeD * 2.4) continue;
     const score = Math.abs(d - edgeD * 1.3);
     if (score < bestScore) { bestScore = score; best = p; }
@@ -265,19 +292,131 @@ function render() {
   const t = maxCam ? camZ / maxCam : 0;
   railFill.style.transform = `scaleY(${t.toFixed(4)})`;
   hint.classList.toggle("is-gone", camZ > 40);
+  swipeHint.classList.toggle("is-on", !turnedOnce && look === 0 && !!best && t < 0.985);
+  document.body.dataset.look = String(look);
   document.body.classList.toggle("at-end", t > 0.985);
 }
 
 function tick() {
   const diff = targetZ - camZ;
   camZ = reduceMotion || Math.abs(diff) < 0.3 ? targetZ : camZ + diff * 0.12;
+  const dt = look - turn;
+  turn = reduceMotion || Math.abs(dt) < 0.002 ? look : turn + dt * 0.1;
   render();
-  rafId = camZ === targetZ ? 0 : requestAnimationFrame(tick);
+  rafId = camZ === targetZ && turn === look ? 0 : requestAnimationFrame(tick);
 }
+
+// 정면 벽 화면: 바라보는 쪽 벽의 작품만 평면으로 늘어놓고, 걸어간 거리만큼 옆으로 흘려 보냅니다.
+const wallView = document.getElementById("wall-view");
+const wallTrack = document.getElementById("wall-track");
+let wallSide = 0;
+let wallItems = [];
+
+function fillWallView(side) {
+  wallSide = side;
+  wallTrack.textContent = "";
+  wallItems = [];
+  works.forEach((work, i) => {
+    if (work.side !== side) return;
+    const item = el("button", "wall-art");
+    item.type = "button";
+    item.setAttribute("aria-label", `${work.artist}, ${work.title} 크게 보기`);
+    item.innerHTML = `
+      <span class="art-frame"><img src="${ASSET_ROOT}${work.src}" alt="" decoding="async"></span>
+      <span class="art-plate"><b>${work.artist}</b><span>${work.title}</span></span>`;
+    item.addEventListener("click", () => openViewer(work));
+    wallTrack.append(item);
+    wallItems.push({ el: item, z: geo.workZ(i) });
+  });
+}
+
+function renderWallView(a) {
+  const o = smooth(0.35, 0.95, a);
+  wallView.style.opacity = o.toFixed(3);
+  wallView.style.visibility = o < 0.01 ? "hidden" : "visible";
+  wallView.classList.toggle("is-on", o > 0.5);
+  if (o < 0.01) return;
+  // 벽이 옆에서 정면으로 돌아 들어오는 느낌
+  const swing = (1 - smooth(0.35, 1, a)) * 35 * -Math.sign(turn);
+  wallView.style.transform = `perspective(900px) rotateY(${swing.toFixed(2)}deg)`;
+  // 화면에서의 거리 비율: 벽 그림 높이 / 복도 속 그림 높이
+  const k = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--wall-h")) / geo.paintH;
+  const cx = geo.vw / 2;
+  for (const it of wallItems) {
+    const d = geo.P - (it.z + camZ);         // 앞쪽(+) / 뒤쪽(-)
+    // 왼쪽 벽을 보면 앞쪽이 오른편, 오른쪽 벽을 보면 앞쪽이 왼편
+    const x = cx + d * k * (wallSide < 0 ? 1 : -1);
+    const show = Math.abs(x - cx) < geo.vw * 1.5;
+    it.el.style.display = show ? "" : "none";
+    if (show) it.el.style.transform = `translate(${(x).toFixed(1)}px, 0) translateX(-50%)`;
+  }
+}
+
+function kick() {
+  if (!rafId) rafId = requestAnimationFrame(tick);
+}
+
+// ---------------------------------------------------------------------------
+// 옆으로 밀어 벽 보기
+// 손가락을 왼쪽으로 밀면 오른쪽 벽을, 오른쪽으로 밀면 왼쪽 벽을 봅니다(파노라마처럼).
+// 벽을 보는 동안 스크롤하면 그림 앞을 따라 옆걸음으로 지나갑니다.
+// ---------------------------------------------------------------------------
+function setLook(next, snap = true) {
+  next = Math.max(-1, Math.min(1, next));
+  if (next === look) return;
+  look = next;
+  if (look !== 0) {
+    turnedOnce = true;
+    if (look !== wallSide) fillWallView(look);
+    if (snap) {
+      // 그쪽 벽에서 가장 가까운 작품이 정면에 오도록 몇 걸음 옮깁니다(약간 앞쪽을 우선).
+      let bestI = -1;
+      let bestScore = Infinity;
+      works.forEach((w, i) => {
+        if (w.side !== look) return;
+        const d = geo.P - (geo.workZ(i) + camZ);
+        const score = d < -geo.W * 0.3 ? Math.abs(d) * 3 : Math.abs(d - geo.W * 0.3);
+        if (score < bestScore) { bestScore = score; bestI = i; }
+      });
+      if (bestI >= 0) goTo(viewZ(bestI));
+    }
+  }
+  turnBtns.forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.dir) === look)));
+  kick();
+}
+
+const swipeHint = document.getElementById("swipe-hint");
+const turnBtns = [...document.querySelectorAll(".turn")];
+turnBtns.forEach((b) => b.addEventListener("click", () => {
+  const dir = Number(b.dataset.dir);
+  setLook(look === dir ? 0 : look === -dir ? 0 : dir);
+}));
+
+let touch = null;
+window.addEventListener("touchstart", (e) => {
+  if (e.touches.length !== 1 || viewer.open) { touch = null; return; }
+  touch = { x: e.touches[0].clientX, y: e.touches[0].clientY, done: false };
+}, { passive: true });
+window.addEventListener("touchmove", (e) => {
+  if (!touch || touch.done) return;
+  const dx = e.touches[0].clientX - touch.x;
+  const dy = e.touches[0].clientY - touch.y;
+  if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+    touch.done = true;
+    setLook(look + (dx < 0 ? 1 : -1));
+  }
+}, { passive: true });
+window.addEventListener("touchend", () => { touch = null; }, { passive: true });
+
+window.addEventListener("keydown", (e) => {
+  if (viewer.open || e.altKey || e.metaKey || e.ctrlKey) return;
+  if (e.key === "ArrowLeft") { e.preventDefault(); setLook(look - 1); }
+  if (e.key === "ArrowRight") { e.preventDefault(); setLook(look + 1); }
+});
 
 function onScroll() {
   targetZ = Math.max(0, Math.min(geo.maxCam, window.scrollY));
-  if (!rafId) rafId = requestAnimationFrame(tick);
+  kick();
 }
 
 // ---------------------------------------------------------------------------
@@ -309,6 +448,7 @@ function relayout() {
   lastW = w;
   lastH = h;
   build();
+  if (wallSide) fillWallView(wallSide);
   targetZ = camZ = progress * geo.maxCam;
   window.scrollTo(0, camZ);
   render();
