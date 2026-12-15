@@ -148,18 +148,23 @@ stops.forEach((stop, i) => {
   things.push({ el: node, s: stop.s, a0: stop.at - stop.box / 2 - 20, a1: stop.at + stop.box / 2 + 20, off: 2, work: true, stop });
 });
 
-// 바닥, 벽 윗면(두께), 가운데 벤치: 위에서 내려다볼 때 보이는 것들
+// 바닥, 가운데 벤치, 바깥벽, 유리 천창 지붕: 위에서 내려다볼 때 보이는 것들
 const floor3d = el("div", "floor3d");
 const bench3d = el("div", "bench3d");
 floor3d.setAttribute("aria-hidden", "true");
 bench3d.setAttribute("aria-hidden", "true");
 world.prepend(floor3d, bench3d);
-const caps = [0, 1, 2, 3].map((s) => {
-  const cap = el("div", "cap");
-  cap.setAttribute("aria-hidden", "true");
-  world.append(cap);
-  return cap;
+// 바깥벽: 방 밖에서 보이는 석조 외벽(벽 두께만큼 바깥에, 바깥을 봅니다)
+const outers = [0, 1, 2, 3].map(() => {
+  const o = el("div", "outer");
+  o.setAttribute("aria-hidden", "true");
+  world.append(o);
+  return o;
 });
+// 지붕: 석조 테두리와 가운데 유리 천창. 벽 윗부분을 덮고, 유리 너머로 방 안이 보입니다.
+const roof = el("div", "roof", "<i></i>");
+roof.setAttribute("aria-hidden", "true");
+world.append(roof);
 
 intro.innerHTML = `
   <small>Exhibition Statement</small>
@@ -240,18 +245,25 @@ function measure() {
   bench3d.style.width = bw + "px";
   bench3d.style.height = bd + "px";
   bench3d.style.transform = `translate3d(${room / 2 - bw / 2}px, ${floorY - k * 45}px, ${room / 2 - bd / 2}px) rotateX(90deg)`;
-  // 벽 윗면: 벽 바깥쪽으로 두께 20cm
-  const cap = k * 20;
-  caps.forEach((el, s) => {
+  // 바깥벽: 벽 두께 30cm 바깥에서, 반 크기로 그려 두 배로
+  const thick = k * 30;
+  outers.forEach((el, s) => {
     const [ox, oz] = ORIGINS[s];
     const [nx, nz] = NORMS[s];
     const [dx, dz] = DIRS[s];
-    const x = ox * k - nx * cap - dx * cap;
-    const z = oz * k - nz * cap - dz * cap;
-    el.style.width = room + cap * 2 + "px";
-    el.style.height = cap + "px";
-    el.style.transform = `translate3d(${x}px, ${top}px, ${z}px) rotateY(${-90 * s}deg) rotateX(90deg)`;
+    const len = room + thick * 2;
+    const x = ox * k + dx * (room + thick) - nx * thick;
+    const z = oz * k + dz * (room + thick) - nz * thick;
+    el.style.width = len / 2 + "px";
+    el.style.height = (wallH + k * 25) / 2 + "px";
+    el.style.transform = `translate3d(${x}px, ${top - k * 25}px, ${z}px) rotateY(${-90 * s + 180}deg) scale(2)`;
   });
+  // 지붕: 벽 꼭대기보다 25cm 위, 바깥벽까지 덮습니다(반 크기로 그려 두 배로).
+  const rw = room + thick * 2;
+  roof.style.width = roof.style.height = rw / 2 + "px";
+  roof.style.setProperty("--rim", (rw * 0.13) / 2 + "px");
+  roof.style.setProperty("--pane", (k * 75) / 2 + "px");
+  roof.style.transform = `translate3d(${-thick}px, ${top - k * 25}px, ${-thick}px) rotateX(90deg) scale(2)`;
 }
 
 function camFor(i) {
@@ -268,7 +280,7 @@ function overFor(s) {
   const { k, P, vw, vh, top, wallH } = geo;
   const room = ROOM_CM * k;
   const pitch = 52;
-  const fit = Math.max((room * 1.3 * P) / vw, (room * 1.2 * P) / (vh * (vw > 700 ? 0.62 : 0.5)));
+  const fit = Math.max((room * 1.5 * P) / vw, (room * 1.2 * P) / (vh * 0.5));
   const dist = Math.max(fit, room * 1.1);
   const [nx, nz] = NORMS[s];
   const r = (pitch * Math.PI) / 180;
@@ -311,12 +323,11 @@ function render() {
   document.documentElement.style.setProperty("--eye", eye.toFixed(3));
   document.documentElement.style.setProperty("--out", (1 - smooth(0, 0.3, depth)).toFixed(3));
   floor3d.style.display = bench3d.style.display = depth > 0.97 ? "none" : "";
-  // 벽 윗면은 등을 보이는(가장 가까운) 벽 것은 숨겨 방 안이 들여다보이게 합니다.
-  caps.forEach((c, s) => {
-    const [ox, oz] = ORIGINS[s];
-    const facing = (view.x - ox * geo.k) * NORMS[s][0] + (view.z - oz * geo.k) * NORMS[s][1] > 0;
-    c.style.display = depth > 0.97 || !facing ? "none" : "";
-  });
+  // 지붕과 바깥벽은 천창을 지나 내려가면서 사라집니다.
+  const roofFade = 1 - smooth(0.18, 0.45, depth);
+  roof.style.opacity = roofFade.toFixed(3);
+  roof.style.display = roofFade > 0 ? "" : "none";
+  outers.forEach((o) => (o.style.display = depth > 0.6 ? "none" : ""));
   const inside = depth > 0.98;
   document.body.classList.toggle("is-inside", inside);
   intro.inert = inside;
