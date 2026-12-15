@@ -104,6 +104,8 @@ function build() {
   stage.style.perspective = `${P}px`;
   document.documentElement.style.setProperty("--paint-h", `${paintH}px`);
   document.documentElement.style.setProperty("--corridor-w", `${W}px`);
+  // 고개 돌리기 상자: 눈에서 화면까지 = 화면 너비의 절반(90도 시야)이면 두 면이 모서리에서 꼭 맞습니다.
+  document.documentElement.style.setProperty("--cube", `${Math.round(geo.vw / 2)}px`);
   // 정면 벽 화면에서의 그림 높이
   document.documentElement.style.setProperty("--wall-h", `${Math.round(Math.min(geo.vh * 0.34, geo.vw * 0.42))}px`);
 
@@ -153,7 +155,9 @@ function build() {
     work.side = side;
     place(art, side * (W / 2 - 3), -paintH * 0.08, z, side < 0 ? "rotateY(90deg)" : "rotateY(-90deg)");
     art.addEventListener("click", () => openViewer(work));
-    art.addEventListener("focus", () => goTo(viewZ(i)));
+    // 키보드(Tab)로 작품에 왔을 때만 그 앞으로 걸어갑니다. 크게 보기를 닫을 때 포커스가 돌아오며
+    // 걸어가 버리던 문제(감상하고 나오면 한 칸 앞으로 가 있음)를 막습니다.
+    art.addEventListener("focus", () => { if (art.matches(":focus-visible")) goTo(viewZ(i)); });
     world.append(art);
     placed.works.push({ el: art, z, work });
   });
@@ -241,15 +245,14 @@ const smooth = (a, b, x) => {
 
 function render() {
   const { P, maxCam, edgeD } = geo;
-  // 고개 돌리기: 복도는 눈 위치를 축으로 살짝만 돌고, 그 사이 벽을 정면으로 본 화면(wallView)이 겹쳐 들어옵니다.
-  // 3D 복도를 90도까지 돌리면 아이폰이 무거워하고 면 사이가 비어 보여서, 정면 벽은 평면으로 그립니다.
+  // 고개 돌리기: 앞을 본 복도 화면과 옆 벽을 정면으로 본 화면을, 눈을 가운데 둔 상자의 두 면처럼 놓고
+  // 함께 90도 돌립니다. 실제로 고개를 돌릴 때처럼 앞 화면은 반대쪽으로 비켜나고 벽이 원근을 띠며 돌아 들어옵니다.
+  // (3D 복도 자체를 90도 돌리면 아이폰이 무거워하고 면 사이가 비어 보여서, 면 두 장을 돌리는 방식입니다.)
   const W = geo.W;
   const a = Math.abs(turn);
-  const yaw = turn * 40;
-  world.style.transform = a < 0.001
-    ? `translate3d(0, 0, ${camZ}px)`
-    : `translateZ(${P}px) rotateY(${yaw.toFixed(3)}deg) translateZ(${-P}px) translate3d(0, 0, ${camZ}px)`;
-  const behind = a > 0.001 ? W * 0.6 : -2;
+  world.style.transform = `translate3d(0, 0, ${camZ}px)`;
+  stage.style.transform = a < 0.001 ? "" : `rotateY(${(turn * 90).toFixed(3)}deg)`;
+  const behind = -2;
   renderWallView(a);
 
   // 카메라 뒤로 완전히 지나간 바닥·벽 조각은 숨깁니다.
@@ -344,14 +347,12 @@ function fillWallView(side) {
 }
 
 function renderWallView(a) {
-  const o = smooth(0.35, 0.95, a);
-  wallView.style.opacity = o.toFixed(3);
-  wallView.style.visibility = o < 0.01 ? "hidden" : "visible";
-  wallView.classList.toggle("is-on", o > 0.5);
-  if (o < 0.01) return;
-  // 벽이 옆에서 정면으로 돌아 들어오는 느낌
-  const swing = (1 - smooth(0.35, 1, a)) * 35 * -Math.sign(turn);
-  wallView.style.transform = `perspective(900px) rotateY(${swing.toFixed(2)}deg)`;
+  const on = a > 0.001;
+  wallView.style.visibility = on ? "visible" : "hidden";
+  wallView.classList.toggle("is-on", a > 0.6);
+  if (!on) return;
+  // 옆 벽 면: 다 돌았을 때(turn = wallSide) 정면
+  wallView.style.transform = `rotateY(${((turn - wallSide) * 90).toFixed(3)}deg)`;
   // 화면에서의 거리 비율: 벽 그림 높이 / 복도 속 그림 높이
   const k = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--wall-h")) / geo.paintH;
   const cx = geo.vw / 2;
@@ -446,6 +447,8 @@ function openViewer(work) {
   document.getElementById("viewer-title").textContent = work.title;
   document.getElementById("viewer-size").textContent = [work.size, work.medium].filter(Boolean).join(" · ");
   document.getElementById("viewer-desc").textContent = work.description || "";
+  // 누른 버튼에 포커스가 남아 있으면 닫을 때 그 버튼으로 포커스가 돌아오므로 미리 풀어 둡니다.
+  if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   viewer.showModal();
 }
 viewer.querySelector(".viewer-close").addEventListener("click", () => viewer.close());

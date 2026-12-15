@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="corridor.css?v=4">
+  <link rel="stylesheet" href="corridor.css?v=5">
 </head>
 <body>
   <header class="bar">
@@ -33,6 +33,8 @@
   </header>
 
   <!-- 복도: 화면에 고정된 3D 공간. 스크롤한 만큼 앞으로 걸어갑니다 (corridor.js). -->
+  <!-- 고개 돌리기 상자: 복도 화면과 옆 벽 화면을 눈을 축으로 함께 돌립니다 -->
+  <div class="rig" id="rig">
   <div class="stage" id="stage">
     <div class="world" id="world" aria-hidden="false"></div>
   </div>
@@ -40,6 +42,7 @@
   <!-- 옆으로 밀었을 때 보이는 정면 벽 (corridor.js 「정면 벽 화면」) -->
   <div class="wall-view" id="wall-view">
     <div class="wall-track" id="wall-track"></div>
+  </div>
   </div>
 
   <!-- 걸어온 만큼 채워지는 길 표시. 점을 누르면 그 작품 앞으로 갑니다. -->
@@ -73,6 +76,6 @@
 
   <noscript><p class="noscript">이 페이지는 자바스크립트가 필요해요. <a href="../">전시 사이트</a>에서 작품을 볼 수 있어요.</p></noscript>
   <script src="../data.js?v=1"></script>
-  <script src="corridor.js?v=4"></script>
+  <script src="corridor.js?v=5"></script>
 </body>
 </html>

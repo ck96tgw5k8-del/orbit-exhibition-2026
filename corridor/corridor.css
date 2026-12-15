@@ -48,8 +48,22 @@ a { text-decoration: none; }
 }
 
 /* ── 3D 복도 ──────────────────────────────────────── */
-.stage {
+.rig {
   position: fixed;
+  inset: 0;
+  overflow: hidden;
+  perspective: var(--cube, 200px);
+  perspective-origin: 50% 50%;
+  background: #e9e2d6;
+}
+.stage, .wall-view {
+  /* 눈(화면 앞 --cube 거리)을 축으로 돕니다 */
+  transform-origin: 50% 50% var(--cube, 200px);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.stage {
+  position: absolute;
   inset: 0;
   overflow: hidden;
   perspective-origin: 50% 50%;
@@ -208,17 +222,15 @@ a { text-decoration: none; }
 
 /* ── 정면 벽 화면 ─────────────────────────────────── */
 .wall-view {
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 2;
   visibility: hidden;
-  opacity: 0;
   pointer-events: none;
   background:
     radial-gradient(ellipse 60% 45% at 50% 42%, #fffaf2, #fffaf200 70%),
     linear-gradient(to bottom, #e9e2d6, var(--wall) 12% 70%, #d9cdbb 70%, #c6b8a3 calc(70% + 10px), #a7845f calc(70% + 10px), #9a7550);
   background-color: #9a7550;
-  transform-origin: 50% 50%;
 }
 .wall-view::after {
   /* 옆에서 본 마루: 가로로 놓인 판자 결 */
