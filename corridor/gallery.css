@@ -1,0 +1,596 @@
+/* 고전 미술관: 짙은 붉은 다마스크 벽, 금빛 몰딩과 금박 액자, 천창이 난 아치 천장, 헤링본 마루.
+   천창으로 드는 낮의 자연광이 위에서 전체를 밝히고, 앞쪽 천장 스포트라이트가 가운데 그림을 비춥니다. */
+:root {
+  --ink: #2b1d16;
+  --ceil: calc(max(12px, env(safe-area-inset-top)) + max(80px, 13vh));
+  --dado: 67%;
+  --floor-top: 76%;
+  --pw: min(80vw, 640px);
+  --art-h: min(37vh, 390px);
+  --wall: #66524d;
+  --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .3 0 0 0 0 .25 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  color: var(--ink);
+  background: #5e1915;
+  font-family: "Pretendard Variable", "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+a, button { font: inherit; color: inherit; }
+a { text-decoration: none; }
+
+/* ── 상단 ─────────────────────────────────────────── */
+.bar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: max(12px, env(safe-area-inset-top)) 18px 10px;
+  color: #3a2a1c;
+  pointer-events: none;
+}
+.bar a { pointer-events: auto; }
+.brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 800; font-size: 15px; letter-spacing: -.02em; }
+.brand-mark { width: 24px; height: 24px; border: 1.5px solid currentColor; border-radius: 50%; box-shadow: inset 6px 0 0 #b6c0bd; }
+.bar-link { font-size: 13px; padding: 6px 12px; border: 1px solid #3a2a1c55; border-radius: 999px; background: #fbf6ea80; }
+
+/* ── 전시장: 천장 · 벽 · 바닥 ──────────────────────── */
+.hall {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  /* 화면에 고정된 바탕 벽(3D 벽 뒤 틈을 메웁니다). 무늬 없는 차분한 벽색 */
+  background:
+    var(--noise),
+    linear-gradient(to bottom, #1a0f0a40 var(--ceil), #1a0f0a00 calc(var(--ceil) + 7vh)),
+    linear-gradient(to bottom, #ffe8c829 var(--ceil), #0000 50%, #120a0626 var(--dado)),
+    var(--wall);
+}
+/* 벽 아래 징두리: 짙은 호두나무 판벽, 금빛 띠 */
+.hall::before {
+  content: "";
+  position: absolute;
+  left: 0; right: 0;
+  top: var(--dado);
+  bottom: calc(100% - var(--floor-top));
+  background:
+    linear-gradient(to bottom, #e7c879, #b68a3a 35%, #6e4f1c 70%, #0000 70%),
+    linear-gradient(to bottom, #0000 6px, #0000004d 6px, #0000 14px),
+    repeating-linear-gradient(90deg, #0000 0 calc(var(--pw) / 2 - 18px), #00000038 calc(var(--pw) / 2 - 18px) calc(var(--pw) / 2 - 16px), #ffffff12 calc(var(--pw) / 2 - 16px) calc(var(--pw) / 2 - 14px), #0000 calc(var(--pw) / 2 - 14px) calc(var(--pw) / 2)),
+    linear-gradient(to bottom, #4a2a1a, #3b2014 50%, #2b170e);
+  background-size: 100% 6px, 100% 100%, auto, 100% 100%;
+  background-repeat: no-repeat, no-repeat, repeat, no-repeat;
+  box-shadow: 0 -2px 4px #0000004d;
+  pointer-events: none;
+}
+/* 사진처럼 가장자리를 살짝 눌러 주는 비네트 */
+.hall::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background: radial-gradient(ellipse 85% 75% at 50% 44%, #0000 50%, #14080433 78%, #14080473);
+  pointer-events: none;
+}
+.ceiling {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--ceil);
+  z-index: 1;
+  /* 아치 천장 한가운데로 난 유리 천창, 그 아래 우물 반자 */
+  background:
+    linear-gradient(to bottom, #0000 calc(100% - 22px), #f1e3c2 calc(100% - 22px), #d6bd88 calc(100% - 15px), #e8cf8e calc(100% - 13px), #9c7634 calc(100% - 10px), #efe2c4 calc(100% - 9px), #c9b48d calc(100% - 2px), #6d5636 100%),
+    repeating-linear-gradient(90deg, #0000 0 70px, #0000000c 70px 71px, #ffffff2e 71px 72px, #0000 72px 80px),
+    linear-gradient(to bottom, #f6f8f8 0, #e5ecef 34%, #c9b791 36%, #ece2cc 40%, #dccdaf 70%, #c6b28b calc(100% - 22px));
+}
+.ceiling::before {
+  /* 천창 유리 사이 철골 */
+  content: "";
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  height: 34%;
+  background:
+    repeating-linear-gradient(90deg, #0000 0 46px, #8a8c8a66 46px 47px),
+    linear-gradient(to bottom, #fff 0, #ffffffcc 100%);
+  opacity: .55;
+}
+.ceiling::after {
+  /* 머리 위 가까운 레일: 스포트라이트가 여기 매달려 있습니다 */
+  content: "";
+  position: absolute;
+  left: -2%; right: -2%;
+  top: calc(max(12px, env(safe-area-inset-top)) - 6px);
+  height: 9px;
+  background: linear-gradient(#5b4a32, #2a2117 45%, #140f0a);
+  box-shadow: 0 4px 6px #0003;
+}
+
+/* 앞쪽 천장에서 가운데 그림을 겨누는 스포트라이트 */
+.spot {
+  position: absolute;
+  left: 50%;
+  top: calc(max(12px, env(safe-area-inset-top)) + 1px);
+  z-index: 7;
+  width: 0;
+  pointer-events: none;
+}
+.spot .stem {
+  position: absolute;
+  left: -5px;
+  top: 0;
+  width: 10px;
+  height: 16px;
+  background: linear-gradient(90deg, #1a140d, #6b5a3e 45%, #1d160f);
+}
+.spot .can {
+  /* 뒤에서 올려다본 원통 기구: 벽 쪽으로 기울어 렌즈는 보이지 않고 가장자리만 빛납니다 */
+  position: absolute;
+  left: -21px;
+  top: 12px;
+  width: 42px;
+  height: 50px;
+  border-radius: 9px 9px 20px 20px / 9px 9px 14px 14px;
+  background:
+    radial-gradient(ellipse 60% 30% at 50% 90%, #00000080, #0000 70%),
+    linear-gradient(90deg, #120f0b, #3d3328 22%, #8a7a62 36%, #3a3026 52%, #16120d 78%, #0b0907);
+  box-shadow: 0 6px 10px #0004;
+}
+.spot .can::after {
+  content: "";
+  position: absolute;
+  left: 4px; right: 4px; bottom: -3px;
+  height: 7px;
+  border-radius: 50%;
+  background: #fff7e2;
+  box-shadow: 0 0 8px 3px #fff0cfcc, 0 0 22px 8px #ffe9bf66;
+}
+.beam {
+  /* 기구에서 그림까지 공기 중에 아주 옅게 보이는 빛 */
+  position: absolute;
+  left: 50%;
+  top: calc(max(12px, env(safe-area-inset-top)) + 58px);
+  z-index: 5;
+  width: min(70vw, 520px);
+  height: calc(var(--floor-top) * .48);
+  transform: translateX(-50%);
+  clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%);
+  background: linear-gradient(to bottom, #ffeccb2e, #ffeccb0d 70%, #ffeccb00);
+  -webkit-mask-image: linear-gradient(to right, #0000 8%, #000 42%, #000 58%, #0000 92%);
+  mask-image: linear-gradient(to right, #0000 8%, #000 42%, #000 58%, #0000 92%);
+  pointer-events: none;
+}
+
+.floor {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  top: var(--floor-top);
+  /* 원근이 들어간 헤링본 마루 */
+  background:
+    linear-gradient(to bottom, #1e0f0659, #1e0f0600 22%),
+    var(--noise),
+    url("parquet.svg") center top / cover no-repeat,
+    #4a2f18;
+}
+.floor::before {
+  /* 검은 대리석 걸레받이 */
+  content: "";
+  position: absolute;
+  left: 0; right: 0;
+  bottom: 100%;
+  height: max(10px, 1.6vh);
+  background: linear-gradient(#cfa65a 0 2px, #2a211c 2px, #1a1411 60%, #0f0c0a);
+  box-shadow: 0 2px 3px #0006;
+}
+.floor::after {
+  /* 니스 칠한 마루에 비친 천창빛과 가운데 그림의 따뜻한 빛 */
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 22% 60% at 50% 0, #ffd9a04d, #ffd9a000 70%),
+    linear-gradient(to bottom, #fff1d633, #fff0 30%, #fff0 60%, #fff1d61a);
+}
+
+/* ── 3D 전시장: 벽 칸과 작품을 방 안에 세우고 보는 사람만 움직입니다 ── */
+.stage {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  touch-action: none;
+}
+.world {
+  position: absolute;
+  left: 50%;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+.world > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  backface-visibility: hidden;
+}
+.seg {
+  /* 벽 한 칸: 차분한 벽색, 위는 천창빛, 아래는 금띠 두른 판벽과 검은 걸레받이 */
+  background:
+    linear-gradient(to bottom, #0000 85%, #e7c879 85%, #b68a3a 85.5%, #6e4f1c 86%, #0000004d 86%, #0000 87.5%),
+    linear-gradient(to bottom, #0000 85%, #4a2a1a 85%, #3b2014 92%, #2b170e 97.4%, #cfa65a 97.4%, #cfa65a 97.7%, #1a1411 97.7%, #0f0c0a),
+    var(--noise),
+    linear-gradient(to bottom, #1a0f0a40, #1a0f0a00 11%),
+    linear-gradient(to bottom, #ffe8c829, #0000 40%, #120a0626 85%),
+    var(--wall);
+}
+.seg.corner-l { box-shadow: inset 28px 0 30px -18px #0a050373; }
+.seg.corner-r { box-shadow: inset -28px 0 30px -18px #0a050373; }
+.wall-title {
+  /* 벽 위쪽의 주제 글씨 */
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding-top: max(10px, calc(var(--wall-h) * .035));
+  font-family: "Gowun Batang", serif;
+  color: #e5c983;
+  text-shadow: 0 1px 0 #2a1610;
+}
+.wall-title small { font-family: Georgia, serif; font-size: 11px; letter-spacing: .3em; color: #c9a965; }
+.wall-title b { font-size: clamp(14px, 3.4vw, 19px); letter-spacing: .12em; font-weight: 700; }
+.work {
+  display: grid;
+  place-items: center;
+  padding: calc(var(--wall-h) * .11) 10px calc(var(--wall-h) * .19);
+}
+.work::before {
+  /* 스포트라이트가 벽에 만든 따뜻한 빛 웅덩이: 가장자리가 또렷하게 떨어지는 타원 */
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: 124%;
+  height: 92%;
+  transform: translate(-50%, -50%);
+  background:
+    radial-gradient(ellipse 34% 30% at 50% 30%, #ffdcb055 0, #ffdcb000 100%),
+    radial-gradient(ellipse 50% 50% at 50% 46%, #ffc89a66 0, #ffc49860 40%, #ffc0944a 55%, #ffbd9012 66%, #ffbd9000 73%);
+  opacity: 0;
+  transition: opacity .8s ease;
+  pointer-events: none;
+}
+.work.is-lit::before { opacity: 1; }
+.work .art { pointer-events: auto; }
+
+/* 작품과 캡션 */
+.piece {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: end;
+  gap: 18px;
+  filter: brightness(.68) saturate(.85);
+  transition: filter .8s ease;
+}
+.work.is-lit .piece { filter: none; }
+.art { padding: 0; border: 0; background: none; cursor: zoom-in; }
+.frame {
+  /* 금박 조각 액자: 바깥 굽은 몰딩, 안쪽 구슬띠, 리넨 안틀 */
+  position: relative;
+  display: block;
+  padding: clamp(11px, 2.4vw, 20px);
+  background:
+    var(--noise),
+    linear-gradient(135deg, #fff6d266, #fff0 30%, #fff0 70%, #0000002e),
+    repeating-linear-gradient(45deg, #0000 0 3px, #5a3a0a1f 3px 4px),
+    linear-gradient(to bottom, #f3d68a, #c99a3e 30%, #a87a2a 55%, #e2c06e 80%, #8d6420);
+  box-shadow:
+    inset 0 0 0 1px #6b4a17,
+    inset 0 0 0 3px #f2d688,
+    inset 0 0 0 4px #8a6421,
+    inset 0 2px 1px 4px #fff2c255,
+    inset 0 -3px 3px 3px #3d280a66,
+    inset 0 0 0 calc(clamp(11px, 2.4vw, 20px) - 3px) #0000,
+    1px 3px 3px #1004024d,
+    5px 16px 24px -6px #10040280;
+  transition: box-shadow .8s ease;
+}
+.work.is-lit .frame {
+  /* 앞 위에서 비추니 그림자는 아래로 짧고 진하게 */
+  box-shadow:
+    inset 0 0 0 1px #6b4a17,
+    inset 0 0 0 3px #fbe3a0,
+    inset 0 0 0 4px #8a6421,
+    inset 0 2px 1px 4px #fff6d077,
+    inset 0 -3px 3px 3px #3d280a66,
+    1px 4px 3px #10040266,
+    3px 22px 24px -8px #100402a6;
+}
+.frame::after {
+  /* 리넨 안틀 위에 드리운 액자 턱 그늘 + 유리 반사 + 안쪽 금 구슬띠 */
+  content: "";
+  position: absolute;
+  inset: clamp(11px, 2.4vw, 20px);
+  background: linear-gradient(118deg, #ffffff00 30%, #ffffff17 38%, #ffffff06 46%, #ffffff00 52%);
+  box-shadow: 0 0 0 2px #b8892f, 0 0 0 3px #4d330d, inset 0 4px 5px -1px #00000059, inset 3px 0 4px -1px #00000038;
+  pointer-events: none;
+}
+.art img {
+  display: block;
+  width: auto;
+  height: auto;
+  padding: clamp(7px, 1.6vw, 14px);
+  background: var(--noise), linear-gradient(160deg, #e9dfc8, #d8cbae);
+  max-height: var(--art-h);
+  max-width: calc(var(--pw) - 200px);
+  max-height: min(var(--art-h), calc(var(--wall-h) * .56));
+  outline: 1px solid #00000026;
+  outline-offset: calc(-1 * clamp(7px, 1.6vw, 14px));
+}
+.caption {
+  /* 벽에 붙인 폼보드 명제표 */
+  display: grid;
+  gap: 3px;
+  width: 150px;
+  padding: 12px 14px;
+  background: linear-gradient(160deg, #f8f1e1, #ebdfc6);
+  box-shadow: 0 0 0 .5px #0000001a, 2px 3px 5px #1004024d;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #3f3d35;
+}
+.caption b { font-size: 14px; }
+.caption span { font-family: "Gowun Batang", serif; font-size: 14px; }
+.caption small { color: #77756b; }
+.caption em { font-style: normal; font-size: 11px; color: #8b7862; }
+
+/* 폰: 캡션은 그림 아래 오른쪽에 */
+@media (max-width: 700px) {
+  :root { --pw: 80vw; --art-h: 32vh; }
+  .piece { grid-template-columns: auto; justify-items: end; gap: 12px; }
+  .art img { max-width: calc(var(--pw) - 40px); }
+  .caption { width: auto; min-width: 140px; padding: 9px 12px; }
+}
+
+/* ── 앞쪽 벤치: 가까이 있어 살짝 흐리게(초점 밖) ─────────── */
+.bench {
+  position: absolute;
+  left: 50%;
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 60px);
+  z-index: 4;
+  width: min(70vw, 560px);
+  height: min(10vh, 86px);
+  transform: translateX(-50%);
+  filter: blur(1px);
+  pointer-events: none;
+}
+.bench i { position: absolute; display: block; }
+.bench .shade {
+  /* 바닥에 깔린 그림자 (창빛이 왼쪽에서 오니 오른쪽으로 조금 밀림) */
+  left: -6%; right: -12%; bottom: -16%;
+  height: 46%;
+  background: radial-gradient(ellipse 50% 50% at 55% 50%, #24160a73, #24160a00 72%);
+}
+.bench .top {
+  /* 붉은 벨벳 쿠션 윗면: 위에서 조금 내려다보입니다 */
+  left: 0; right: 0; top: 0;
+  height: 30%;
+  clip-path: polygon(3% 0, 97% 0, 100% 100%, 0 100%);
+  border-radius: 6px 6px 0 0;
+  background:
+    radial-gradient(ellipse 40% 90% at 40% 10%, #ff9a8a33, #fff0 70%),
+    repeating-linear-gradient(90deg, #0000 0 calc(12.5% - 2px), #00000033 calc(12.5% - 2px) 12.5%),
+    linear-gradient(#8e2a22, #6a1914 60%, #561310);
+}
+.bench .front {
+  left: 0; right: 0; top: 30%;
+  height: 20%;
+  border-radius: 0 0 5px 5px;
+  background: linear-gradient(#cfa24f 0 2px, #4c100c 2px, #320907);
+  box-shadow: 0 4px 5px #0005;
+}
+.bench .leg {
+  /* 금빛 다리 */
+  top: 50%; bottom: 0;
+  width: 2.6%;
+  min-width: 6px;
+  border-radius: 0 0 40% 40%;
+  background: linear-gradient(90deg, #6b4a17, #f0d283 40%, #8d6420);
+}
+.bench .l { left: 9%; }
+.bench .r { right: 9%; }
+
+/* ── 아래 안내와 넘기기 ──────────────────────────────── */
+.hint {
+  position: absolute;
+  left: 0; right: 0;
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 60px + min(10vh, 86px) + 14px);
+  z-index: 7;
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  color: #fffaf0;
+  text-shadow: 0 1px 6px #000a;
+  transition: opacity .5s ease;
+  pointer-events: none;
+}
+.hint.is-gone { opacity: 0; }
+.nav {
+  position: absolute;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  z-index: 8;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px;
+  border-radius: 999px;
+  background: #fbf8f2;
+  box-shadow: 0 6px 20px #0005;
+  max-width: calc(100vw - 24px);
+}
+.count { margin: 0; min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.arrow {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #fff;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.plan-btn {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 1.5px solid #2b1d1633;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 18px;
+  cursor: pointer;
+}
+.arrow.is-exit { background: #9c7634; }
+.arrow:disabled { background: #2b1d1633; cursor: default; }
+
+/* ── 작품 크게 보기 ───────────────────────────────── */
+.viewer { width: min(960px, 100vw); max-width: 100vw; max-height: 100dvh; padding: 0; border: 0; background: transparent; color: var(--ink); overflow: visible; }
+.viewer::backdrop { background: #16120eee; }
+.viewer figure { margin: 0; display: grid; justify-items: center; gap: 18px; padding: 56px 20px 28px; }
+.viewer img { max-width: 100%; max-height: 68dvh; border: 10px solid #fbfaf6; box-shadow: 0 20px 50px #0007; }
+.viewer figcaption { display: grid; justify-items: center; gap: 4px; text-align: center; color: #f3eee6; max-width: 34em; }
+.viewer small { font-size: 13px; color: #d6cfc2; }
+.viewer b { font-family: "Gowun Batang", serif; font-size: 22px; }
+.viewer span { font-size: 13px; color: #bdb5a7; }
+.viewer p { margin: 6px 0 0; font-size: 15px; line-height: 1.6; color: #e6e0d4; }
+.viewer p:empty, .viewer span:empty { display: none; }
+.viewer-close { position: absolute; top: 12px; right: 14px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #ffffff1f; color: #fff; font-size: 26px; cursor: pointer; }
+
+.noscript { position: fixed; inset: 40% 0 auto; text-align: center; z-index: 9; color: #fff; }
+
+@media (prefers-reduced-motion: reduce) {
+  .work::before, .frame, .piece, .hint, .entry, .plan { transition: none; }
+}
+
+/* ── 첫 화면: 위에서 내려다본 전시장 ─────────────────── */
+.entry {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  display: grid;
+  place-items: center;
+  padding: calc(max(12px, env(safe-area-inset-top)) + 54px) 12px max(16px, env(safe-area-inset-bottom));
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 50%, #3a2c24, #1d1511);
+  perspective: 900px;
+  transition: opacity .9s ease .25s, visibility 0s linear 1.15s;
+}
+.plan {
+  --room: min(92vw, calc(100dvh - 120px), 640px);
+  width: var(--room);
+  height: var(--room);
+  transform-origin: 50% 60%;
+  transition: transform 1.1s cubic-bezier(.5, 0, .3, 1);
+}
+body.is-inside .entry { opacity: 0; visibility: hidden; }
+body.is-inside .plan { transform: rotateX(58deg) scale(2.6); }
+body:not(.is-inside) .bar { color: #f1e6cf; }
+body:not(.is-inside) .bar-link { border-color: #f1e6cf55; background: #0000; }
+.plan-room {
+  /* 방 테두리 = 벽 두께. 안쪽은 위에서 본 헤링본 마루 */
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border: clamp(14px, 3.4vw, 22px) solid var(--wall);
+  outline: 1px solid #00000066;
+  box-shadow: inset 0 0 0 2px #cfa65a, inset 0 0 40px #0008, 0 30px 60px #0009;
+}
+.plan-floor {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 45%, #fff3d633, #0000 70%), url("parquet-top.svg") 0 0 / 70.7px 14.14px;
+  filter: saturate(.9);
+}
+.plan-bench { position: absolute; left: 50%; top: 50%; width: 30%; height: 6%; transform: translate(-50%, -50%); background: #6a1914; border-radius: 4px; box-shadow: 0 3px 6px #0006; }
+.plan-text {
+  position: absolute;
+  inset: 15% 19%;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  text-align: center;
+  padding: clamp(8px, 2.4vw, 24px);
+  background: #fbf5e8;
+  box-shadow: 0 10px 30px #0006;
+  font-family: "Gowun Batang", serif;
+  color: #33251c;
+  overflow: hidden;
+}
+.plan-text small { display: block; font-family: Georgia, serif; font-size: 10px; letter-spacing: .26em; text-transform: uppercase; color: #9c7634; }
+.plan-text h1 { margin: 4px 0 6px; font-size: clamp(16px, 4.2vw, 26px); line-height: 1.25; }
+.plan-text p { margin: 0 0 4px; font-size: clamp(10px, 2.5vw, 14px); line-height: 1.5; }
+.plan-text .enter {
+  margin-top: 6px;
+  padding: clamp(8px, 2vw, 12px) clamp(20px, 5vw, 30px);
+  border: 0;
+  border-radius: 999px;
+  background: #2b1d16;
+  color: #f6e7c4;
+  font-family: "Pretendard Variable", sans-serif;
+  font-size: clamp(13px, 3.4vw, 15px);
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 0 0 4px #cfa65a55;
+  animation: pulse 2.2s ease-in-out infinite;
+}
+@keyframes pulse { 50% { box-shadow: 0 0 0 9px #cfa65a22; } }
+.plan-text em { margin-top: 6px; font-style: normal; font-family: "Pretendard Variable", sans-serif; font-size: 11px; color: #8b7862; }
+/* 벽 이름: 벽 바로 안쪽에 */
+.plan-wall {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  gap: 0;
+  padding: 2px 8px;
+  border: 0;
+  background: none;
+  font-family: "Gowun Batang", serif;
+  color: #fff3d8;
+  text-shadow: 0 1px 3px #000c;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.plan-wall small { font-family: Georgia, serif; font-size: 10px; letter-spacing: .2em; color: #e7c879; }
+.plan-wall b { font-size: clamp(12px, 3vw, 15px); }
+.plan-wall span { display: none; }
+.plan-wall.w0 { left: 50%; top: 3%; transform: translateX(-50%); }
+.plan-wall.w1 { right: 8.5%; top: 50%; transform: translateY(-50%); writing-mode: vertical-rl; }
+.plan-wall.w2 { left: 50%; bottom: 3%; transform: translateX(-50%); }
+.plan-wall.w3 { left: 8.5%; top: 50%; transform: translateY(-50%); writing-mode: vertical-rl; }
+/* 작품 자리: 벽에 붙은 금빛 막대 + 번호 */
+.plan-art { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; width: 18%; height: 18%; }
+.plan-art i { position: absolute; background: linear-gradient(90deg, #8d6420, #f0d283, #8d6420); box-shadow: 0 0 6px #ffd98a88; }
+.plan-art span { position: absolute; font: 700 10px/1 "Pretendard Variable", sans-serif; color: #2b1d16; background: #e7c879; border-radius: 50%; width: 16px; height: 16px; display: grid; place-items: center; }
+/* 벽 I(위): 왼→오, II(오른쪽): 위→아래, III(아래): 오→왼, IV(왼쪽): 아래→위 — 들어가서 도는 방향 그대로 */
+.plan-art.w0 { top: -1.5%; left: calc(var(--at) - 9%); }
+.plan-art.w0 i { left: 15%; right: 15%; top: 0; height: 5px; }
+.plan-art.w0 span { left: calc(50% - 8px); top: 10px; }
+.plan-art.w1 { right: -1.5%; top: calc(var(--at) - 9%); }
+.plan-art.w1 i { top: 15%; bottom: 15%; right: 0; width: 5px; }
+.plan-art.w1 span { top: calc(50% - 8px); right: 10px; }
+.plan-art.w2 { bottom: -1.5%; right: calc(var(--at) - 9%); }
+.plan-art.w2 i { left: 15%; right: 15%; bottom: 0; height: 5px; }
+.plan-art.w2 span { left: calc(50% - 8px); bottom: 10px; }
+.plan-art.w3 { left: -1.5%; bottom: calc(var(--at) - 9%); }
+.plan-art.w3 i { top: 15%; bottom: 15%; left: 0; width: 5px; }
+.plan-art.w3 span { top: calc(50% - 8px); left: 10px; }
+@media (max-width: 700px) { .plan-text em, .plan-text small { display: none; } }
