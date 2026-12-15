@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#2b2622">
+  <meta name="theme-color" content="#eeebe5">
   <title>전시 둘러보기 | 제3회 오르빛회원전 「색을 담다」</title>
   <meta name="description" content="미술관 벽 앞에 선 눈높이로, 옆으로 넘기며 작품을 한 점씩 감상합니다.">
   <link rel="canonical" href="https://ck96tgw5k8-del.github.io/orbit-exhibition-2026/corridor/">
@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="gallery.css?v=1">
+  <link rel="stylesheet" href="gallery.css?v=2">
 </head>
 <body>
   <header class="bar">
@@ -32,12 +32,14 @@
     <a class="bar-link" href="../#info">전시 안내</a>
   </header>
 
-  <!-- 미술관 벽 앞: 벽과 바닥, 앞쪽 벤치는 그대로 있고 작품만 옆으로 흘러갑니다 (gallery.js) -->
+  <!-- 미술관 벽 앞: 창빛이 드는 벽과 바닥, 앞쪽 천장의 스포트라이트와 벤치는 그대로 있고 작품만 옆으로 흘러갑니다 (gallery.js) -->
   <main class="hall" aria-label="전시 관람">
     <div class="ceiling" aria-hidden="true"></div>
     <div class="floor" aria-hidden="true"></div>
     <div class="track" id="track"></div>
-    <div class="bench" aria-hidden="true"><i class="seat"></i><i class="leg l"></i><i class="leg r"></i></div>
+    <div class="spot" aria-hidden="true"><i class="stem"></i><i class="can"></i></div>
+    <div class="beam" aria-hidden="true"></div>
+    <div class="bench" aria-hidden="true"><i class="shade"></i><i class="leg l"></i><i class="leg r"></i><i class="front"></i><i class="top"></i></div>
     <p class="hint" id="hint">옆으로 넘기며 한 점씩 감상해요</p>
     <nav class="nav" aria-label="작품 넘기기">
       <button class="arrow" id="prev" type="button" aria-label="이전 작품">‹</button>
@@ -61,6 +63,6 @@
 
   <noscript><p class="noscript">이 페이지는 자바스크립트가 필요해요. <a href="../">전시 사이트</a>에서 작품을 볼 수 있어요.</p></noscript>
   <script src="../data.js?v=1"></script>
-  <script src="gallery.js?v=1"></script>
+  <script src="gallery.js?v=2"></script>
 </body>
 </html>
