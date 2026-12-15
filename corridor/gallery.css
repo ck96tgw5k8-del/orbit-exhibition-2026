@@ -1,0 +1,314 @@
+:root {
+  --ink: #263126;
+  --wall: #ddd5c8;
+  --wall-lit: #fbf4e6;
+  --floor-top: 74%;
+  --pw: min(80vw, 640px);
+  --art-h: min(38vh, 400px);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  color: var(--ink);
+  background: #2b2622;
+  font-family: "Pretendard Variable", "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+a, button { font: inherit; color: inherit; }
+a { text-decoration: none; }
+
+/* ── 상단 ─────────────────────────────────────────── */
+.bar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: max(12px, env(safe-area-inset-top)) 18px 10px;
+  color: #f3eee6;
+}
+.brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 800; font-size: 15px; letter-spacing: -.02em; }
+.brand-mark { width: 24px; height: 24px; border: 1.5px solid currentColor; border-radius: 50%; box-shadow: inset 6px 0 0 #b6c0bd; }
+.bar-link { font-size: 13px; padding: 6px 12px; border: 1px solid #f3eee655; border-radius: 999px; }
+
+/* ── 전시장: 천장 · 벽 · 바닥 ──────────────────────── */
+.hall {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  /* 벽: 위는 천장 그늘, 아래로 갈수록 살짝 밝다가 걸레받이 */
+  background:
+    radial-gradient(ellipse 120% 70% at 50% 45%, #0000 40%, #00000024),
+    linear-gradient(to bottom, #b9b0a3 0, var(--wall) 22%, #e2dbcf calc(var(--floor-top) - 2%), #bdb2a2 calc(var(--floor-top) - 1.2%), #a89c8a var(--floor-top));
+}
+.ceiling {
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(max(12px, env(safe-area-inset-top)) + 54px);
+  background: linear-gradient(#24201c, #3a332c);
+  box-shadow: 0 6px 18px #0004;
+  z-index: 1;
+}
+.ceiling::after {
+  /* 조명 레일 */
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: 8px;
+  height: 3px;
+  background: #15120f;
+}
+.floor {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  top: var(--floor-top);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cg stroke='%235a3d22' stroke-opacity='.3' stroke-width='1.2'%3E%3Cline x1='50' y1='0' x2='-150' y2='100' vector-effect='non-scaling-stroke'/%3E%3Cline x1='50' y1='0' x2='-134' y2='100' vector-effect='non-scaling-stroke'/%3E%3Cline x1='50' y1='0' x2='-118' y2='100' vector-effect='non-scaling-stroke'/%3E%3Cline x1='50' y1='0' x2='-102' y2='100' vector-effect='non-scaling-stroke'/%3E%3Cline x1='50' y1='0' x2='-86' y2='100' vector-effect='non-scaling-stroke'/%3E%3Cline x1='50' y1='0' x2='-70' y2='100' vector-effect='non-scaling-stroke'/%3E%3Cline x1='50' y1='0' x2='-54' y2='100' vector-effect='non-scaling-stroke'/%3E%3Cline x1='50' y1='0' x2='-38' y2='100' vector-effect='non-scaling-stroke'/%3E%3Cline x1='50' y1='0' x2='-22' y2='100' vector-effect='non-scaling-stroke'/%3E%3Cline x1='50' y1='0' x2='-6' y2='100' vector-effect='non-scaling-stroke'/%3E%3Cline x1='50' y1='0' x2='10' y2='100' vector-effect='non-scaling-stroke'/%3E%3Cline x1='50' y1='0' x2='26' y2='100' vector-effect='non-scaling-stroke'/%3E%3Cline x1='50' y1='0' x2='42' y2='100' vector-effect='non-scaling-stroke'/%3E%3Cline x1='50' y1='0' x2='58' y2='100' vector-effect='non-scaling-stroke'/%3E%3Cline x1='50' y1='0' x2='74' y2='100' vector-effect='non-scaling-stroke'/%3E%3Cline x1='50' y1='0' x2='90' y2='100' vector-effect='non-scaling-stroke'/%3E%3Cline x1='50' y1='0' x2='106' y2='100' vector-effect='non-scaling-stroke'/%3E%3Cline x1='50' y1='0' x2='122' y2='100' vector-effect='non-scaling-stroke'/%3E%3Cline x1='50' y1='0' x2='138' y2='100' vector-effect='non-scaling-stroke'/%3E%3Cline x1='50' y1='0' x2='154' y2='100' vector-effect='non-scaling-stroke'/%3E%3Cline x1='50' y1='0' x2='170' y2='100' vector-effect='non-scaling-stroke'/%3E%3Cline x1='50' y1='0' x2='186' y2='100' vector-effect='non-scaling-stroke'/%3E%3Cline x1='50' y1='0' x2='202' y2='100' vector-effect='non-scaling-stroke'/%3E%3Cline x1='50' y1='0' x2='218' y2='100' vector-effect='non-scaling-stroke'/%3E%3Cline x1='50' y1='0' x2='234' y2='100' vector-effect='non-scaling-stroke'/%3E%3Cline x1='50' y1='0' x2='250' y2='100' vector-effect='non-scaling-stroke'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat,
+    linear-gradient(to bottom, #7d5c3d, #9a7550 35%, #a8825c);
+}
+.floor::after {
+  /* 앞으로 올수록 밝아지는 바닥 반사 */
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 60% 80% at 50% 0, #fff3dc22, #0000 70%);
+}
+
+/* ── 작품이 흘러가는 벽 ─────────────────────────────── */
+.track {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  padding-inline: calc((100vw - var(--pw)) / 2);
+  scrollbar-width: none;
+}
+.track::-webkit-scrollbar { display: none; }
+.panel {
+  position: relative;
+  flex: 0 0 var(--pw);
+  height: 100%;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+  display: grid;
+  place-items: center;
+  /* 그림이 벽 가운데(바닥선 위)에 오도록 아래쪽을 비워 둡니다 */
+  padding: 80px 14px 30vh;
+}
+
+/* 천장 조명: 기구는 늘 있고, 가운데 칸에서만 빛 줄기와 벽의 빛 웅덩이가 켜집니다 */
+.lamp {
+  position: absolute;
+  left: 50%;
+  top: calc(max(12px, env(safe-area-inset-top)) + 48px);
+  z-index: 3;
+  width: 22px;
+  height: 16px;
+  margin-left: -11px;
+  border-radius: 3px 3px 9px 9px;
+  background: linear-gradient(#3a332c, #120f0c);
+  pointer-events: none;
+}
+.lamp i {
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  width: min(78vw, 560px);
+  height: 62vh;
+  transform: translateX(-50%);
+  clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%);
+  background: linear-gradient(to bottom, #fff6e0cc, #fff4dc33 55%, #fff4dc00);
+  opacity: 0;
+  transition: opacity .7s ease;
+  mix-blend-mode: screen;
+}
+.panel::before {
+  /* 벽에 떨어진 빛 웅덩이 */
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  width: 115%;
+  height: 72%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(ellipse 50% 50% at 50% 40%, #fff6e4f2, #fbf0dc99 40%, #fbf0dc00 72%);
+  opacity: 0;
+  transition: opacity .7s ease;
+  pointer-events: none;
+}
+.panel.is-lit .lamp i, .panel.is-lit::before { opacity: 1; }
+.panel.is-lit .lamp::after {
+  /* 켜진 조명 끝의 작은 빛 */
+  content: "";
+  position: absolute;
+  left: 3px; right: 3px; bottom: -2px;
+  height: 4px;
+  border-radius: 50%;
+  background: #fff6de;
+  box-shadow: 0 0 10px 3px #fff1cf;
+}
+
+/* 작품과 캡션 */
+.piece {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: end;
+  gap: 18px;
+  filter: brightness(.58) saturate(.75);
+  transition: filter .7s ease;
+}
+.panel.is-lit .piece, .panel.is-lit .wall-text { filter: none; }
+.art { padding: 0; border: 0; background: none; cursor: zoom-in; }
+.frame {
+  display: block;
+  padding: clamp(8px, 1.8vw, 14px);
+  background: #fbfaf6;
+  border: clamp(5px, 1.2vw, 9px) solid #2e2721;
+  box-shadow: 0 18px 30px #2a1d1059, 0 3px 6px #2a1d1040;
+}
+.art img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-height: var(--art-h);
+  max-width: calc(var(--pw) - 210px);
+}
+.caption {
+  display: grid;
+  gap: 3px;
+  width: 150px;
+  padding: 12px 14px;
+  background: #faf7f1;
+  box-shadow: 0 2px 6px #2a1d1026;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #3f3d35;
+}
+.caption b { font-size: 14px; }
+.caption span { font-family: "Gowun Batang", serif; font-size: 14px; }
+.caption small { color: #77756b; }
+.caption em { font-style: normal; font-size: 11px; color: #8b7862; }
+
+/* 서문 · 안내: 벽에 붙인 글씨 */
+.wall-text {
+  max-width: 30em;
+  text-align: center;
+  font-family: "Gowun Batang", serif;
+  color: #3a3730;
+  filter: brightness(.6);
+  transition: filter .7s ease;
+}
+.wall-text small { display: block; font-family: Georgia, serif; font-size: 12px; letter-spacing: .28em; text-transform: uppercase; color: #6d6b60; }
+.wall-text h1 { margin: 12px 0 16px; font-size: clamp(26px, 6.5vw, 40px); line-height: 1.3; }
+.wall-text p { margin: 0 0 10px; font-size: clamp(14px, 3.6vw, 17px); line-height: 1.8; }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 14px; font-family: "Pretendard Variable", sans-serif; }
+.actions a, .actions button { padding: 11px 20px; border-radius: 999px; border: 1.5px solid var(--ink); background: transparent; font-size: 14px; cursor: pointer; }
+.actions a { background: var(--ink); color: #fff; }
+
+/* 폰: 캡션은 그림 아래 오른쪽에 */
+@media (max-width: 700px) {
+  :root { --pw: 80vw; --art-h: 36vh; }
+  .piece { grid-template-columns: auto; justify-items: end; gap: 12px; }
+  .art img { max-width: calc(var(--pw) - 40px); }
+  .caption { width: auto; min-width: 140px; padding: 9px 12px; }
+}
+
+/* ── 앞쪽 벤치 ─────────────────────────────────────── */
+.bench {
+  position: absolute;
+  left: 50%;
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 62px);
+  z-index: 4;
+  width: min(64vw, 520px);
+  height: min(9vh, 70px);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.bench .seat {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 32%;
+  border-radius: 6px;
+  background: linear-gradient(#6b4c30, #3f2b1a 70%, #2c1e12);
+  box-shadow: 0 10px 18px #0006;
+}
+.bench .leg {
+  position: absolute;
+  bottom: 0;
+  width: 7%;
+  height: 72%;
+  background: linear-gradient(90deg, #1e150d, #3a2818);
+}
+.bench .l { left: 8%; }
+.bench .r { right: 8%; }
+
+/* ── 아래 안내와 넘기기 ──────────────────────────────── */
+.hint {
+  position: absolute;
+  left: 0; right: 0;
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 62px + min(9vh, 70px) + 12px);
+  z-index: 4;
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  color: #fff8ec;
+  text-shadow: 0 1px 6px #0009;
+  transition: opacity .5s ease;
+  pointer-events: none;
+}
+.hint.is-gone { opacity: 0; }
+.nav {
+  position: absolute;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  z-index: 5;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px;
+  border-radius: 999px;
+  background: #fbf8f2;
+  box-shadow: 0 6px 20px #0005;
+  max-width: calc(100vw - 24px);
+}
+.count { margin: 0; min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.arrow {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #fff;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.arrow:disabled { background: #26312633; cursor: default; }
+
+/* ── 작품 크게 보기 ───────────────────────────────── */
+.viewer { width: min(960px, 100vw); max-width: 100vw; max-height: 100dvh; padding: 0; border: 0; background: transparent; color: var(--ink); overflow: visible; }
+.viewer::backdrop { background: #16120eee; }
+.viewer figure { margin: 0; display: grid; justify-items: center; gap: 18px; padding: 56px 20px 28px; }
+.viewer img { max-width: 100%; max-height: 68dvh; border: 10px solid #fbfaf6; box-shadow: 0 20px 50px #0007; }
+.viewer figcaption { display: grid; justify-items: center; gap: 4px; text-align: center; color: #f3eee6; max-width: 34em; }
+.viewer small { font-size: 13px; color: #d6cfc2; }
+.viewer b { font-family: "Gowun Batang", serif; font-size: 22px; }
+.viewer span { font-size: 13px; color: #bdb5a7; }
+.viewer p { margin: 6px 0 0; font-size: 15px; line-height: 1.6; color: #e6e0d4; }
+.viewer p:empty, .viewer span:empty { display: none; }
+.viewer-close { position: absolute; top: 12px; right: 14px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #ffffff1f; color: #fff; font-size: 26px; cursor: pointer; }
+
+.noscript { position: fixed; inset: 40% 0 auto; text-align: center; z-index: 9; color: #fff; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lamp i, .panel::before, .piece, .wall-text, .hint { transition: none; }
+}
