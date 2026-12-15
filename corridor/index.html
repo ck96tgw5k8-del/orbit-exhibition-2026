@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#eef1f1">
   <title>전시 둘러보기 | 제3회 오르빛회원전 「색을 담다」</title>
-  <meta name="description" content="미술관 벽 앞에 선 눈높이로, 옆으로 넘기며 작품을 한 점씩 감상합니다.">
+  <meta name="description" content="전시장을 위에서 내려다보고 들어가, 주제별로 나뉜 네 벽을 돌며 작품을 한 점씩 감상합니다.">
   <link rel="canonical" href="https://ck96tgw5k8-del.github.io/orbit-exhibition-2026/corridor/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="오르빛 회원전">
@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="gallery.css?v=3">
+  <link rel="stylesheet" href="gallery.css?v=4">
 </head>
 <body>
   <header class="bar">
@@ -32,21 +32,33 @@
     <a class="bar-link" href="../#info">전시 안내</a>
   </header>
 
-  <!-- 미술관 벽 앞: 천창빛이 드는 붉은 벽과 헤링본 마루, 앞쪽 천장의 스포트라이트와 벤치는 그대로 있고 작품만 옆으로 흘러갑니다 (gallery.js) -->
+  <!-- 전시장 안: 네 벽과 작품은 3D로 세워 두고 보는 사람만 움직입니다. 천장, 마루, 스포트라이트, 벤치는 화면에 고정 (gallery.js) -->
   <main class="hall" aria-label="전시 관람">
     <div class="ceiling" aria-hidden="true"></div>
     <div class="floor" aria-hidden="true"></div>
-    <div class="track" id="track"></div>
+    <div class="stage" id="stage"><div class="world" id="world"></div></div>
     <div class="spot" aria-hidden="true"><i class="stem"></i><i class="can"></i></div>
     <div class="beam" aria-hidden="true"></div>
     <div class="bench" aria-hidden="true"><i class="shade"></i><i class="leg l"></i><i class="leg r"></i><i class="front"></i><i class="top"></i></div>
-    <p class="hint" id="hint">옆으로 넘기며 한 점씩 감상해요</p>
+    <p class="hint" id="hint"></p>
     <nav class="nav" aria-label="작품 넘기기">
+      <button class="plan-btn" id="to-plan" type="button" aria-label="전시장 위에서 보기">⌂</button>
       <button class="arrow" id="prev" type="button" aria-label="이전 작품">‹</button>
       <p class="count" id="count" aria-live="polite"></p>
       <button class="arrow" id="next" type="button" aria-label="다음 작품">›</button>
     </nav>
   </main>
+
+  <!-- 첫 화면: 전시장을 위에서 내려다본 평면도와 서문. 가운데 '입장하기'나 벽·작품 자리를 누르면 들어갑니다. -->
+  <section class="entry" id="entry" aria-label="전시장 평면도">
+    <div class="plan" id="plan">
+      <div class="plan-room">
+        <div class="plan-floor" aria-hidden="true"></div>
+        <div class="plan-bench" aria-hidden="true"></div>
+        <div class="plan-text"></div>
+      </div>
+    </div>
+  </section>
 
   <dialog class="viewer" id="viewer" aria-label="작품 크게 보기">
     <button class="viewer-close" type="button" aria-label="닫기">×</button>
@@ -63,6 +75,6 @@
 
   <noscript><p class="noscript">이 페이지는 자바스크립트가 필요해요. <a href="../">전시 사이트</a>에서 작품을 볼 수 있어요.</p></noscript>
   <script src="../data.js?v=1"></script>
-  <script src="gallery.js?v=3"></script>
+  <script src="gallery.js?v=4"></script>
 </body>
 </html>
