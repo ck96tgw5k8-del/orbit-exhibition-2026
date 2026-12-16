@@ -481,14 +481,13 @@ body:not(.is-inside) .nav { pointer-events: none; }
   pointer-events: none;
 }
 .board.is-lit .pool { opacity: 1; }
-/* 로비 안내 패널: 크게 펼친 카드와 같은 비율(폭 105cm), 한가운데가 바닥에서 약 1.5m. 누르면 크게 펼쳐 봅니다 */
+/* 로비 안내: 크게 펼친 카드와 같은 비율(폭 105cm), 한가운데가 바닥에서 약 1.5m. 누르면 크게 펼쳐 봅니다 */
 .board .ext-body {
   top: calc(var(--k) * 72);
   padding: calc(var(--k) * 7.6) calc(var(--k) * 6.4) calc(var(--k) * 8.8);
   gap: calc(var(--k) * 6.4);
   text-align: center;
-  background: var(--noise), linear-gradient(to bottom, #bcb09b, #aea18c);
-  box-shadow: 0 0 0 1px #8f816b, calc(var(--k) * 1) calc(var(--k) * 3) calc(var(--k) * 6) #2a1d1259;
+  /* 판은 전시 정보뿐, 서문은 벽에 바로 쓴 글씨 */
   pointer-events: auto;
   cursor: zoom-in;
 }
