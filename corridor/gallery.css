@@ -340,54 +340,6 @@ a { text-decoration: none; }
 .caption small { color: #77756b; }
 .caption em { font-style: normal; color: #8b7862; }
 
-/* ── 앞쪽 벤치: 가까이 있어 살짝 흐리게(초점 밖) ─────────── */
-.bench {
-  position: absolute;
-  left: 50%;
-  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 60px);
-  z-index: 4;
-  width: min(70vw, 560px);
-  height: min(10vh, 86px);
-  transform: translateX(-50%);
-  filter: blur(1px);
-  pointer-events: none;
-}
-.bench i { position: absolute; display: block; }
-.bench .shade {
-  /* 바닥에 깔린 그림자 (창빛이 왼쪽에서 오니 오른쪽으로 조금 밀림) */
-  left: -6%; right: -12%; bottom: -16%;
-  height: 46%;
-  background: radial-gradient(ellipse 50% 50% at 55% 50%, #24160a73, #24160a00 72%);
-}
-.bench .top {
-  /* 붉은 벨벳 쿠션 윗면: 위에서 조금 내려다보입니다 */
-  left: 0; right: 0; top: 0;
-  height: 30%;
-  clip-path: polygon(3% 0, 97% 0, 100% 100%, 0 100%);
-  border-radius: 6px 6px 0 0;
-  background:
-    radial-gradient(ellipse 40% 90% at 40% 10%, #ff9a8a33, #fff0 70%),
-    repeating-linear-gradient(90deg, #0000 0 calc(12.5% - 2px), #00000033 calc(12.5% - 2px) 12.5%),
-    linear-gradient(#8e2a22, #6a1914 60%, #561310);
-}
-.bench .front {
-  left: 0; right: 0; top: 30%;
-  height: 20%;
-  border-radius: 0 0 5px 5px;
-  background: linear-gradient(#cfa24f 0 2px, #4c100c 2px, #320907);
-  box-shadow: 0 4px 5px #0005;
-}
-.bench .leg {
-  /* 금빛 다리 */
-  top: 50%; bottom: 0;
-  width: 2.6%;
-  min-width: 6px;
-  border-radius: 0 0 40% 40%;
-  background: linear-gradient(90deg, #6b4a17, #f0d283 40%, #8d6420);
-}
-.bench .l { left: 9%; }
-.bench .r { right: 9%; }
-
 /* ── 아래 안내와 넘기기 ──────────────────────────────── */
 .hint {
   position: absolute;
@@ -467,8 +419,10 @@ a { text-decoration: none; }
 /* --out: 로비에 서 있을 때 1 (스크롤 안내) */
 :root { --eye: 0; --out: 1; --nav: 0; }
 .hall { background-color: #15100d; }
-/* --nav: 방에 들어서면 1 (넘기기 버튼, 안내 글), --eye: 작품 앞에 서면 1 (스포트라이트, 벤치) */
-.hall > .bench, .hall > .spot, .hall > .beam, .ceiling::after { opacity: var(--eye); }
+/* --nav: 방에 들어서면 1 (넘기기 버튼, 안내 글), --eye: 작품 앞에 서면 1 (스포트라이트) */
+.hall > .spot, .hall > .beam, .ceiling::after { opacity: var(--eye); }
+/* 문 앞에 멈춰 섰을 때는 비출 그림이 없어 스포트라이트를 끕니다 */
+body.at-door .hall > .spot, body.at-door .hall > .beam, body.at-door .ceiling::after { opacity: 0; }
 .nav, .hall > .hint { opacity: var(--nav); }
 /* 한가운데서는 스포트라이트 없이 방 전체가 고르게 밝습니다 */
 body:not(.at-work) .work .piece { filter: brightness(.9) saturate(.95); }
@@ -514,8 +468,8 @@ body:not(.is-inside) .nav { pointer-events: none; }
   justify-items: center;
 }
 .statement .ext-body {
-  /* 서문: 눈높이 언저리(바닥에서 약 1~2.3m)에 붙인 큰 글씨 */
-  top: calc(var(--k) * 66);
+  /* 서문: 안내판 아래, 바닥에서 약 0.9~2m에 붙인 큰 글씨 */
+  top: calc(var(--k) * 102);
   gap: calc(var(--k) * 4);
   color: #2b2119;
 }
@@ -543,9 +497,9 @@ body:not(.is-inside) .nav { pointer-events: none; }
   /* 서문을 비추는 천장 조명 */
   position: absolute;
   left: 50%;
-  top: calc(var(--k) * 140);
-  width: calc(var(--k) * 260);
-  height: calc(var(--k) * 190);
+  top: calc(var(--k) * 150);
+  width: calc(var(--k) * 270);
+  height: calc(var(--k) * 230);
   transform: translate(-50%, -50%);
   background: radial-gradient(ellipse 50% 50% at 50% 45%, #fff0d080 0, #ffe7c450 45%, #ffe0b81a 65%, #ffe0b800 75%);
   opacity: .35;
@@ -554,8 +508,8 @@ body:not(.is-inside) .nav { pointer-events: none; }
 }
 .statement.is-lit .pool { opacity: 1; }
 .plate .ext-body {
-  /* 문 옆 안내판: 짙은 금속판에 금빛 글씨 */
-  top: calc(var(--k) * 110);
+  /* 서문 위 안내판: 짙은 금속판에 금빛 글씨 */
+  top: calc(var(--k) * 34);
   margin: 0 auto;
   width: 92%;
   padding: calc(var(--k) * 6) calc(var(--k) * 3);

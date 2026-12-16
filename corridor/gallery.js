@@ -102,6 +102,8 @@ wallWorks.forEach((list, s) => {
     const sides = [list.slice(0, half), list.slice(half)];
     const d0 = (ROOM_CM - DOOR_BOX) / 2;
     sides.forEach((side, h) => {
+      // 양쪽 작품 사이, 입구 앞에도 멈춰 서는 칸을 둡니다(여기서 당기면 밖으로 나갑니다).
+      if (h === 1) stops.push({ s, door: true, at: ROOM_CM / 2, box: DOOR_BOX });
       const from = h === 0 ? 0 : d0 + DOOR_BOX;
       const used = side.reduce((sum, w) => sum + boxWidth(w), 0);
       const space = (d0 - used) / (side.length + 1);
@@ -184,7 +186,9 @@ const doorX1 = doorX0 + DOOR_W;
 addPiece("jamb", { O: [doorX0, ROOM_CM + THICK_CM], d: [0, -1], n: [1, 0], th: 90 }, 0, THICK_CM, { y: WALL_CM - DOOR_H, h: DOOR_H });
 addPiece("jamb", { O: [doorX1, ROOM_CM], d: [0, 1], n: [-1, 0], th: -90 }, 0, THICK_CM, { y: WALL_CM - DOOR_H, h: DOOR_H });
 
-// 로비 벽의 서문(입구 왼쪽)과 전시 안내(입구 오른쪽)
+// 로비 벽, 입구 왼쪽에 전시 안내판(위)과 서문(아래)을 한 줄로 모아 붙입니다(폰에서 입구까지 가깝게 보이도록).
+const TEXT_A1 = EXT_DOOR0 - 45; // 글 칸 오른쪽 끝(입구에서 45cm)
+const TEXT_A0 = TEXT_A1 - 180;
 const statement = el("section", "ext-text statement", `
   <i class="pool"></i>
   <div class="ext-body">
@@ -193,7 +197,7 @@ const statement = el("section", "ext-text statement", `
     ${STATEMENT.map((p) => `<p>${p.join("<br>")}</p>`).join("")}
   </div>`);
 world.append(statement);
-things.push({ el: statement, g: EXT_G, a0: EXT_DOOR0 - 60 - 170, a1: EXT_DOOR0 - 60, off: 1, y: 0, h: WALL_CM, text: true });
+things.push({ el: statement, g: EXT_G, a0: TEXT_A0, a1: TEXT_A1, off: 1, y: 0, h: WALL_CM, text: true });
 const plate = el("section", "ext-text plate", `
   <div class="ext-body">
     <small>Orbit Exhibition 2026</small>
@@ -201,9 +205,12 @@ const plate = el("section", "ext-text plate", `
     <span>2026. 12. 22.(화) – 12. 27.(일)<br>금강문화관 세종보 갤러리</span>
   </div>`);
 world.append(plate);
-things.push({ el: plate, g: EXT_G, a0: EXT_DOOR1 + 40, a1: EXT_DOOR1 + 40 + 140, off: 1, y: 0, h: WALL_CM, text: true });
+things.push({ el: plate, g: EXT_G, a0: TEXT_A0, a1: TEXT_A1, off: 1.5, y: 0, h: WALL_CM, text: true });
 
+const WORK_COUNT = stops.filter((st) => !st.door).length;
+stops.filter((st) => !st.door).forEach((st, n) => (st.no = n + 1));
 stops.forEach((stop, i) => {
+  if (stop.door) return;
   const { work } = stop;
   const node = el("section", "work");
   const size = [work.size, work.medium].filter(Boolean).join(" · ");
@@ -307,12 +314,12 @@ function measure() {
   });
 }
 
-// 로비에서 서는 자리: 서문, 입구, 안내판이 한눈에 들어오도록 가운데에 서고,
+// 로비에서 서는 자리: 안내판과 서문, 입구가 한눈에 들어오도록 가운데에 서고,
 // 화면이 좁으면(폰) 그만큼 뒤로 물러섭니다(보는 거리 2.5m에서 1cm = k px).
 function lobbyCam() {
   const { k, vw } = geo;
-  const left = EXT_DOOR0 - 60 - 170 - 25;
-  const right = EXT_DOOR1 + 40 + 140 + 25;
+  const left = TEXT_A0 - 25;
+  const right = EXT_DOOR1 + 25;
   const back = Math.min(LOBBY_DEEP - 60, Math.max(LOBBY_CM, ((right - left) * k * VIEW_CM) / vw));
   return { x: (EXT_G.O[0] + (left + right) / 2) * k, z: (ROOM_CM + THICK_CM + back) * k };
 }
@@ -368,6 +375,7 @@ function reach(px, pz, a) {
 let faceYaw = 0; // 한가운데서 바라보는 방향(0: I 벽, 90: II, 180: III 입구 쪽, 270: IV). 돌수록 누적됩니다
 let doorYaw = 0; // 입구를 지날 때 바라보는 방향: 들어올 때 0, 입구 쪽을 보고 나갈 때 180
 let lastF = -1;
+let viaDoor = false; // 입구 앞 칸에서 바로 나가는 중: 한가운데 대신 그 칸을 지납니다
 
 function render() {
   const { P, k, eyeY, ceilB, floorT, vh, vw } = geo;
@@ -378,7 +386,7 @@ function render() {
     const legs = [
       [0, 0.35, lobbyCam(), doorCam(), near(0, base), base],
       [0.35, 0.6, doorCam(), inCam(), base, base],
-      [0.6, 1, inCam(), centerCam(), base, faceYaw]
+      [0.6, 1, inCam(), viaDoor ? camFor(current) : centerCam(), base, faceYaw]
     ];
     const [a, b, from, to, y0, y1] = legs.find(([, b0]) => depth <= b0);
     const t = smooth(a, b, depth);
@@ -430,6 +438,7 @@ function render() {
   document.body.classList.toggle("is-inside", depth > 0.98);
   document.body.classList.toggle("at-work", depth > 1.6);
   document.body.classList.toggle("at-center", depth > 0.98 && depth < 1.02);
+  document.body.classList.toggle("at-door", !!stops[current].door && depth > 1.6);
 }
 
 // 작품 사이 옮겨 가기
@@ -492,7 +501,7 @@ function goTo(i, ms) {
 function middleStop(s) {
   let best = -1;
   stops.forEach((st, i) => {
-    if (st.s === s && (best < 0 || Math.abs(st.at - ROOM_CM / 2) < Math.abs(stops[best].at - ROOM_CM / 2))) best = i;
+    if (st.s === s && !st.door && (best < 0 || Math.abs(st.at - ROOM_CM / 2) < Math.abs(stops[best].at - ROOM_CM / 2))) best = i;
   });
   return best;
 }
@@ -510,14 +519,17 @@ const PULL = coarse ? "아래로 당기면" : "위로 스크롤하면";
 const PUSH = coarse ? "위로 밀면" : "아래로 스크롤하면";
 function light() {
   const st = stops[current];
-  stops.forEach((x, k) => x.el.classList.toggle("is-lit", k === current));
+  stops.forEach((x, k) => x.el && x.el.classList.toggle("is-lit", k === current));
   const inCenter = depth < 1.5;
   const face = wallOf(faceYawGoal);
   if (inCenter) {
     countEl.textContent = face === DOOR_WALL ? `${WALLS[face].no} ${WALLS[face].theme} · 입구` : `${WALLS[face].no} ${WALLS[face].theme} · 전시실 가운데`;
     hint.textContent = face === DOOR_WALL ? `입구 쪽이에요. ${PULL} 밖으로 나가요` : `옆으로 밀어 둘러보고, ${PULL} 이 벽 작품 앞으로 가요`;
+  } else if (st.door) {
+    countEl.textContent = `${WALLS[st.s].no} ${WALLS[st.s].theme} · 입구`;
+    hint.textContent = `입구 앞이에요. ${PULL} 밖으로 나가요`;
   } else {
-    countEl.textContent = `${WALLS[st.s].no} ${WALLS[st.s].theme} · ${current + 1}/${stops.length} · ${st.work.artist} · ${st.work.title}`;
+    countEl.textContent = `${WALLS[st.s].no} ${WALLS[st.s].theme} · ${st.no}/${WORK_COUNT} · ${st.work.artist} · ${st.work.title}`;
     hint.textContent = walked ? "" : `옆으로 밀면 양쪽으로 이어 보고, ${PUSH} 가운데로 돌아가요`;
   }
   prevBtn.disabled = nextBtn.disabled = false;
@@ -554,7 +566,8 @@ function glideDepth(to, ms = 2600) {
 // 멈춰 선 자리에 맞춰 정리합니다.
 function arrive() {
   move = null;
-  if (depth <= 0.001) { faceYaw = faceYawGoal = 0; doorYaw = 0; } // 로비로 나오면 다시 입구를 봅니다
+  if (depth <= 0.001) { faceYaw = faceYawGoal = 0; doorYaw = 0; viaDoor = false; } // 로비로 나오면 다시 입구를 봅니다
+  if (viaDoor && depth >= 0.999) { viaDoor = false; depth = 2; } // 나가다 되돌아오면 다시 입구 앞 칸에
   if (depth >= 1.999) { faceYaw = faceYawGoal = cam.yaw; }
   render();
   light();
@@ -564,7 +577,17 @@ function startMove(pull) {
   cancelAnimationFrame(depthAnim);
   if (depth < 0.999) return { from: 0, to: 1, lo: 0, hi: 1, sign: 1 };
   if (depth > 1.001 && depth < 1.999) return { from: 1, to: 2, lo: 1, hi: 2, sign: 1 };
-  if (depth >= 1.999) return pull ? null : { from: 2, to: 1, lo: 1, hi: 2, sign: 1 };
+  if (depth >= 1.999) {
+    if (pull && stops[current].door) {
+      // 입구 앞 칸에서 당기면 한가운데를 거치지 않고 바로 문으로 걸어 나갑니다.
+      viaDoor = true;
+      faceYaw = faceYawGoal = cam.yaw;
+      doorYaw = 180;
+      depth = 1;
+      return { from: 1, to: 0, lo: 0, hi: 1, sign: -1 };
+    }
+    return pull ? null : { from: 2, to: 1, lo: 1, hi: 2, sign: 1 };
+  }
   // 한가운데
   const face = wallOf(faceYawGoal);
   if (pull && face !== DOOR_WALL) {
