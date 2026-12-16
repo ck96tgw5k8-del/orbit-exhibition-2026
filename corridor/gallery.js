@@ -665,7 +665,7 @@ stage.addEventListener("pointercancel", () => { downX = null; finish(); });
 let wheelLock = 0;
 let wheelAt = 0;
 window.addEventListener("wheel", (e) => {
-  if (viewer.open) return;
+  if (viewer.open || notice.open) return;
   e.preventDefault();
   const now = Date.now();
   if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
@@ -684,7 +684,7 @@ window.addEventListener("wheel", (e) => {
   settleTimer = setTimeout(finish, 180);
 }, { passive: false });
 window.addEventListener("keydown", (e) => {
-  if (viewer.open) return;
+  if (viewer.open || notice.open) return;
   if (e.key === "ArrowUp" || e.key === "PageUp" || e.key === "Enter" || e.key === " ") { e.preventDefault(); goAll(true, 3200); }
   if (e.key === "ArrowDown" || e.key === "PageDown" || e.key === "Escape") { e.preventDefault(); goAll(false, 2800); }
   if (e.key === "ArrowRight") { e.preventDefault(); side(1); }
@@ -717,6 +717,38 @@ function openViewer(work, fromImg) {
   ], { duration: 420, easing: "cubic-bezier(.3, .7, .2, 1)" });
 }
 viewer.querySelector(".viewer-close").addEventListener("click", () => viewer.close());
+
+// 로비 안내판과 서문 크게 보기: 벽의 글 칸 자리에서 화면 가운데로 다가가듯 펼쳐집니다.
+const notice = document.getElementById("notice");
+const noticeCard = document.getElementById("notice-card");
+noticeCard.innerHTML = `
+  <div class="notice-plate">${plate.querySelector(".ext-body").innerHTML}</div>
+  <div class="notice-text">
+    <small>Exhibition Statement</small>
+    <h2>${STATEMENT_TITLE.join("<br>")}</h2>
+    ${STATEMENT.map((p) => `<p>${p.join("<br>")}</p>`).join("")}
+  </div>`;
+function openNotice() {
+  if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  notice.showModal();
+  if (reduceMotion) return;
+  const a = plate.querySelector(".ext-body").getBoundingClientRect();
+  const c = statement.querySelector(".ext-body").getBoundingClientRect();
+  const b = noticeCard.getBoundingClientRect();
+  if (!b.width || !a.width) return;
+  const from = { left: Math.min(a.left, c.left), top: a.top, right: Math.max(a.right, c.right), bottom: c.bottom };
+  const s = (from.right - from.left) / b.width;
+  noticeCard.animate([
+    { transform: `translate(${(from.left + from.right) / 2 - (b.left + b.width / 2)}px, ${(from.top + from.bottom) / 2 - (b.top + b.height / 2)}px) scale(${s})`, opacity: 0.4 },
+    { transform: "none", opacity: 1 }
+  ], { duration: 460, easing: "cubic-bezier(.3, .7, .2, 1)" });
+}
+[plate, statement].forEach((node) => node.querySelector(".ext-body").addEventListener("click", () => {
+  if (swiped || depth > 0.05) return;
+  openNotice();
+}));
+notice.querySelector(".viewer-close").addEventListener("click", () => notice.close());
+notice.addEventListener("click", (e) => { if (e.target === notice || e.target.closest(".notice-card")) notice.close(); });
 viewer.addEventListener("click", (e) => { if (e.target === viewer) viewer.close(); });
 
 measure();
