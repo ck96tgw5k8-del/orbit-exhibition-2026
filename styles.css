@@ -195,29 +195,13 @@ a { color: inherit; text-decoration: none; }
 /* 부제 아래 글씨는 스크롤에 맞춰 조금 더 빠르게 */
 .hero-eyebrow.is-in, .hero-line.is-in { animation-duration: 2.3s; }
 .hero-more .is-in:not(.hero-rule) { animation-duration: 1.83s; }
-/* 부제·기간·장소·버튼: 아래에서 탄력 있게 올라와 살짝 넘쳤다가 제자리에 자리 잡으며 드러납니다. */
-.hero-more .is-in.rise { animation-name: rise-in; animation-duration: 1.1s; animation-timing-function: cubic-bezier(.3,.7,.35,1); }
-.hero-more .is-in.rise-soft { animation-name: rise-soft; animation-duration: 1.35s; animation-timing-function: cubic-bezier(.22,.7,.3,1); }
-/* 전시 정보: 부제보다 짧게, 덜 튀게 올라와 부드럽게 자리 잡습니다. */
-@keyframes rise-soft {
-  from { opacity: 0; translate: 0 26px; filter: blur(4px); }
-  60% { opacity: .85; translate: 0 -2px; filter: blur(.5px); }
-  to { opacity: 1; translate: none; filter: blur(0); }
-}
+/* 부제·기간·장소·버튼(PC, 움직임 줄이기 설정): 살짝 떠오르며 또렷해집니다. 튕김·흐림 없이 차분하게.
+   폰에서는 같은 효과를 스크롤 위치에 묶어 script.js가 맡습니다. */
+.hero-more .is-in.rise, .hero-more .is-in.rise-soft { animation-name: rise-in; animation-duration: 1.2s; animation-timing-function: cubic-bezier(.33,.66,.5,1); }
 @keyframes rise-in {
-  from { opacity: 0; translate: 0 46px; filter: blur(5px); color: var(--petal); }
-  55% { opacity: .9; translate: 0 -6px; filter: blur(1px); }
-  80% { translate: 0 1.5px; }
-  to { opacity: 1; translate: none; filter: blur(0); }
+  from { opacity: 0; translate: 0 22px; }
+  to { opacity: 1; translate: none; }
 }
-/* 위로 되돌아갈 때: 나타날 때와 거꾸로, 아래로 내려가며 흐려집니다. */
-.hero-more .sink { animation: sink-out .7s cubic-bezier(.4,0,.8,.5) both; }
-@keyframes sink-out {
-  from { opacity: 1; translate: none; filter: blur(0); }
-  to { opacity: 0; translate: 0 34px; filter: blur(4px); }
-}
-.hero-rule.sink { animation: rule-out .4s ease-in both; }
-@keyframes rule-out { from { opacity: 1; } to { opacity: 0; } }
 .hero-rule.is-in { animation: draw-rule .6s cubic-bezier(.45,0,.2,1) var(--d, 0s) both; }
 
 @keyframes ink-in {
@@ -310,7 +294,8 @@ a { color: inherit; text-decoration: none; }
 @media (max-width: 780px) {
   .statement-copy { padding: max(0px, calc(10vh - 44px)) 26px 22svh; }
   .statement-copy #about-title { font-size: 34px; }
-  .statement-copy .statement { font-size: 17px; }
+  /* 폰 본문: 읽기 편하게 한 단계 크게, 줄 간격 넉넉히 */
+  .statement-copy .statement { font-size: 18px; line-height: 1.9; }
 }
 @media (prefers-reduced-motion: reduce) {
   .st-line { --t: 1; }
