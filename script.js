@@ -457,6 +457,7 @@ if (hero && bleedCanvas) {
   const W = 500, H = 425;
   // 페이지를 열 때마다 대표작품 하나를 무작위로 골라 그대로 둡니다.
   const pick = artists[Math.floor(Math.random() * artists.length)];
+  window.heroArtist = pick.name;   // 서문의 번지는 그림은 표지와 다른 작품으로 고릅니다.
   const work = { name: pick.name, title: pick.works[0].title, src: pick.works[0].src };
 
   // 그림을 끝내 불러오지 못해도 글씨는 보이도록 합니다.
@@ -495,9 +496,9 @@ if (hero && bleedCanvas) {
   };
 
   // 작품 색은 표지와 페이지 배경의 물감 얼룩에 씁니다.
-  const soft = (rgb, l = 0.72) => {
+  const soft = (rgb, l = 0.7) => {
     const [h, sat] = rgbToHsl(rgb);
-    return css(hslToRgb([h, Math.min(0.55, Math.max(0.25, sat)), l]));
+    return css(hslToRgb([h, Math.min(0.68, Math.max(0.35, sat)), l]));
   };
 
   // 가벼운 방식: 작은 캔버스에 물방울 모양을 칠해 가장자리가 부드럽게 퍼지도록 키워 깔고,
@@ -1000,7 +1001,7 @@ if (statementWash) {
         px[i * 4] = Math.round(rr + (PAPER[0] - rr) * white);
         px[i * 4 + 1] = Math.round(gg + (PAPER[1] - gg) * white);
         px[i * 4 + 2] = Math.round(bb + (PAPER[2] - bb) * white);
-        px[i * 4 + 3] = Math.round(Math.max(paint * 185 * (1 - 0.92 * white), white * 150));
+        px[i * 4 + 3] = Math.round(Math.max(paint * 210 * (1 - 0.92 * white), white * 150));
       }
     }
     soften(px);
@@ -1039,6 +1040,150 @@ if (statementWash) {
       for (let x = 0; x < W; x += 1) px[(y * W + x) * 4 + 3] *= fade;
     }
   }
+
+  // ---------------------------------------------------------------------------
+  // 서문 위로 번져 나오는 그림(수채 번짐): 스크롤을 내리면 물방울 몇 개가 떨어지고,
+  // 그 자리에서 출품작이 물감처럼 번져 나와 서문 제목 위를 채웁니다. 되돌리면 같은 길로 줄어듭니다.
+  // 큰 그림 하나(위쪽 가득)와 작은 그림 하나(오른쪽 아래)를 표지와 다른 작가의 작품에서 고릅니다.
+  // 좌표는 캔버스 기준 비율(x·y는 가로·세로, r은 가로 기준)입니다.
+  // ---------------------------------------------------------------------------
+  const artCanvas = copy.querySelector(".statement-art");
+  const art = (() => {
+    if (!artCanvas || typeof artists === "undefined") return null;
+    const pool = artists.filter((a) => a.name !== window.heroArtist).sort(() => Math.random() - 0.5);
+    if (pool.length < 2) return null;
+    const LAYERS = [
+      { src: pool[0].works[0].src, box: [-0.04, -0.06, 1.08, 1.04], drops: [
+        { x: 0.30, y: 0.30, r: 0.30, at: 0 },
+        { x: 0.70, y: 0.24, r: 0.28, at: 0.08 },
+        { x: 0.50, y: 0.58, r: 0.22, at: 0.2 },
+        { x: 0.12, y: 0.62, r: 0.15, at: 0.3 },
+        { x: 0.88, y: 0.50, r: 0.13, at: 0.26 }
+      ] },
+      { src: pool[1].works[0].src, box: [0.5, 0.4, 0.58, 0.66], drops: [
+        { x: 0.82, y: 0.70, r: 0.16, at: 0.4 },
+        { x: 0.95, y: 0.86, r: 0.11, at: 0.5 }
+      ] }
+    ];
+    const SPREAD = 0.6;                                  // 한 방울이 다 번지는 데 드는 진행도
+    const REACH = 1.7;
+    const LEVEL = Math.pow(1 - 1 / (REACH * REACH), 2);
+    const LO = LEVEL * 0.55, HI = LEVEL * 1.0;           // 그림이 또렷한 가장자리
+    const HALO_LO = LEVEL * 0.18;                        // 그 바깥으로 옅게 번진 물기
+    const spread = (u) => {
+      if (u <= 0) return 0;
+      if (u < 0.06) return (u / 0.06) * 0.22;            // 똑 떨어지며 작게 퍼지고
+      return 0.22 + 0.78 * (1 - Math.pow(1 - Math.min(1, (u - 0.06) / 0.94), 2.3));   // 천천히 스밉니다
+    };
+    const actx = artCanvas.getContext("2d");
+    const layers = LAYERS.map((L) => {
+      const img = new Image();
+      img.decoding = "async";
+      img.src = L.src;
+      const waves = Array.from({ length: 7 }, (_, i) => [r(0.04, 0.12) * (i < 4 ? 1 : 3.5), r(0.04, 0.12) * (i < 4 ? 1 : 3.5), r(0, 6.3), r(0, 6.3), i < 4 ? 0.16 : 0.11]);
+      const L2 = { ...L, img, waves, paper: document.createElement("canvas"), mask: document.createElement("canvas"), layer: document.createElement("canvas") };
+      img.onload = () => { L2.ready = true; at = -1; place(); if (reduceMotion.matches) draw(1); else kick(); };
+      return L2;
+    });
+    let cw = 0, ch = 0, at = -1;
+    function place() {
+      // 너비는 화면 가득(PC는 최대 960px), 옅어지는 아래 끝이 'Exhibition Statement' 글자에 살짝 걸치게 둡니다.
+      const vw = document.documentElement.clientWidth;
+      const w = Math.min(vw, 960);
+      const h = Math.round(Math.min(window.innerHeight * 0.5, w * 1.05, 540));
+      artCanvas.style.width = `${w}px`;
+      artCanvas.style.height = `${h}px`;
+      artCanvas.style.left = `${Math.round((copy.clientWidth - w) / 2)}px`;
+      const label = copy.querySelector(".section-label") || title;
+      artCanvas.style.top = `${Math.round(label.offsetTop + label.offsetHeight * 0.5 - h)}px`;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const nw = Math.round(w * dpr), nh = Math.round(h * dpr);
+      if (nw === cw && nh === ch) return;
+      cw = artCanvas.width = nw;
+      ch = artCanvas.height = nh;
+      for (const L of layers) {
+        L.layer.width = cw; L.layer.height = ch;
+        L.mask.width = Math.max(1, Math.round(cw / 4));
+        L.mask.height = Math.max(1, Math.round(ch / 4));
+        L.maskData = L.mask.getContext("2d").createImageData(L.mask.width, L.mask.height);
+        const mw = L.mask.width, mh = L.mask.height, u = 100 / mw;
+        L.noise = new Float32Array(mw * mh);
+        for (let y = 0; y < mh; y += 1) {
+          for (let x = 0; x < mw; x += 1) {
+            let n = 1;
+            for (const [fx, fy, px, py, amp] of L.waves) n += amp * Math.sin(x * u * fx + px) * Math.sin(y * u * fy + py);
+            L.noise[y * mw + x] = n;
+          }
+        }
+        L.painted = false;
+      }
+      at = -1;
+    }
+    function paintPaper(L) {
+      // 그림은 크기에 맞춰 한 번만 줄여 두고, 매번 그대로 옮겨 그립니다.
+      L.paper.width = cw; L.paper.height = ch;
+      const [bx, by, bw, bh] = L.box;
+      const dw = bw * cw, dh = bh * ch;
+      const s = Math.max(dw / L.img.naturalWidth, dh / L.img.naturalHeight);
+      const iw = L.img.naturalWidth * s, ih = L.img.naturalHeight * s;
+      const g = L.paper.getContext("2d");
+      g.save();
+      g.beginPath(); g.rect(bx * cw, by * ch, dw, dh); g.clip();
+      g.drawImage(L.img, bx * cw + (dw - iw) / 2, by * ch + (dh - ih) / 2, iw, ih);
+      g.restore();
+      L.painted = true;
+    }
+    const sm = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v));
+    function draw(s) {
+      if (!cw) place();
+      const q = Math.round(s * 400);
+      if (q === at) return;
+      at = q;
+      actx.clearRect(0, 0, cw, ch);
+      for (const L of layers) {
+        if (!L.ready) continue;
+        if (!L.painted) paintPaper(L);
+        const mw = L.mask.width, mh = L.mask.height;
+        const live = [];
+        for (const d of L.drops) {
+          const g = spread((s - d.at) / SPREAD);
+          if (g <= 0) continue;
+          const reach = d.r * mw * g * REACH;
+          live.push({ x: d.x * mw, y: d.y * mh, rr: reach * reach });
+        }
+        if (!live.length) continue;
+        const px = L.maskData.data;
+        for (let y = 0; y < mh; y += 1) {
+          // 위아래 끝에서는 물기가 줄어, 그림 가장자리가 곧은 선 대신 물이 번진 모양으로 끝납니다.
+          const fy = y / (mh - 1);
+          const fade = sm(fy / 0.16) * sm((1 - fy) / 0.24);
+          for (let x = 0; x < mw; x += 1) {
+            let f = 0;
+            for (const d of live) {
+              const dx = x - d.x, dy = y - d.y;
+              const k = (dx * dx + dy * dy) / d.rr;
+              if (k < 1) f += (1 - k) * (1 - k);
+            }
+            const i = y * mw + x;
+            const v = f * L.noise[i] * fade;
+            const a = Math.max(sm((v - LO) / (HI - LO)), 0.26 * sm((v - HALO_LO) / (LO - HALO_LO)));
+            px[i * 4 + 3] = Math.round(a * 255);
+          }
+        }
+        L.mask.getContext("2d").putImageData(L.maskData, 0, 0);
+        const lc = L.layer.getContext("2d");
+        lc.globalCompositeOperation = "source-over";
+        lc.clearRect(0, 0, cw, ch);
+        lc.imageSmoothingQuality = "high";
+        lc.drawImage(L.mask, 0, 0, cw, ch);
+        lc.globalCompositeOperation = "source-in";
+        lc.drawImage(L.paper, 0, 0);
+        actx.drawImage(L.layer, 0, 0);
+      }
+    }
+    return { draw, place, ready: () => layers.some((L) => L.ready) };
+  })();
+  let aNow = 0;
 
   // 서문은 스크롤 위치에 바로 묶지 않고, 정해진 자리에 이르면 시간에 맞춰 천천히 나타납니다.
   // - 물감 번짐(p)은 스크롤을 부드럽게 뒤따라갑니다.
@@ -1083,6 +1228,11 @@ if (statementWash) {
     bodyOn = bTarget > 0;
     const eB = easeOut(bNow);
     if (rect.bottom > -vh && rect.top < vh * 2) paint(pNow, easeInOut(bNow));
+    // 그림 번짐: 진행도 0.02에서 떨어지기 시작해 0.9면 다 번집니다.
+    const aTarget = Math.max(0, Math.min(1, (P - 0.02) / 0.88));
+    aNow += (aTarget - aNow) * (1 - Math.exp(-dt * 10));
+    if (Math.abs(aTarget - aNow) < 0.002) aNow = aTarget;
+    if (art && rect.bottom > -vh && rect.top < vh * 2) art.draw(aNow);
     const tv = easeInOut(tNow).toFixed(3);
     if (tv !== lastTitle) {
       lastTitle = tv;
@@ -1095,7 +1245,7 @@ if (statementWash) {
       body.style.opacity = bv;
       body.style.transform = eB < 1 ? `translate3d(0,${((1 - eB) * 22).toFixed(1)}px,0)` : "";
     }
-    const done = pNow === pTarget && tNow === (tTarget !== null ? tTarget : titleOn ? 1 : 0) && bNow === bTarget;
+    const done = pNow === pTarget && tNow === (tTarget !== null ? tTarget : titleOn ? 1 : 0) && bNow === bTarget && aNow === aTarget;
     if (done) { running = false; lastT = 0; } else requestAnimationFrame(frame);
   }
   const kick = () => { if (!running) { running = true; requestAnimationFrame(frame); } };
@@ -1108,7 +1258,8 @@ if (statementWash) {
     body.style.opacity = "0";
     window.addEventListener("scroll", kick, { passive: true });
     window.addEventListener("covergone", kick);
-    window.addEventListener("resize", () => { W = 0; drawnAt = -1; kick(); });
+    window.addEventListener("resize", () => { W = 0; drawnAt = -1; if (art) art.place(); kick(); });
+    window.addEventListener("herolayout", () => { if (art) art.place(); });
     kick();
   }
 }
