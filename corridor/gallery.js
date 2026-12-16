@@ -187,8 +187,8 @@ addPiece("jamb", { O: [doorX0, ROOM_CM + THICK_CM], d: [0, -1], n: [1, 0], th: 9
 addPiece("jamb", { O: [doorX1, ROOM_CM], d: [0, 1], n: [-1, 0], th: -90 }, 0, THICK_CM, { y: WALL_CM - DOOR_H, h: DOOR_H });
 
 // 로비 벽, 입구 왼쪽에 전시 안내판(위)과 서문(아래)을 한 줄로 모아 붙입니다(폰에서 입구까지 가깝게 보이도록).
-const TEXT_A1 = EXT_DOOR0 - 45; // 글 칸 오른쪽 끝(입구에서 45cm)
-const TEXT_A0 = TEXT_A1 - 180;
+const TEXT_A1 = EXT_DOOR0 - 30; // 글 칸 오른쪽 끝(입구에서 30cm)
+const TEXT_A0 = TEXT_A1 - 200;
 const statement = el("section", "ext-text statement", `
   <i class="pool"></i>
   <div class="ext-body">
@@ -318,8 +318,8 @@ function measure() {
 // 화면이 좁으면(폰) 그만큼 뒤로 물러섭니다(보는 거리 2.5m에서 1cm = k px).
 function lobbyCam() {
   const { k, vw } = geo;
-  const left = TEXT_A0 - 25;
-  const right = EXT_DOOR1 + 25;
+  const left = TEXT_A0 - 8;
+  const right = EXT_DOOR1 + 8;
   const back = Math.min(LOBBY_DEEP - 60, Math.max(LOBBY_CM, ((right - left) * k * VIEW_CM) / vw));
   return { x: (EXT_G.O[0] + (left + right) / 2) * k, z: (ROOM_CM + THICK_CM + back) * k };
 }
