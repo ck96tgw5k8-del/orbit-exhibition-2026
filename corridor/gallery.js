@@ -655,7 +655,23 @@ stage.addEventListener("pointerup", (e) => {
     swiped = true;
     setTimeout(() => (swiped = false), 50);
     side(dx < 0 ? 1 : -1);
+  } else if (!mode && onDoor(e.clientX, e.clientY)) {
+    goAll(true, 3200); // 로비에서 문 쪽을 누르면 걸어 들어갑니다
   }
+});
+// 로비에서 입구(문틀 안쪽) 자리인지: 바깥벽 상인방의 화면 위치로 문 폭과 위끝을, 눈높이 비례로 바닥 끝을 잡습니다.
+const extLintel = things.find((t) => t.el.classList.contains("ext") && t.el.classList.contains("lintel")).el;
+function onDoor(x, y) {
+  if (depth > 0.02 || notice.open || viewer.open) return false;
+  const r = extLintel.getBoundingClientRect();
+  if (!r.width) return false;
+  const eye = geo.eyeY;
+  const bottom = eye + ((eye - r.bottom) * EYE_CM) / (DOOR_H - EYE_CM);
+  return x >= r.left && x <= r.right && y >= r.bottom && y <= bottom;
+}
+stage.addEventListener("mousemove", (e) => {
+  if (downX != null) return;
+  stage.style.cursor = onDoor(e.clientX, e.clientY) ? "pointer" : "";
 });
 stage.addEventListener("pointercancel", () => { downX = null; finish(); });
 

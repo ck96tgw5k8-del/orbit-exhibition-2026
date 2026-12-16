@@ -221,6 +221,10 @@ a { text-decoration: none; }
   transform-origin: 0 0;
   backface-visibility: hidden;
 }
+.seg, .jamb {
+  /* 벽은 누름을 막습니다(벽 뒤에 가려진 그림이 눌리지 않게) */
+  pointer-events: auto;
+}
 .seg {
   /* 벽 한 칸: 차분한 벽색, 위는 천창빛, 아래는 금띠 두른 판벽과 검은 걸레받이 */
   background:
