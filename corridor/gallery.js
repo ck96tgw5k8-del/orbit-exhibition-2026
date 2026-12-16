@@ -340,6 +340,9 @@ const wallOf = (yaw) => (((Math.round(yaw / 90) % 4) + 4) % 4);
 
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// 걸음 구간: 스크롤/손가락을 움직이자마자 따라오도록 출발이 굼뜨지 않게(직선 70% + 부드러운 곡선 30%)
+const walk = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return 0.7 * t + 0.3 * t * t * (3 - 2 * t); };
+const easeOut = (t) => 1 - Math.pow(1 - t, 3);
 
 // 시선이 닿는 가장 먼 벽까지의 거리(cm). 천장·마루 판을 그만큼 늘이는 데 씁니다.
 // 벽은 바닥에서 본 선분이고, 입구 자리(gap)는 지나갑니다.
@@ -387,13 +390,13 @@ function render() {
       [0.6, 1, inCam(), viaDoor ? camFor(current) : centerCam(), base, faceYaw]
     ];
     const [a, b, from, to, y0, y1] = legs.find(([, b0]) => depth <= b0);
-    const t = smooth(a, b, depth);
+    const t = walk(a, b, depth);
     x = lerp(from.x, to.x, t);
     z = lerp(from.z, to.z, t);
     yaw = lerp(y0, y1, t);
   } else {
     const c = centerCam();
-    const t = smooth(1, 2, depth);
+    const t = walk(1, 2, depth);
     const ty = near(cam.yaw, faceYaw);
     x = lerp(c.x, cam.x, t);
     z = lerp(c.z, cam.z, t);
@@ -546,7 +549,7 @@ function setDepth(d) {
   depth = Math.min(2, Math.max(0, d));
   render();
 }
-function glideDepth(to, ms = 2600) {
+function glideDepth(to, ms = 2600, curve = ease) {
   cancelAnimationFrame(depthAnim);
   const done = () => arrive();
   if (reduceMotion) { setDepth(to); return done(); }
@@ -555,7 +558,7 @@ function glideDepth(to, ms = 2600) {
   const dur = ms * Math.abs(to - from) + 120;
   const step = (now) => {
     const t = Math.min(1, (now - t0) / dur);
-    setDepth(from + (to - from) * ease(t)); // 걷듯이 천천히 출발해 천천히 멈춥니다
+    setDepth(from + (to - from) * curve(t)); // 버튼·키는 천천히 출발해 멈추고, 손짓을 이어 갈 때는 바로 이어서 천천히 멈춥니다
     if (t < 1) depthAnim = requestAnimationFrame(step);
     else done();
   };
@@ -600,7 +603,7 @@ function startMove(pull) {
 function finish() {
   if (!move) return;
   const went = Math.abs(depth - move.from);
-  glideDepth(went > 0.12 ? move.to : move.from);
+  glideDepth(went > 0.05 ? move.to : move.from, 2400, easeOut); // 이미 움직이던 걸음을 끊김 없이 이어 갑니다
 }
 function nudge(amount) {
   // amount > 0: 당기는 쪽
@@ -641,7 +644,7 @@ stage.addEventListener("pointermove", (e) => {
     mode = Math.abs(dy) > Math.abs(dx) ? "v" : "h";
     if (mode === "v") { move = startMove(dy > 0); downDepth = depth; }
   }
-  if (mode === "v" && move) setDepth(Math.min(move.hi, Math.max(move.lo, downDepth + (move.sign * dy) / (geo.vh * 1.3))));
+  if (mode === "v" && move) setDepth(Math.min(move.hi, Math.max(move.lo, downDepth + (move.sign * dy) / (geo.vh * 0.9))));
 });
 stage.addEventListener("pointerup", (e) => {
   if (downX == null) return;
@@ -693,7 +696,7 @@ window.addEventListener("wheel", (e) => {
   wheelAt = now;
   if (!move) return;
   cancelAnimationFrame(depthAnim);
-  nudge(-Math.max(-120, Math.min(120, e.deltaY)) / 1700);
+  nudge(-Math.max(-120, Math.min(120, e.deltaY)) / 1000);
   clearTimeout(settleTimer);
   settleTimer = setTimeout(finish, 180);
 }, { passive: false });
