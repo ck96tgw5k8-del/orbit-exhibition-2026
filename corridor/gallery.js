@@ -186,26 +186,24 @@ const doorX1 = doorX0 + DOOR_W;
 addPiece("jamb", { O: [doorX0, ROOM_CM + THICK_CM], d: [0, -1], n: [1, 0], th: 90 }, 0, THICK_CM, { y: WALL_CM - DOOR_H, h: DOOR_H });
 addPiece("jamb", { O: [doorX1, ROOM_CM], d: [0, 1], n: [-1, 0], th: -90 }, 0, THICK_CM, { y: WALL_CM - DOOR_H, h: DOOR_H });
 
-// 로비 벽, 입구 왼쪽에 전시 안내판(위)과 서문(아래)을 한 줄로 모아 붙입니다(폰에서 입구까지 가깝게 보이도록).
-const TEXT_A1 = EXT_DOOR0 - 45; // 글 칸 오른쪽 끝(입구에서 45cm)
-const TEXT_A0 = TEXT_A1 - 180;
-const statement = el("section", "ext-text statement", `
-  <i class="pool"></i>
-  <div class="ext-body">
-    <small>Exhibition Statement</small>
-    <h1>${STATEMENT_TITLE.join("<br>")}</h1>
-    ${STATEMENT.map((p) => `<p>${p.join("<br>")}</p>`).join("")}
-  </div>`);
-world.append(statement);
-things.push({ el: statement, g: EXT_G, a0: TEXT_A0, a1: TEXT_A1, off: 1, y: 0, h: WALL_CM, text: true });
-const plate = el("section", "ext-text plate", `
-  <div class="ext-body">
+// 로비 벽, 입구 왼쪽에 전시 안내판과 서문을 담은 세로로 긴 안내 패널 하나(누르면 같은 모양으로 크게 펼쳐집니다).
+const BOARD_W = 105; // 패널 폭(cm)
+const TEXT_A1 = EXT_DOOR0 - 30; // 패널 오른쪽 끝(입구에서 30cm)
+const TEXT_A0 = TEXT_A1 - BOARD_W;
+const NOTICE_HTML = `
+  <div class="notice-plate">
     <small>Orbit Exhibition 2026</small>
     <b>제3회 오르빛회원전<br>「색을 담다」</b>
     <span>2026. 12. 22.(화) – 12. 27.(일)<br>금강문화관 세종보 갤러리</span>
-  </div>`);
-world.append(plate);
-things.push({ el: plate, g: EXT_G, a0: TEXT_A0, a1: TEXT_A1, off: 1.5, y: 0, h: WALL_CM, text: true });
+  </div>
+  <div class="notice-text">
+    <small>Exhibition Statement</small>
+    <h2>${STATEMENT_TITLE.join("<br>")}</h2>
+    ${STATEMENT.map((p) => `<p>${p.join("<br>")}</p>`).join("")}
+  </div>`;
+const statement = el("section", "ext-text board", `<i class="pool"></i><div class="ext-body">${NOTICE_HTML}</div>`);
+world.append(statement);
+things.push({ el: statement, g: EXT_G, a0: TEXT_A0, a1: TEXT_A1, off: 1, y: 0, h: WALL_CM, text: true });
 
 const WORK_COUNT = stops.filter((st) => !st.door).length;
 stops.filter((st) => !st.door).forEach((st, n) => (st.no = n + 1));
@@ -314,12 +312,12 @@ function measure() {
   });
 }
 
-// 로비에서 서는 자리: 안내판과 서문, 입구가 한눈에 들어오도록 가운데에 서고,
+// 로비에서 서는 자리: 안내 패널과 입구가 한눈에 들어오도록 가운데에 서고,
 // 화면이 좁으면(폰) 그만큼 뒤로 물러섭니다(보는 거리 2.5m에서 1cm = k px).
 function lobbyCam() {
   const { k, vw } = geo;
-  const left = TEXT_A0 - 25;
-  const right = EXT_DOOR1 + 25;
+  const left = TEXT_A0 - 15;
+  const right = EXT_DOOR1 + 15;
   const back = Math.min(LOBBY_DEEP - 60, Math.max(LOBBY_CM, ((right - left) * k * VIEW_CM) / vw));
   return { x: (EXT_G.O[0] + (left + right) / 2) * k, z: (ROOM_CM + THICK_CM + back) * k };
 }
@@ -721,32 +719,25 @@ viewer.querySelector(".viewer-close").addEventListener("click", () => viewer.clo
 // 로비 안내판과 서문 크게 보기: 벽의 글 칸 자리에서 화면 가운데로 다가가듯 펼쳐집니다.
 const notice = document.getElementById("notice");
 const noticeCard = document.getElementById("notice-card");
-noticeCard.innerHTML = `
-  <div class="notice-plate">${plate.querySelector(".ext-body").innerHTML}</div>
-  <div class="notice-text">
-    <small>Exhibition Statement</small>
-    <h2>${STATEMENT_TITLE.join("<br>")}</h2>
-    ${STATEMENT.map((p) => `<p>${p.join("<br>")}</p>`).join("")}
-  </div>`;
+noticeCard.innerHTML = NOTICE_HTML;
 function openNotice() {
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   notice.showModal();
   if (reduceMotion) return;
-  const a = plate.querySelector(".ext-body").getBoundingClientRect();
-  const c = statement.querySelector(".ext-body").getBoundingClientRect();
+  const a = statement.querySelector(".ext-body").getBoundingClientRect();
   const b = noticeCard.getBoundingClientRect();
   if (!b.width || !a.width) return;
-  const from = { left: Math.min(a.left, c.left), top: a.top, right: Math.max(a.right, c.right), bottom: c.bottom };
+  const from = a;
   const s = (from.right - from.left) / b.width;
   noticeCard.animate([
     { transform: `translate(${(from.left + from.right) / 2 - (b.left + b.width / 2)}px, ${(from.top + from.bottom) / 2 - (b.top + b.height / 2)}px) scale(${s})`, opacity: 0.4 },
     { transform: "none", opacity: 1 }
   ], { duration: 460, easing: "cubic-bezier(.3, .7, .2, 1)" });
 }
-[plate, statement].forEach((node) => node.querySelector(".ext-body").addEventListener("click", () => {
+statement.querySelector(".ext-body").addEventListener("click", () => {
   if (swiped || depth > 0.05) return;
   openNotice();
-}));
+});
 notice.querySelector(".viewer-close").addEventListener("click", () => notice.close());
 notice.addEventListener("click", (e) => { if (e.target === notice || e.target.closest(".notice-card")) notice.close(); });
 viewer.addEventListener("click", (e) => { if (e.target === viewer) viewer.close(); });
