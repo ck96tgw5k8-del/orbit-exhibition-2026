@@ -1,4 +1,4 @@
-/* 고전 미술관: 짙은 붉은 다마스크 벽, 금빛 몰딩과 금박 액자, 천창이 난 아치 천장, 헤링본 마루.
+/* 고전 미술관: 차분한 벽, 금빛 몰딩과 금박 액자, 천창이 난 아치 천장, 오크 널마루.
    천창으로 드는 낮의 자연광이 위에서 전체를 밝히고, 앞쪽 천장 스포트라이트가 가운데 그림을 비춥니다. */
 :root {
   --ink: #2b1d16;
@@ -172,12 +172,11 @@ a { text-decoration: none; }
   left: 0; right: 0; bottom: 0;
   top: var(--floor-top);
   transform-origin: 50% 100%;
-  /* 원근이 들어간 헤링본 마루 */
+  /* 원근이 들어간 넓은 오크 널마루(tools/corridor-floor.py로 그림) */
   background:
     linear-gradient(to bottom, #1e0f0659, #1e0f0600 22%),
-    var(--noise),
-    url("parquet.svg") center top / cover no-repeat,
-    #4a2f18;
+    url("floor-oak.jpg?v=1") center top / cover no-repeat,
+    #6e4e33;
 }
 .floor::before {
   /* 검은 대리석 걸레받이 */
@@ -465,11 +464,15 @@ a { text-decoration: none; }
 }
 
 /* ── 들어가기 전: 전시실 입구 문 앞 로비 ─────────── */
-/* --eye: 전시실 안에 들어설수록 1 (벤치, 넘기기 버튼), --out: 로비에 서 있을 때 1 (스크롤 안내) */
-:root { --eye: 0; --out: 1; }
+/* --out: 로비에 서 있을 때 1 (스크롤 안내) */
+:root { --eye: 0; --out: 1; --nav: 0; }
 .hall { background-color: #15100d; }
-.hall > .bench, .hall > .hint, .hall > .spot, .hall > .beam, .ceiling::after { opacity: var(--eye); }
-.nav { opacity: var(--eye); }
+/* --nav: 방에 들어서면 1 (넘기기 버튼, 안내 글), --eye: 작품 앞에 서면 1 (스포트라이트, 벤치) */
+.hall > .bench, .hall > .spot, .hall > .beam, .ceiling::after { opacity: var(--eye); }
+.nav, .hall > .hint { opacity: var(--nav); }
+/* 한가운데서는 스포트라이트 없이 방 전체가 고르게 밝습니다 */
+body:not(.at-work) .work .piece { filter: brightness(.9) saturate(.95); }
+body:not(.at-work) .work.is-lit .pool { opacity: 0; }
 body:not(.is-inside) .nav { pointer-events: none; }
 .seg.ext {
   /* 로비 벽: 밝은 석회 벽, 아래는 짙은 석재 걸레받이 */
