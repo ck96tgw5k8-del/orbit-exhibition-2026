@@ -223,14 +223,6 @@ function showHeroText() {
       rule.classList.add("is-in");
     }
   };
-  // 위로 되돌아가 맨 위에 가까워지면, 나타났던 줄은 아래로 살짝 내려가며 사라집니다(다시 내려오면 또 떠오름).
-  const hideItem = (i) => {
-    const el = moreItems[i];
-    el.style.removeProperty("--d");
-    el.classList.remove("is-in", "rise", "rise-soft");
-    el.classList.add("sink");
-    if (i === 0 && rule) { rule.classList.remove("is-in"); rule.classList.add("sink"); }
-  };
   const revealMore = () => moreItems.forEach((el, i) => revealItem(i, i * STEP));
   // PC: 스크롤과 상관없이, 제목에 이어 차례로 떠오릅니다.
   if (window.matchMedia("(min-width: 781px)").matches) {
@@ -244,7 +236,10 @@ function showHeroText() {
   const PULL = 48, PULL_SPAN = 180;
   let artEnd = 0;
   const ramp = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v);
-  const driftAt = (y) => Math.min(Math.min(y, artEnd) * DRIFT, driftMax) - PULL * ramp((y - artEnd * 0.85) / PULL_SPAN);
+  const smooth01 = (v) => { v = ramp(v); return v * v * (3 - 2 * v); };
+  // 꺾이는 곳 없이 부드럽게 꺾이는 min(무릎 폭 k 안에서 곡선으로 이어짐)
+  const softMin = (a, b, k) => { const h = Math.abs(a - b); return h >= k ? Math.min(a, b) : Math.min(a, b) - ((k - h) ** 2) / (4 * k); };
+  const driftAt = (y) => softMin(softMin(y, artEnd, 160) * DRIFT, driftMax, 90) - PULL * smooth01((y - artEnd * 0.85) / PULL_SPAN);
   const titleEl = hero.querySelector("h1");
   let titleEnd = 0;   // 표지 제목 아래 끝(움직임 없을 때의 문서 위치)
   // 부제부터는 첫 화면 아래(G px 더 아래)에 놓여 있다가, 화면 아래 3분의 1 지점까지 올라왔을 때 떠오릅니다.
@@ -255,21 +250,46 @@ function showHeroText() {
   let G2 = 0, y2s = 0, yMeet2 = 2;
   const about = document.querySelector("#about");
   const info = hero.querySelector(".hero-info");
-  const lerpAt = (y, y0, v0, y1, v1) => v0 + (v1 - v0) * ((y - y0) / Math.max(1, y1 - y0));
   const after = (y) => driftAt(y - G - G2) + G2;   // 정보와 만난 뒤
-  const copyAt = (y) => (y < yMeet ? (driftAt(yos) + G) * (y / yMeet)
+  const lerpAt = (y, y0, v0, y1, v1) => v0 + (v1 - v0) * ((y - y0) / Math.max(1, y1 - y0));
+  // 기본 움직임(직선 구간: 처음 → 부제와 만남 → 정보와 만남 → 그 뒤)
+  const linCopy = (y) => (y < yMeet ? (driftAt(yos) + G) * (y / yMeet)
     : y < yMeet2 ? lerpAt(y, yMeet, driftAt(yos) + G, yMeet2, driftAt(y2s) + G + G2) : after(y) + G);
-  const moreAt = (y) => (y < yMeet ? driftAt(yos) * (y / yMeet)
+  const linMore = (y) => (y < yMeet ? driftAt(yos) * (y / yMeet)
     : y < yMeet2 ? lerpAt(y, yMeet, driftAt(yos), yMeet2, driftAt(y2s) + G2) : after(y));
-  // 정보 줄의 움직임(부제 묶음 안에서 따로 G2만큼 더 아래에서 시작)
-  const infoAt = (y) => (y < yMeet ? driftAt(yos) * (y / yMeet) + G2
+  const linInfo = (y) => (y < yMeet ? driftAt(yos) * (y / yMeet) + G2
     : y < yMeet2 ? lerpAt(y, yMeet, driftAt(yos) + G2, yMeet2, driftAt(y2s) + G2) : after(y));
+  // 구간이 바뀌는 곳에서 속도가 '덜컥' 바뀌지 않도록, 위 직선 움직임을 스크롤 SMOOTH_W px 폭으로 고르게 펴 줍니다
+  // (이동 평균). 속도는 앞뒤 구간 사이에서 서서히 바뀌고, 어느 구간보다 빨라지거나 거꾸로 가지 않습니다.
+  const SMOOTH_W = 260, TAB_STEP = 2;
+  let tabEnd = 0, tabs = null;
+  const buildTabs = () => {
+    tabEnd = yMeet2 + SMOOTH_W * 2;
+    const n = Math.ceil(tabEnd / TAB_STEP) + 1;
+    tabs = [linCopy, linMore, linInfo].map((fn) => {
+      const pre = new Float64Array(n + 1);
+      for (let k = 0; k < n; k += 1) pre[k + 1] = pre[k] + fn(k * TAB_STEP);
+      return pre;
+    });
+  };
+  const smoothAt = (which, fn, y) => {
+    if (!tabs || y >= tabEnd - SMOOTH_W) return fn(y);
+    const yy = Math.max(0, y);
+    const r = Math.min(SMOOTH_W / 2, yy);   // 맨 위에서는 창을 줄여 첫 화면 위치는 그대로
+    const a = Math.round((yy - r) / TAB_STEP), b = Math.round((yy + r) / TAB_STEP);
+    const pre = tabs[which];
+    return (pre[b + 1] - pre[a]) / (b - a + 1);
+  };
+  const copyAt = (y) => smoothAt(0, linCopy, y);
+  const moreAt = (y) => smoothAt(1, linMore, y);
+  const infoAt = (y) => smoothAt(2, linInfo, y);
   const measure = () => {
+    tabs = null;
     copyBlock.style.transform = moreBlock.style.transform = "";
     if (info) info.style.transform = "";
     // CSS 스크롤 애니메이션이 걸려 있으면 잠시 끄고 잽니다.
-    [copyBlock, moreBlock, info, ...moreItems.slice(1)].forEach((el) => { if (el) el.style.animation = "none"; });
-    moreItems.slice(1).forEach((el) => { el.style.translate = el.style.filter = ""; });
+    [copyBlock, moreBlock, info, rule, ...moreItems].forEach((el) => { if (el) el.style.animation = "none"; });
+    moreItems.forEach((el) => { el.style.translate = el.style.filter = ""; });
     moreBlock.style.paddingTop = "";
     if (about) about.style.marginTop = "";
     const sy = window.scrollY, vh = window.innerHeight;
@@ -297,6 +317,7 @@ function showHeroText() {
       while (y2s < 20000 && infoTop - y2s + driftAt(y2s) > vh * 0.74 + drop) y2s += 2;
       yMeet2 = y2s + G + G2;
     }
+    buildTabs();
     // 각 줄(부제·기간·장소·버튼)은 그 줄 윗끝이 화면 아래 5분의 1 지점에 닿을 때 떠오르기 시작합니다.
     // 전시 정보(기간·장소·버튼)는 조금 더 올라온 화면 아래 4분의 1 지점(0.74)에서 시작해, 부제와 한 박자 떨어져 나타납니다.
     itemAt = moreItems.map((el, i) => {
@@ -317,7 +338,7 @@ function showHeroText() {
       // 정보가 G2만큼 늦게 합쳐지므로 서문도 G2만큼 더 내려, 버튼과 서문 사이 간격은 그대로 둡니다.
       about.style.marginTop = `${(base + stTop0 + G + G2 - stTop1).toFixed(0)}px`;
     }
-    [copyBlock, moreBlock, info, ...moreItems.slice(1)].forEach((el) => { if (el) el.style.animation = ""; });
+    [copyBlock, moreBlock, info, rule, ...moreItems].forEach((el) => { if (el) el.style.animation = ""; });
     if (typeof buildHeroAnim === "function") buildHeroAnim();
     window.dispatchEvent(new Event("herolayout"));
   };
@@ -328,12 +349,11 @@ function showHeroText() {
   // 제목 아래 끝이 화면 위에서 FADE_FROM px 지점에 오면 흐려지기 시작해, FADE_SPAN px 더 올라가면 다 사라집니다.
   const LIFT = 70, FADE_FROM = 160, FADE_SPAN = 340;
   const ease = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v));
-  const shownItem = moreItems.map(() => false);
-  let lastStart = -10;
   // 전시 정보 줄: 각 줄이 떠오르기 시작하는 스크롤 위치(itemAt)부터 INFO_SPAN px 스크롤하는 동안 다 떠오릅니다.
   const INFO_SPAN = 150;
   const INFO_EASE = (v) => 1 - (1 - v) ** 2;
-  const HIDE_BACK = 90;   // 나타난 자리보다 이만큼 더 위로 되돌아가면 사라짐
+  const RULE_SPAN = 120;
+  const RULE_AT = () => itemAt[0] + 60;   // 초록 선: 부제가 떠오르기 시작하고 60px 뒤부터
   let faded = false, curC = 0, curM = 0, curI = 0, curO = 1, running = false, lastT = 0;
   // CSS 스크롤 애니메이션: 위 움직임(따라 내려옴·끌려 내려옴·위로 흐려짐)을 스크롤 위치별로 미리 계산해 키프레임으로 넘깁니다.
   var buildHeroAnim = () => {
@@ -353,12 +373,14 @@ function showHeroText() {
       km.push(`${pct}%{transform:translate3d(0,${m.toFixed(1)}px,0);opacity:${op}}`);
       ki.push(`${pct}%{transform:translate3d(0,${(i - m).toFixed(1)}px,0)}`);
     }
-    const infoRules = moreItems.slice(1).map((el, j) => {
-      el.classList.add(`hero-si-${j + 1}`);
-      const a = itemAt[j + 1];
-      return `.hero-si-${j + 1}{animation:info-in cubic-bezier(.33,.66,.5,1) both;animation-timeline:scroll(root block);animation-range:${a}px ${a + INFO_SPAN}px;}`;
-    }).join("");
-    const infoKeys = "@keyframes info-in{from{opacity:0;translate:0 26px;filter:blur(4px)}to{opacity:1;translate:none;filter:blur(0)}}";
+    // 부제·기간·장소·버튼은 모두 같은 효과(살짝 떠오르며 또렷해짐)를 스크롤 위치에 묶어서. 초록 선은 부제 다음에 그어짐.
+    const infoRules = moreItems.map((el, j) => {
+      el.classList.add(`hero-si-${j}`);
+      const a = itemAt[j];
+      return `.hero-si-${j}{animation:info-in cubic-bezier(.33,.66,.5,1) both;animation-timeline:scroll(root block);animation-range:${a}px ${a + INFO_SPAN}px;}`;
+    }).join("") + (rule ? `.hero-rule{animation:rule-in cubic-bezier(.45,0,.3,1) both;animation-timeline:scroll(root block);animation-range:${RULE_AT()}px ${RULE_AT() + RULE_SPAN}px;}` : "");
+    const infoKeys = "@keyframes info-in{from{opacity:0;translate:0 22px}to{opacity:1;translate:none}}"
+      + "@keyframes rule-in{from{opacity:1;transform:scaleX(0)}to{opacity:1;transform:scaleX(1)}}";
     const run = (name) => `animation:${name} linear both;animation-timeline:scroll(root block);animation-range:0px ${end}px;`;
     setScrollAnimCss("hero-scroll-anim", `@keyframes hero-copy-k{${kc.join("")}}@keyframes hero-more-k{${km.join("")}}@keyframes hero-info-k{${ki.join("")}}${infoKeys}`
       + `@media (max-width:780px){.hero-copy{${run("hero-copy-k")}}.hero-more{${run("hero-more-k")}}.hero-info{${run("hero-info-k")}}${infoRules}}`);
@@ -371,30 +393,19 @@ function showHeroText() {
     const dt = Math.min(0.05, (now - (lastT || now)) / 1000);
     lastT = now;
     const y = window.scrollY;
-    moreItems.forEach((el, i) => {
-      if (i > 0) {
-        // 전시 정보(기간·장소·버튼)는 시간이 아니라 스크롤 위치로 떠오릅니다(CSS가 맡지 못하면 여기서).
-        if (!scrollAnim) {
-          const v = INFO_EASE(Math.max(0, Math.min(1, (y - itemAt[i]) / INFO_SPAN)));
-          el.style.opacity = v.toFixed(3);
-          el.style.translate = v < 1 ? `0 ${((1 - v) * 26).toFixed(1)}px` : "none";
-          el.style.filter = v < 1 ? `blur(${((1 - v) * 4).toFixed(2)}px)` : "none";
-        }
-        return;
+    if (!scrollAnim) {
+      // 부제·기간·장소·버튼과 초록 선은 시간이 아니라 스크롤 위치로 나타납니다(CSS가 맡지 못하면 여기서).
+      moreItems.forEach((el, i) => {
+        const v = INFO_EASE(Math.max(0, Math.min(1, (y - itemAt[i]) / INFO_SPAN)));
+        el.style.opacity = v.toFixed(3);
+        el.style.translate = v < 1 ? `0 ${((1 - v) * 22).toFixed(1)}px` : "none";
+      });
+      if (rule) {
+        const r = smooth01((y - RULE_AT()) / RULE_SPAN);
+        rule.style.opacity = "1";
+        rule.style.transform = `scaleX(${r.toFixed(3)})`;
       }
-      if (!shownItem[i] && y >= itemAt[i]) {
-        // 빠르게 스크롤해 여러 줄이 한꺼번에 닿아도, 앞 줄보다 최소 0.32초(부제 다음은 0.6초) 뒤에 차례로 나타납니다.
-        const t = performance.now() / 1000;
-        const gap = i === 1 ? 0.6 : 0.32;
-        const start = Math.max(t, lastStart + (i ? gap : 0));
-        lastStart = start;
-        shownItem[i] = true;
-        revealItem(i, start - t);
-      } else if (shownItem[i] && y < itemAt[i] - HIDE_BACK) {
-        shownItem[i] = false;
-        hideItem(i);
-      }
-    });
+    }
     // 표지 제목이 화면 위쪽에 가까워지면, 표지 글씨 전체가 스크롤에 맞춰 조금씩 위로 올라가며 흐려집니다.
     // 스크롤을 되돌리면 같은 길을 거꾸로 따라 다시 나타납니다.
     const titleBottom = titleEnd - y + copyAt(y);
@@ -1051,11 +1062,19 @@ if (statementWash) {
     const vh = window.innerHeight;
     const pTarget = Math.max(0, Math.min(1, (vh - rect.top) / (vh * 0.95)));
     const P = statementProgress();
-    if (phone && !reduceMotion.matches) titleOn = coverGone;   // 폰: 표지 글씨가 사라지는 순간 함께
-    else if (P > 0.02) titleOn = true; else if (P <= 0) titleOn = false;
+    // 폰: 제목은 스크롤 위치로(화면 아래 92% → 66% 지점을 지나는 동안) 또렷해집니다. 표지 글씨가 흐려지는 구간과 겹쳐 자연스럽게 바뀝니다.
+    let tTarget = null;
+    if (phone && !reduceMotion.matches) {
+      const tt = title.getBoundingClientRect().top;
+      tTarget = Math.max(0, Math.min(1, (vh * 0.92 - tt) / (vh * 0.26)));
+      titleOn = tTarget > 0;
+    } else if (P > 0.02) titleOn = true; else if (P <= 0) titleOn = false;
     pNow += (pTarget - pNow) * (1 - Math.exp(-dt * 3));
     if (Math.abs(pTarget - pNow) < 0.002) pNow = pTarget;
-    tNow = titleOn ? Math.min(1, tNow + dt / TITLE_IN) : Math.max(0, tNow - dt / TITLE_OUT);
+    if (tTarget !== null) {
+      tNow += (tTarget - tNow) * (1 - Math.exp(-dt * 14));
+      if (Math.abs(tTarget - tNow) < 0.002) tNow = tTarget;
+    } else tNow = titleOn ? Math.min(1, tNow + dt / TITLE_IN) : Math.max(0, tNow - dt / TITLE_OUT);
     // 본문은 시간이 아니라 스크롤 위치로 드러납니다: 진행도 0.1에서 시작해 0.6이면 다 드러남.
     // 빠르게 넘기면 빠르게, 천천히 넘기면 천천히 나타나고, 되돌리면 같은 길로 사라집니다.
     const bTarget = Math.max(0, Math.min(1, (P - 0.1) / 0.5));
@@ -1068,15 +1087,15 @@ if (statementWash) {
     if (tv !== lastTitle) {
       lastTitle = tv;
       title.style.setProperty("--t", tv);
-      title.classList.toggle("is-clear", tNow >= 1);
+      title.classList.toggle("is-clear", phone || tNow >= 1);   // 폰은 흐림 없이 투명도·색만
     }
     const bv = eB.toFixed(3);
     if (bv !== lastBody) {
       lastBody = bv;
       body.style.opacity = bv;
-      body.style.transform = eB < 1 ? `translate3d(0,${((1 - eB) * 36).toFixed(1)}px,0)` : "";
+      body.style.transform = eB < 1 ? `translate3d(0,${((1 - eB) * 22).toFixed(1)}px,0)` : "";
     }
-    const done = pNow === pTarget && tNow === (titleOn ? 1 : 0) && bNow === bTarget;
+    const done = pNow === pTarget && tNow === (tTarget !== null ? tTarget : titleOn ? 1 : 0) && bNow === bTarget;
     if (done) { running = false; lastT = 0; } else requestAnimationFrame(frame);
   }
   const kick = () => { if (!running) { running = true; requestAnimationFrame(frame); } };
