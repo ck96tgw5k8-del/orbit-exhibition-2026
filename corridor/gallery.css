@@ -467,62 +467,54 @@ body:not(.is-inside) .nav { pointer-events: none; }
   display: grid;
   justify-items: center;
 }
-.statement .ext-body {
-  /* 서문: 안내판 아래, 바닥에서 약 0.6~1.7m */
-  top: calc(var(--k) * 130);
-  gap: calc(var(--k) * 4);
-  color: #2b2119;
-}
-.statement small, .plate small {
-  font-family: Georgia, serif;
-  font-size: calc(var(--k) * 4);
-  letter-spacing: .3em;
-  text-transform: uppercase;
-  color: #7a5a24;
-}
-.statement h1 {
-  margin: 0 0 calc(var(--k) * 1.5);
-  font-size: calc(var(--k) * 11);
-  font-weight: 700;
-  line-height: 1.3;
-  color: #231912;
-}
-.statement p {
-  margin: 0;
-  font-size: calc(var(--k) * 5.6);
-  line-height: 1.7;
-  color: #3a2d22;
-}
 .ext-text .pool {
-  /* 서문을 비추는 천장 조명 */
+  /* 안내 패널을 비추는 천장 조명 */
   position: absolute;
   left: 50%;
-  top: calc(var(--k) * 168);
-  width: calc(var(--k) * 270);
-  height: calc(var(--k) * 230);
+  top: calc(var(--k) * 150);
+  width: calc(var(--k) * 230);
+  height: calc(var(--k) * 250);
   transform: translate(-50%, -50%);
   background: radial-gradient(ellipse 50% 50% at 50% 45%, #fff0d080 0, #ffe7c450 45%, #ffe0b81a 65%, #ffe0b800 75%);
   opacity: .35;
   transition: opacity .8s ease;
   pointer-events: none;
 }
-.statement.is-lit .pool { opacity: 1; }
-/* 로비에서 안내판이나 서문을 누르면 크게 펼쳐 봅니다 */
-.ext-text .ext-body { pointer-events: auto; cursor: zoom-in; }
-.plate .ext-body {
-  /* 서문 위 안내판: 눈높이 조금 위(바닥에서 약 1.9~2.4m) */
-  top: calc(var(--k) * 62);
-  margin: 0 auto;
-  width: 92%;
-  padding: calc(var(--k) * 6) calc(var(--k) * 3);
-  gap: calc(var(--k) * 3);
+.board.is-lit .pool { opacity: 1; }
+/* 로비 안내: 크게 펼친 카드와 같은 비율(폭 105cm), 한가운데가 바닥에서 약 1.5m. 누르면 크게 펼쳐 봅니다 */
+.board .ext-body {
+  top: calc(var(--k) * 72);
+  padding: calc(var(--k) * 7.6) calc(var(--k) * 6.4) calc(var(--k) * 8.8);
+  gap: calc(var(--k) * 6.4);
+  text-align: center;
+  /* 판은 전시 정보뿐, 서문은 벽에 바로 쓴 글씨 */
+  pointer-events: auto;
+  cursor: zoom-in;
+}
+.board .notice-plate {
+  display: grid;
+  justify-items: center;
+  gap: calc(var(--k) * 2.3);
+  width: 100%;
+  padding: calc(var(--k) * 5.3) calc(var(--k) * 3.5);
   background: linear-gradient(160deg, #2e2620, #1b1613);
-  box-shadow: 0 0 0 calc(var(--k) * .6) #cfa65a, calc(var(--k) * 1) calc(var(--k) * 2) calc(var(--k) * 4) #0007;
+  box-shadow: 0 0 0 calc(var(--k) * .6) #cfa65a, calc(var(--k) * .6) calc(var(--k) * 1.5) calc(var(--k) * 3) #0007;
   color: #eadbbc;
 }
-.plate b { font-size: calc(var(--k) * 6); line-height: 1.4; }
-.plate span { font-size: calc(var(--k) * 3.6); line-height: 1.6; color: #cdbb98; }
-.plate small { color: #cfa65a; font-size: calc(var(--k) * 3); }
+.board .notice-plate small, .board .notice-text small {
+  font-family: Georgia, serif;
+  font-size: calc(var(--k) * 3.2);
+  white-space: nowrap;
+  letter-spacing: .3em;
+  text-transform: uppercase;
+  color: #cfa65a;
+}
+.board .notice-plate b { font-size: calc(var(--k) * 6.2); line-height: 1.35; }
+.board .notice-plate span { font-size: calc(var(--k) * 4.1); line-height: 1.6; color: #d6c4a0; }
+.board .notice-text { display: grid; justify-items: center; gap: calc(var(--k) * 2.9); color: #2b2119; }
+.board .notice-text small { color: #6e4f1c; }
+.board .notice-text h2 { margin: 0 0 calc(var(--k) * 1.2); font-size: calc(var(--k) * 6.6); line-height: 1.3; color: #231912; }
+.board .notice-text p { margin: 0; font-size: calc(var(--k) * 4.4); line-height: 1.75; color: #3a2d22; white-space: nowrap; }
 .scroll-cue {
   position: fixed;
   left: 0; right: 0;
