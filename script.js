@@ -1,4 +1,5 @@
-// 작품 데이터(artists)는 data.js에 있습니다.
+// 작품 데이터(artists)는 data.js에 있습니다. 전시 둘러보기 전용 작품(corridorOnly)은 여기서 뺍니다.
+artists.forEach((a) => { a.works = a.works.filter((w) => !w.corridorOnly); });
 
 // ---------------------------------------------------------------------------
 // 「색을 담다」
