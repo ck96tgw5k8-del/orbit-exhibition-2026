@@ -3,6 +3,7 @@
 // 작가마다 works 배열에 작품을 추가하면 상세 보기에 자동으로 나타납니다.
 // 전시 사이트(index.html)와 복도 걷기(corridor/)가 함께 씁니다.
 // 첫 번째 작품이 대표작품입니다. medium(재료)은 비워 두면 표시되지 않습니다.
+// corridorOnly: true 인 작품은 전시 둘러보기(corridor/)에만 걸리고 전시 사이트에는 나오지 않습니다.
 // ---------------------------------------------------------------------------
 const artists = [
   {
@@ -15,10 +16,10 @@ const artists = [
         medium: "",
         description: "가지마다 붉게 익은 사과와 푸른 잎사귀가 풍성한 자연의 기운을 전하는 작품입니다."
       },
-      { title: "봄 「화개 花開」", src: "assets/kang-mijeong/spring-hwagae.jpeg", size: "", medium: "", description: "" },
-      { title: "여름 「청풍 靑風」", src: "assets/kang-mijeong/summer-cheongpung.jpeg", size: "", medium: "", description: "" },
-      { title: "가을 「단영 丹影」", src: "assets/kang-mijeong/autumn-danyeong.jpeg", size: "", medium: "", description: "" },
-      { title: "겨울 「설야 雪野」", src: "assets/kang-mijeong/winter-seolya.jpeg", size: "", medium: "", description: "" }
+      { title: "봄 「화개 花開」", size: "53.0 × 33.4cm", src: "assets/kang-mijeong/spring-hwagae.jpeg", medium: "", description: "" },
+      { title: "여름 「청풍 靑風」", size: "53.0 × 33.4cm", src: "assets/kang-mijeong/summer-cheongpung.jpeg", medium: "", description: "" },
+      { title: "가을 「단영 丹影」", size: "53.0 × 33.4cm", src: "assets/kang-mijeong/autumn-danyeong.jpeg", medium: "", description: "" },
+      { title: "겨울 「설야 雪野」", size: "53.0 × 33.4cm", src: "assets/kang-mijeong/winter-seolya.jpeg", medium: "", description: "" }
     ]
   },
   {
@@ -30,7 +31,8 @@ const artists = [
         size: "50 × 40cm",
         medium: "",
         description: "감나무 가지에 스며든 따뜻한 햇살과 오렌지빛 과실의 흔적을 담은 작품입니다."
-      }
+      },
+      { title: "그대를 위해 2", src: "assets/kang-minyoung/for-you-2.jpeg", size: "91.0 × 65.0cm", medium: "", description: "", corridorOnly: true }
     ]
   },
   {
@@ -66,7 +68,8 @@ const artists = [
         size: "53.0 × 45.5cm",
         medium: "",
         description: "연한 꽃잎과 초록 잎이 부드럽게 어우러진, 피어나는 순간의 설렘을 담은 작품입니다."
-      }
+      },
+      { title: "태양을 닮은 너", src: "assets/lee-gyeonghee/like-the-sun.jpeg", size: "72.7 × 53.0cm", medium: "", description: "", corridorOnly: true }
     ]
   }
 ];
