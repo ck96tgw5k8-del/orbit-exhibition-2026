@@ -212,6 +212,7 @@ function showHeroText() {
   const moreBlock = hero.querySelector(".hero-more");
   const moreItems = [...hero.querySelectorAll(".subtitle, .meta-line, .hero-more .primary-button")];
   const rule = hero.querySelector(".hero-rule");
+  const heroArt = hero.querySelector(".hero-art");
   const STEP = 0.5 / INTRO_SPEED, FADE = 1.83;   // 줄 사이 간격(초), 한 줄이 떠오르는 시간(초)
   // 부제·기간·장소·버튼은 모두 같은 효과(아래에서 탄력 있게 올라오며 페이드인)로 나타납니다.
   // 초록 선은 부제가 나타나기 시작하고 0.5초 뒤에 빠르게 그어집니다.
@@ -262,8 +263,8 @@ function showHeroText() {
   let yT = 1;
   // (고르게 펴는 창의 절반만큼 일찍 붙여, 떠오르기 시작할 때 이미 제자리에 있게 합니다.)
   const linMore = (y) => linCopy(y) - G * Math.min(1, y / Math.max(1, yT - SMOOTH_W / 2));
-  const linInfo = (y) => (y < yMeet ? driftAt(yos) * (y / yMeet) + G2
-    : y < yMeet2 ? lerpAt(y, yMeet, driftAt(yos) + G2, yMeet2, driftAt(y2s) + G2) : after(y));
+  // 전시 정보도 부제와 같은 때 부제 아래 제자리에 붙어, 부제와 함께 같은 효과로 떠오릅니다.
+  const linInfo = (y) => linMore(y) + G2 * (1 - Math.min(1, y / Math.max(1, yT - SMOOTH_W / 2)));
   // 구간이 바뀌는 곳에서 속도가 '덜컥' 바뀌지 않도록, 위 직선 움직임을 스크롤 SMOOTH_W px 폭으로 고르게 펴 줍니다
   // (이동 평균). 속도는 앞뒤 구간 사이에서 서서히 바뀌고, 어느 구간보다 빨라지거나 거꾸로 가지 않습니다.
   const SMOOTH_W = 260, TAB_STEP = 2;
@@ -288,12 +289,18 @@ function showHeroText() {
   const copyAt = (y) => smoothAt(0, linCopy, y);
   const moreAt = (y) => smoothAt(1, linMore, y);
   const infoAt = (y) => smoothAt(2, linInfo, y);
+  const INFO_SPAN = 150;
+  const INFO_EASE = (v) => 1 - (1 - v) ** 2;
+  const RULE_SPAN = 120;
+  const SUB_RISE = 48;
+  let subEnd = 1;
   const measure = () => {
     tabs = null;
     copyBlock.style.transform = moreBlock.style.transform = "";
     if (info) info.style.transform = "";
     // CSS 스크롤 애니메이션이 걸려 있으면 잠시 끄고 잽니다.
-    [copyBlock, moreBlock, info, rule, ...moreItems].forEach((el) => { if (el) el.style.animation = "none"; });
+    [copyBlock, moreBlock, info, rule, heroArt, ...moreItems].forEach((el) => { if (el) el.style.animation = "none"; });
+    if (heroArt) heroArt.style.transform = "";
     moreItems.forEach((el) => { el.style.translate = el.style.filter = ""; });
     moreBlock.style.paddingTop = "";
     if (about) about.style.marginTop = "";
@@ -339,7 +346,13 @@ function showHeroText() {
       // 모든 줄을 스크롤 두 줄(56px)만큼 일찍 시작합니다.
       return Math.max(1, y - EARLY);
     });
-    itemAt[0] = yT;
+    // 부제와 전시 정보(기간·장소·버튼)는 모두 같은 때(제목이 화면 57% 지점에 올 때) 함께 떠오릅니다.
+    itemAt = itemAt.map(() => yT);
+    // 부제는 아래에서 SUB_RISE px 올라오며 나타나, 제목이 이전에 만나던 높이의 0.8배 지점에 왔을 때 제목 아래 제자리에 닿습니다.
+    const titleAt = (y) => titleTop - y + copyAt(y);
+    const meetOld = titleAt(yT + INFO_SPAN) * 0.8;
+    subEnd = yT + INFO_SPAN;
+    while (subEnd < 20000 && titleAt(subEnd) > meetOld) subEnd += 2;
     moreBlock.style.paddingTop = `${(parseFloat(getComputedStyle(moreBlock).paddingTop) || 0) + G}px`;
     // 늘어난 만큼 서문도 정확히 G만큼 아래로(모든 타이밍이 G만큼 뒤로 밀림)
     if (about) {
@@ -348,7 +361,7 @@ function showHeroText() {
       // 정보가 G2만큼 늦게 합쳐지므로 서문도 G2만큼 더 내려, 버튼과 서문 사이 간격은 그대로 둡니다.
       about.style.marginTop = `${(base + stTop0 + G + G2 - stTop1).toFixed(0)}px`;
     }
-    [copyBlock, moreBlock, info, rule, ...moreItems].forEach((el) => { if (el) el.style.animation = ""; });
+    [copyBlock, moreBlock, info, rule, heroArt, ...moreItems].forEach((el) => { if (el) el.style.animation = ""; });
     if (typeof buildHeroAnim === "function") buildHeroAnim();
     window.dispatchEvent(new Event("herolayout"));
   };
@@ -360,10 +373,7 @@ function showHeroText() {
   const LIFT = 70, FADE_FROM = 160, FADE_SPAN = 340;
   const ease = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v));
   // 전시 정보 줄: 각 줄이 떠오르기 시작하는 스크롤 위치(itemAt)부터 INFO_SPAN px 스크롤하는 동안 다 떠오릅니다.
-  const INFO_SPAN = 150;
-  const INFO_EASE = (v) => 1 - (1 - v) ** 2;
-  const RULE_SPAN = 120;
-  const RULE_AT = () => itemAt[0] + 60;   // 초록 선: 부제가 떠오르기 시작하고 60px 뒤부터
+  const RULE_AT = () => Math.max(itemAt[0] + 60, subEnd - RULE_SPAN);   // 초록 선: 부제가 거의 다 올라왔을 때 그어져 부제와 함께 끝남
   let faded = false, curC = 0, curM = 0, curI = 0, curO = 1, running = false, lastT = 0;
   // CSS 스크롤 애니메이션: 위 움직임(따라 내려옴·끌려 내려옴·위로 흐려짐)을 스크롤 위치별로 미리 계산해 키프레임으로 넘깁니다.
   var buildHeroAnim = () => {
@@ -372,7 +382,7 @@ function showHeroText() {
     let end = yMeet2 + 200;
     while (end < 20000 && ease((FADE_FROM - (titleEnd - end + copyAt(end))) / FADE_SPAN) < 1) end += 20;
     end += 40;
-    const STEP = 8, kc = [], km = [], ki = [];
+    const STEP = 8, kc = [], km = [], ki = [], ka = [];
     end = Math.ceil(end / STEP) * STEP;   // 마지막 키프레임(100%)이 꼭 들어가도록
     for (let y = 0; y <= end; y += STEP) {
       const pct = ((y / end) * 100).toFixed(3);
@@ -380,6 +390,7 @@ function showHeroText() {
       const op = (1 - f).toFixed(3);
       const c = copyAt(y) - LIFT * f, m = moreAt(y) - LIFT * f, i = infoAt(y) - LIFT * f;
       kc.push(`${pct}%{transform:translate3d(0,${c.toFixed(1)}px,0);opacity:${op}}`);
+      ka.push(`${pct}%{transform:translate3d(0,${c.toFixed(1)}px,0)}`);
       km.push(`${pct}%{transform:translate3d(0,${m.toFixed(1)}px,0);opacity:${op}}`);
       ki.push(`${pct}%{transform:translate3d(0,${(i - m).toFixed(1)}px,0)}`);
     }
@@ -387,13 +398,15 @@ function showHeroText() {
     const infoRules = moreItems.map((el, j) => {
       el.classList.add(`hero-si-${j}`);
       const a = itemAt[j];
+      return `.hero-si-${j}{animation:sub-in linear both;animation-timeline:scroll(root block);animation-range:${a}px ${subEnd}px;}`;
       return `.hero-si-${j}{animation:info-in cubic-bezier(.33,.66,.5,1) both;animation-timeline:scroll(root block);animation-range:${a}px ${a + INFO_SPAN}px;}`;
     }).join("") + (rule ? `.hero-rule{animation:rule-in cubic-bezier(.45,0,.3,1) both;animation-timeline:scroll(root block);animation-range:${RULE_AT()}px ${RULE_AT() + RULE_SPAN}px;}` : "");
     const infoKeys = "@keyframes info-in{from{opacity:0;translate:0 22px}to{opacity:1;translate:none}}"
+      + `@keyframes sub-in{0%{opacity:0;translate:0 ${SUB_RISE}px;animation-timing-function:cubic-bezier(.3,.5,.6,1)}50%{opacity:1;translate:0 ${Math.round(SUB_RISE * 0.35)}px;animation-timing-function:cubic-bezier(.4,0,.6,1)}100%{opacity:1;translate:none}}`
       + "@keyframes rule-in{from{opacity:1;transform:scaleX(0)}to{opacity:1;transform:scaleX(1)}}";
     const run = (name) => `animation:${name} linear both;animation-timeline:scroll(root block);animation-range:0px ${end}px;`;
-    setScrollAnimCss("hero-scroll-anim", `@keyframes hero-copy-k{${kc.join("")}}@keyframes hero-more-k{${km.join("")}}@keyframes hero-info-k{${ki.join("")}}${infoKeys}`
-      + `@media (max-width:780px){.hero-copy{${run("hero-copy-k")}}.hero-more{${run("hero-more-k")}}.hero-info{${run("hero-info-k")}}${infoRules}}`);
+    setScrollAnimCss("hero-scroll-anim", `@keyframes hero-copy-k{${kc.join("")}}@keyframes hero-more-k{${km.join("")}}@keyframes hero-info-k{${ki.join("")}}@keyframes hero-art-k{${ka.join("")}}${infoKeys}`
+      + `@media (max-width:780px){.hero-copy{${run("hero-copy-k")}}.hero-more{${run("hero-more-k")}}.hero-info{${run("hero-info-k")}}.hero-art{${run("hero-art-k")}}${infoRules}}`);
     copyBlock.style.transform = moreBlock.style.transform = copyBlock.style.opacity = moreBlock.style.opacity = "";
     if (info) info.style.transform = "";
     void vh;
@@ -406,9 +419,10 @@ function showHeroText() {
     if (!scrollAnim) {
       // 부제·기간·장소·버튼과 초록 선은 시간이 아니라 스크롤 위치로 나타납니다(CSS가 맡지 못하면 여기서).
       moreItems.forEach((el, i) => {
-        const v = INFO_EASE(Math.max(0, Math.min(1, (y - itemAt[i]) / INFO_SPAN)));
-        el.style.opacity = v.toFixed(3);
-        el.style.translate = v < 1 ? `0 ${((1 - v) * 22).toFixed(1)}px` : "none";
+        const span = Math.max(1, subEnd - itemAt[i]);
+        const v = INFO_EASE(Math.max(0, Math.min(1, (y - itemAt[i]) / span)));
+        el.style.opacity = Math.min(1, v / 0.75).toFixed(3);
+        el.style.translate = v < 1 ? `0 ${((1 - v) * SUB_RISE).toFixed(1)}px` : "none";
       });
       if (rule) {
         const r = smooth01((y - RULE_AT()) / RULE_SPAN);
@@ -442,6 +456,7 @@ function showHeroText() {
     if (Math.abs(tO - curO) < 0.003) curO = tO;
     copyBlock.style.opacity = moreBlock.style.opacity = curO < 1 ? curO.toFixed(3) : "";
     copyBlock.style.transform = curC ? `translate3d(0,${curC.toFixed(2)}px,0)` : "";
+    if (heroArt) heroArt.style.transform = copyBlock.style.transform;   // 그림도 제목과 같은 거리만큼 함께 내려옵니다
     moreBlock.style.transform = curM ? `translate3d(0,${curM.toFixed(2)}px,0)` : "";
     if (info) {
       const rel = curI - curM;   // 부제 묶음 기준으로 정보가 더 내려가 있는 거리
