@@ -370,7 +370,8 @@ function showHeroText() {
         const labMid = label.getBoundingClientRect().top + sy2 + label.offsetHeight * 0.5;
         const w = Math.min(document.documentElement.clientWidth, 960);
         const artH = Math.round(Math.min(vh * 0.5, w * 1.05, 540));
-        const extra = Math.ceil(btnLate + 28 - (labMid - artH));
+        // 겹치지 않을 만큼에 더해, 그림부터 서문 전체를 세 줄쯤(84px) 더 아래로 둡니다.
+        const extra = Math.max(0, Math.ceil(btnLate + 28 - (labMid - artH))) + 84;
         if (extra > 0) about.style.marginTop = `${(parseFloat(about.style.marginTop) || 0) + extra}px`;
       }
     }
@@ -1265,7 +1266,17 @@ if (statementWash) {
     const eB = easeOut(bNow);
     if (rect.bottom > -vh && rect.top < vh * 2) paint(pNow, easeInOut(bNow));
     // 그림 번짐: 진행도 0.02에서 떨어지기 시작해 0.9면 다 번집니다.
-    const aTarget = Math.max(0, Math.min(1, (P - 0.02) / 0.88));
+    // 그림 맨 윗줄(칠해지는 윗끝)이 화면 맨 위에 닿을 때 다 번지고, 번지는 거리는 이전의 0.85배입니다.
+    let aTarget = Math.max(0, Math.min(1, (P - 0.02) / 0.88));
+    if (artCanvas) {
+      const ar = artCanvas.getBoundingClientRect();
+      const tt = title.getBoundingClientRect().top;
+      const mid = (tt + body.getBoundingClientRect().bottom) / 2;
+      const travel = vh / 6 + (mid - tt);
+      const atEnd = -ar.height * 0.05;                     // 칠해지는 윗끝이 화면 맨 위에 닿을 때 완성
+      const atStart = atEnd + 0.85 * 0.88 * travel;        // 이전보다 조금(0.85배 거리) 빠르게 번지도록 거꾸로 잡은 시작점
+      if (atStart - atEnd > 40) aTarget = Math.max(0, Math.min(1, (atStart - ar.top) / (atStart - atEnd)));
+    }
     aNow += (aTarget - aNow) * (1 - Math.exp(-dt * 10));
     if (Math.abs(aTarget - aNow) < 0.002) aNow = aTarget;
     if (art && rect.bottom > -vh && rect.top < vh * 2) art.draw(aNow);
