@@ -258,8 +258,10 @@ function showHeroText() {
   // 기본 움직임(직선 구간: 처음 → 부제와 만남 → 정보와 만남 → 그 뒤)
   const linCopy = (y) => (y < yMeet ? (driftAt(yos) + G) * (y / yMeet)
     : y < yMeet2 ? lerpAt(y, yMeet, driftAt(yos) + G, yMeet2, driftAt(y2s) + G + G2) : after(y) + G);
-  const linMore = (y) => (y < yMeet ? driftAt(yos) * (y / yMeet)
-    : y < yMeet2 ? lerpAt(y, yMeet, driftAt(yos), yMeet2, driftAt(y2s) + G2) : after(y));
+  // 부제는 제목보다 먼저(yT에서) 제목 아래 제자리에 붙고, 그 자리에서 떠오릅니다. 제목의 움직임은 그대로입니다.
+  let yT = 1;
+  // (고르게 펴는 창의 절반만큼 일찍 붙여, 떠오르기 시작할 때 이미 제자리에 있게 합니다.)
+  const linMore = (y) => linCopy(y) - G * Math.min(1, y / Math.max(1, yT - SMOOTH_W / 2));
   const linInfo = (y) => (y < yMeet ? driftAt(yos) * (y / yMeet) + G2
     : y < yMeet2 ? lerpAt(y, yMeet, driftAt(yos) + G2, yMeet2, driftAt(y2s) + G2) : after(y));
   // 구간이 바뀌는 곳에서 속도가 '덜컥' 바뀌지 않도록, 위 직선 움직임을 스크롤 SMOOTH_W px 폭으로 고르게 펴 줍니다
@@ -320,6 +322,10 @@ function showHeroText() {
       while (y2s < 20000 && infoTop - y2s + driftAt(y2s) > vh * 0.74 + drop) y2s += 2;
       yMeet2 = y2s + G + G2;
     }
+    // 부제가 떠오르는 때: 제목 윗끝이 화면 위에서 57% 지점까지 내려왔을 때
+    const titleTop = titleEl.getBoundingClientRect().top + sy;
+    yT = 2;
+    while (yT < yMeet && titleTop - yT + linCopy(yT) > vh * 0.57) yT += 2;
     buildTabs();
     // 각 줄(부제·기간·장소·버튼)은 그 줄 윗끝이 화면 아래 5분의 1 지점에 닿을 때 떠오르기 시작합니다.
     // 전시 정보(기간·장소·버튼)는 조금 더 올라온 화면 아래 4분의 1 지점(0.74)에서 시작해, 부제와 한 박자 떨어져 나타납니다.
@@ -333,8 +339,7 @@ function showHeroText() {
       // 모든 줄을 스크롤 두 줄(56px)만큼 일찍 시작합니다.
       return Math.max(1, y - EARLY);
     });
-    // 부제는 그 절반 거리만 스크롤해도 떠오릅니다(제목이 화면 가운데쯤 내려왔을 때).
-    itemAt[0] = Math.max(1, Math.round(itemAt[0] / 2));
+    itemAt[0] = yT;
     moreBlock.style.paddingTop = `${(parseFloat(getComputedStyle(moreBlock).paddingTop) || 0) + G}px`;
     // 늘어난 만큼 서문도 정확히 G만큼 아래로(모든 타이밍이 G만큼 뒤로 밀림)
     if (about) {
