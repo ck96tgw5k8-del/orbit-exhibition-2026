@@ -32,7 +32,7 @@ const artists = [
         medium: "",
         description: "감나무 가지에 스며든 따뜻한 햇살과 오렌지빛 과실의 흔적을 담은 작품입니다."
       },
-      { title: "그대를 위해 2", src: "assets/kang-minyoung/for-you-2.jpeg", size: "91.0 × 65.0cm", medium: "", description: "", corridorOnly: true }
+      { title: "그대를 위해 2", src: "assets/kang-minyoung/for-you-2.jpeg", size: "91.0 × 65.0cm", medium: "", description: "" }
     ]
   },
   {
@@ -69,7 +69,7 @@ const artists = [
         medium: "",
         description: "연한 꽃잎과 초록 잎이 부드럽게 어우러진, 피어나는 순간의 설렘을 담은 작품입니다."
       },
-      { title: "태양을 닮은 너", src: "assets/lee-gyeonghee/like-the-sun.jpeg", size: "72.7 × 53.0cm", medium: "", description: "", corridorOnly: true }
+      { title: "태양을 닮은 너", src: "assets/lee-gyeonghee/like-the-sun.jpeg", size: "72.7 × 53.0cm", medium: "", description: "" }
     ]
   }
 ];
