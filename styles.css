@@ -54,8 +54,7 @@ a { color: inherit; text-decoration: none; }
   grid-template-columns: minmax(0, 44%) minmax(0, 56%);
   gap: 48px;
   align-items: center;
-  overflow-x: clip;
-  overflow-y: visible;
+  /* 넘치는 것을 자르지 않습니다(아이폰 Safari에서 자른 경계가 배경에 가로줄로 보임). 옆으로 넘치는 것은 두지 않습니다. */
   position: relative;
 }
 .hero-copy { position: relative; z-index: 2; }
@@ -97,7 +96,7 @@ a { color: inherit; text-decoration: none; }
 .hero.is-open .hero-wash i { opacity: .56; transform: scale(1); }
 .hero-wash i:nth-child(1) { width: 38%; left: -10%; bottom: -8%; --wash: var(--wash-1, #cf927d); }
 .hero-wash i:nth-child(2) { width: 34%; left: 26%; bottom: 4%; --wash: var(--wash-2, #e9c27a); transition-delay: .4s; }
-.hero-wash i:nth-child(3) { width: 40%; right: -8%; bottom: -14%; --wash: var(--wash-3, #9ba78d); transition-delay: .8s; }
+.hero-wash i:nth-child(3) { width: 40%; right: 0; bottom: -14%; --wash: var(--wash-3, #9ba78d); transition-delay: .8s; }
 
 .eyebrow, .section-label {
   margin: 0 0 18px;
@@ -257,7 +256,7 @@ a { color: inherit; text-decoration: none; }
    전시 서문: 물감이 번진 배경 아래로 문장이 한 줄씩 스며듭니다(시안 1).
    --t(0→1)는 스크롤에 따라 script.js가 줄마다 정합니다.
    --------------------------------------------------------------------------- */
-.about { position: relative; max-width: none; padding: 0; overflow-x: clip; overflow-y: visible; }
+.about { position: relative; max-width: none; padding: 0; }
 .statement-wash {
   position: absolute;
   /* 칸 위아래로 넉넉히 넘쳐 표지와 작가 소개 쪽으로 옅게 스며들어, 칸의 경계가 보이지 않습니다. */
@@ -558,7 +557,8 @@ dialog:not(.has-many) .ring-nav, dialog:not(.has-many) .ring-dots { display: non
   .hero-caption { font-size: 12px; top: auto; bottom: 6px; left: auto; right: 20px; text-shadow: 0 0 6px var(--paper), 0 0 2px var(--paper); }
   .hero-wash i:nth-child(1) { width: 70%; left: -22%; bottom: 6%; }
   .hero-wash i:nth-child(2) { width: 52%; left: 34%; bottom: 30%; }
-  .hero-wash i:nth-child(3) { width: 78%; right: -30%; bottom: -6%; }
+  /* 오른쪽으로 화면 밖에 걸치던 얼룩: 칸은 화면 안에 두고, 색의 중심만 오른쪽(88%)으로 옮겨 같은 자리에 보이게 합니다. */
+  .hero-wash i:nth-child(3) { width: 78%; right: 0; bottom: -6%; border-radius: 0; background: radial-gradient(circle 39vw at 88% 50%, var(--wash) 30%, transparent 100%); }
   .paper-a { width: 220px; height: 230px; }
   .section { padding: 72px 20px; }
   .about-grid { grid-template-columns: 1fr; gap: 28px; }
