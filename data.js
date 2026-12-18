@@ -14,7 +14,7 @@ const artists = [
         src: "assets/kang-mijeong-abundance.jpeg",
         size: "65.1 × 53.0cm",
         medium: "",
-        description: "가지마다 붉게 익은 사과와 푸른 잎사귀가 풍성한 자연의 기운을 전하는 작품입니다."
+        description: ""
       },
       { title: "봄 「화개 花開」", size: "53.0 × 33.4cm", src: "assets/kang-mijeong/spring-hwagae.jpeg", medium: "", description: "" },
       { title: "여름 「청풍 靑風」", size: "53.0 × 33.4cm", src: "assets/kang-mijeong/summer-cheongpung.jpeg", medium: "", description: "" },
@@ -30,7 +30,7 @@ const artists = [
         src: "assets/kang-minyoung-sunlight.jpeg",
         size: "50 × 40cm",
         medium: "",
-        description: "감나무 가지에 스며든 따뜻한 햇살과 오렌지빛 과실의 흔적을 담은 작품입니다."
+        description: ""
       },
       { title: "그대를 위해 2", src: "assets/kang-minyoung/for-you-2.jpeg", size: "91.0 × 65.0cm", medium: "", description: "" },
       { title: "Merry Christmas", src: "assets/kang-minyoung/merry-christmas.jpeg", size: "53.0 × 40.9cm", medium: "", description: "" }
@@ -44,7 +44,7 @@ const artists = [
         src: "assets/cropped/park-jeongsook-sweet-season-crop.jpeg",
         size: "90.9 × 72.7cm",
         medium: "",
-        description: "수확의 계절을 목재 상자와 과일로 그려낸, 고요하지만 생기 있는 자연의 풍경입니다."
+        description: ""
       }
     ]
   },
@@ -56,7 +56,7 @@ const artists = [
         src: "assets/sim-inhee-you-and-me.jpeg?v=2",
         size: "53.0 × 40.9cm",
         medium: "",
-        description: "함께 피어 있는 장미와 부드러운 잎의 조화를 통해 가까운 이들의 온기를 느끼게 하는 작품입니다."
+        description: ""
       }
     ]
   },
@@ -68,7 +68,7 @@ const artists = [
         src: "assets/cropped/lee-gyeonghee-bloom-crop.jpeg",
         size: "53.0 × 45.5cm",
         medium: "",
-        description: "연한 꽃잎과 초록 잎이 부드럽게 어우러진, 피어나는 순간의 설렘을 담은 작품입니다."
+        description: ""
       },
       { title: "태양을 닮은 너", src: "assets/lee-gyeonghee/like-the-sun.jpeg?v=2", size: "72.7 × 53.0cm", medium: "", description: "" }
     ]
