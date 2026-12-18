@@ -14,7 +14,7 @@ const ASSET_ROOT = "../";
 const WALLS = [
   { no: "I", theme: "피어나다", note: "장미와 들꽃, 피어나는 순간", titles: ["수줍게 피어나다", "그대 그리고 나"] },
   { no: "II", theme: "봄과 여름", note: "꽃 피는 봄, 바람 부는 여름", titles: ["봄 「화개 花開」", "여름 「청풍 靑風」", "태양을 닮은 너"] },
-  { no: "III", theme: "가을과 겨울", note: "물드는 가을, 눈 덮인 겨울", titles: ["가을 「단영 丹影」", "겨울 「설야 雪野」", "그대를 위해 2"] },
+  { no: "III", theme: "가을과 겨울", note: "물드는 가을, 눈 덮인 겨울", titles: ["가을 「단영 丹影」", "겨울 「설야 雪野」", "그대를 위해 2", "Merry Christmas"] },
   { no: "IV", theme: "결실", note: "햇살 아래 익어가는 열매", titles: ["햇살의 흔적", "달콤한 계절", "풍요를 꿈꾸며"] }
 ];
 // 실측 기준(cm): 화면의 벽 띠(천장 아래 ~ 마루 위)가 벽 높이 3m가 되도록 1cm당 px(k)를 정합니다.
@@ -226,6 +226,13 @@ stops.forEach((stop, i) => {
         ${work.lead ? `<em>대표작품</em>` : ""}
       </div>
     </div>`;
+  // 크기는 "긴 변 × 짧은 변"으로 적힌 작품도 있어(예: 세로 그림 53.0 × 40.9cm),
+  // 사진이 세로인데 가로가 더 길게 적혔으면 가로·세로를 바꿔 겁니다.
+  const img = node.querySelector("img");
+  img.addEventListener("load", () => {
+    const r = stop.real;
+    if (img.naturalHeight > img.naturalWidth !== r.h > r.w) { stop.real = { w: r.h, h: r.w }; measure(); }
+  }, { once: true });
   node.querySelector(".art").addEventListener("click", () => {
     if (swiped) return;
     // 로비나 한가운데서 누르면 그 작품 앞으로 걸어가고,
@@ -719,7 +726,6 @@ function openViewer(work, fromImg) {
   document.getElementById("viewer-artist").textContent = work.artist + (work.lead ? " · 대표작품" : "");
   document.getElementById("viewer-title").textContent = work.title;
   document.getElementById("viewer-size").textContent = [work.size, work.medium].filter(Boolean).join(" · ");
-  document.getElementById("viewer-desc").textContent = work.description || "";
   // 닫을 때 포커스가 돌아오며 화면이 움직이지 않도록 미리 풀어 둡니다.
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   viewer.showModal();
