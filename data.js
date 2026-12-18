@@ -32,7 +32,8 @@ const artists = [
         medium: "",
         description: "감나무 가지에 스며든 따뜻한 햇살과 오렌지빛 과실의 흔적을 담은 작품입니다."
       },
-      { title: "그대를 위해 2", src: "assets/kang-minyoung/for-you-2.jpeg", size: "91.0 × 65.0cm", medium: "", description: "" }
+      { title: "그대를 위해 2", src: "assets/kang-minyoung/for-you-2.jpeg", size: "91.0 × 65.0cm", medium: "", description: "" },
+      { title: "Merry Christmas", src: "assets/kang-minyoung/merry-christmas.jpeg", size: "53.0 × 40.9cm", medium: "", description: "" }
     ]
   },
   {

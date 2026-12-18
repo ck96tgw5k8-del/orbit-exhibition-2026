@@ -548,9 +548,9 @@ dialog:not(.has-many) .ring-nav, dialog:not(.has-many) .ring-dots { display: non
   .hero h1 { font-size: clamp(44px, 13vw, 58px); line-height: 1.25; letter-spacing: -.035em; }
   /* 폰 부제: 크기·굵기 1.5배 */
   .subtitle { font-size: clamp(36px, 10.5vw, 44px); font-weight: 700; }
-  .hero-rule { margin: 29px 0 31px; }
-  /* 전시 정보는 초록 선 아래 두 줄쯤(56px) 더 떨어져 놓입니다. 나타나는 시점은 script.js가 그대로 맞춥니다. */
-  .hero-meta { margin: 56px 0 0; line-height: 1.8; }
+  /* 전시 정보는 부제(초록 선) 바로 아래에 붙여 둡니다. */
+  .hero-rule { margin: 20px 0 18px; }
+  .hero-meta { margin: 0; line-height: 1.8; }
   .meta-line + .meta-line { margin-top: 7px; }
   .hero-more .primary-button { margin-top: 43px; }
   .hero-caption { font-size: 12px; top: auto; bottom: 6px; left: auto; right: 20px; text-shadow: 0 0 6px var(--paper), 0 0 2px var(--paper); }
