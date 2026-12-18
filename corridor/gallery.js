@@ -726,7 +726,6 @@ function openViewer(work, fromImg) {
   document.getElementById("viewer-artist").textContent = work.artist + (work.lead ? " · 대표작품" : "");
   document.getElementById("viewer-title").textContent = work.title;
   document.getElementById("viewer-size").textContent = [work.size, work.medium].filter(Boolean).join(" · ");
-  document.getElementById("viewer-desc").textContent = work.description || "";
   // 닫을 때 포커스가 돌아오며 화면이 움직이지 않도록 미리 풀어 둡니다.
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   viewer.showModal();
