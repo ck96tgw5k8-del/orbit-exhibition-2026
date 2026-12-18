@@ -181,12 +181,14 @@ function preload(src) {
 // 첫 화면 글씨: 위에서부터 차례로 떠오릅니다. 화면 밖에 있는 줄은 숨어 있다가
 // 스크롤해서 화면에 들어올 때 같은 방식으로 떠오릅니다.
 let heroTextStarted = false;
+// 첫 화면(그림 번짐·제목 떠오르기) 진행 속도 배율
+const INTRO_SPEED = 1.2;
 function showHeroText() {
   if (heroTextStarted || !hero) return;
   heroTextStarted = true;
   hero.classList.add("show-text");
   const reveal = (els) => els.forEach((el, i) => {
-    el.style.setProperty("--d", `${(i * 0.3).toFixed(2)}s`);
+    el.style.setProperty("--d", `${(i * 0.3 / INTRO_SPEED).toFixed(2)}s`);
     el.classList.add("is-in");
   });
 
@@ -210,7 +212,7 @@ function showHeroText() {
   const moreBlock = hero.querySelector(".hero-more");
   const moreItems = [...hero.querySelectorAll(".subtitle, .meta-line, .hero-more .primary-button")];
   const rule = hero.querySelector(".hero-rule");
-  const STEP = 0.5, FADE = 1.83;   // 줄 사이 간격(초), 한 줄이 떠오르는 시간(초)
+  const STEP = 0.5 / INTRO_SPEED, FADE = 1.83;   // 줄 사이 간격(초), 한 줄이 떠오르는 시간(초)
   // 부제·기간·장소·버튼은 모두 같은 효과(아래에서 탄력 있게 올라오며 페이드인)로 나타납니다.
   // 초록 선은 부제가 나타나기 시작하고 0.5초 뒤에 빠르게 그어집니다.
   const revealItem = (i, delay = 0) => {
@@ -227,7 +229,7 @@ function showHeroText() {
   const revealMore = () => moreItems.forEach((el, i) => revealItem(i, i * STEP));
   // PC: 스크롤과 상관없이, 제목에 이어 차례로 떠오릅니다.
   if (window.matchMedia("(min-width: 781px)").matches) {
-    setTimeout(revealMore, 1200);
+    setTimeout(revealMore, 1200 / INTRO_SPEED);
     return;
   }
 
@@ -331,6 +333,8 @@ function showHeroText() {
       // 모든 줄을 스크롤 두 줄(56px)만큼 일찍 시작합니다.
       return Math.max(1, y - EARLY);
     });
+    // 부제는 그 절반 거리만 스크롤해도 떠오릅니다(제목이 화면 가운데쯤 내려왔을 때).
+    itemAt[0] = Math.max(1, Math.round(itemAt[0] / 2));
     moreBlock.style.paddingTop = `${(parseFloat(getComputedStyle(moreBlock).paddingTop) || 0) + G}px`;
     // 늘어난 만큼 서문도 정확히 G만큼 아래로(모든 타이밍이 G만큼 뒤로 밀림)
     if (about) {
@@ -622,7 +626,7 @@ if (hero && bleedCanvas) {
 
     const start = performance.now();
     const frame = (now) => {
-      const sec = (now - start) / 1000;
+      const sec = (now - start) / 1000 * INTRO_SPEED;   // 첫 화면 효과는 1.2배 빠르게
       draw(Math.min(sec, END));
       if (sec > TEXT_AT) showHeroText();
       if (sec < END) requestAnimationFrame(frame);
