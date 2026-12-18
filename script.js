@@ -360,6 +360,19 @@ function showHeroText() {
       const base = parseFloat(getComputedStyle(about).marginTop) || 0;
       // 정보가 G2만큼 늦게 합쳐지므로 서문도 G2만큼 더 내려, 버튼과 서문 사이 간격은 그대로 둡니다.
       about.style.marginTop = `${(base + stTop0 + G + G2 - stTop1).toFixed(0)}px`;
+      // 서문 위로 번지는 그림이 표지의 전시 정보(버튼)와 겹치지 않도록, 필요한 만큼 서문을 더 아래로 둡니다.
+      // (버튼이 마지막으로 머무는 자리 + 사라지며 내려가는 거리의 절반 + 28px 여유 아래에서 그림이 시작)
+      const btn = moreItems[moreItems.length - 1];
+      const label = about.querySelector(".section-label");
+      if (btn && label) {
+        const sy2 = window.scrollY;
+        const btnLate = btn.getBoundingClientRect().bottom + sy2 + after(1e5) + SUB_RISE * 0.5;
+        const labMid = label.getBoundingClientRect().top + sy2 + label.offsetHeight * 0.5;
+        const w = Math.min(document.documentElement.clientWidth, 960);
+        const artH = Math.round(Math.min(vh * 0.5, w * 1.05, 540));
+        const extra = Math.ceil(btnLate + 28 - (labMid - artH));
+        if (extra > 0) about.style.marginTop = `${(parseFloat(about.style.marginTop) || 0) + extra}px`;
+      }
     }
     [copyBlock, moreBlock, info, rule, heroArt, ...moreItems].forEach((el) => { if (el) el.style.animation = ""; });
     if (typeof buildHeroAnim === "function") buildHeroAnim();
@@ -370,7 +383,8 @@ function showHeroText() {
 
   // 표지 글씨가 사라지는 정도는 시간이 아니라 스크롤 위치로 정합니다(튕기지 않고 스크롤을 그대로 따라감).
   // 제목 아래 끝이 화면 위에서 FADE_FROM px 지점에 오면 흐려지기 시작해, FADE_SPAN px 더 올라가면 다 사라집니다.
-  const LIFT = 0, FADE_FROM = 160, FADE_SPAN = 340;   // 표지 글씨는 위로 당겨지지 않고 스크롤 속도 그대로 올라가며 흐려지기만 합니다
+  // 표지 글씨가 사라질 때: 부제가 나타날 때와 같은 효과를 반대로(SUB_RISE px 아래로 내려가며 흐려짐). 스크롤 속도 그대로 올라가는 위에 더해집니다.
+  const LIFT = -SUB_RISE, FADE_FROM = 160, FADE_SPAN = 340;
   const ease = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v));
   // 전시 정보 줄: 각 줄이 떠오르기 시작하는 스크롤 위치(itemAt)부터 INFO_SPAN px 스크롤하는 동안 다 떠오릅니다.
   const RULE_AT = () => Math.max(itemAt[0] + 60, subEnd - RULE_SPAN);   // 초록 선: 부제가 거의 다 올라왔을 때 그어져 부제와 함께 끝남
@@ -387,7 +401,7 @@ function showHeroText() {
     for (let y = 0; y <= end; y += STEP) {
       const pct = ((y / end) * 100).toFixed(3);
       const f = ease((FADE_FROM - (titleEnd - y + copyAt(y))) / FADE_SPAN);
-      const op = (1 - f).toFixed(3);
+      const op = Math.min(1, (1 - f) / 0.5).toFixed(3);   // 부제가 나타날 때의 반대: 먼저 내려가기 시작하고 뒤 절반에서 흐려짐
       const c = copyAt(y) - LIFT * f, m = moreAt(y) - LIFT * f, i = infoAt(y) - LIFT * f;
       kc.push(`${pct}%{transform:translate3d(0,${c.toFixed(1)}px,0);opacity:${op}}`);
       ka.push(`${pct}%{transform:translate3d(0,${c.toFixed(1)}px,0)}`);
@@ -442,7 +456,7 @@ function showHeroText() {
     const tC = copyAt(y) - LIFT * f;
     const tM = moreAt(y) - LIFT * f;
     const tI = infoAt(y) - LIFT * f;
-    const tO = 1 - f;
+    const tO = Math.min(1, (1 - f) / 0.5);
     if (scrollAnim) { running = false; lastT = 0; return; }   // 움직임은 CSS가 맡습니다
     // 목표 위치로 부드럽게 다가갑니다(물에 뜬 듯 살짝만 뒤따름).
     const k = 1 - Math.exp(-dt * 6);
@@ -501,7 +515,7 @@ if (hero && bleedCanvas) {
   ];
   const SPREAD = 1.7;      // 한 방울이 다 번지는 데 걸리는 시간(초)
   const END = Math.max(...DROPS.map((d) => d.at)) + SPREAD;
-  const TEXT_AT = 0.95; // 그림이 번지기 시작한 지 0.95초 뒤에 제목이 위에서부터 떠오릅니다(그림 진행과 무관한 고정 시간).
+  const TEXT_AT = 0.71; // 그림이 번지기 시작한 지 0.71초(실제 약 0.59초) 뒤에 제목이 위에서부터 떠오릅니다(그림 진행과 무관한 고정 시간).
 
   // 물 번짐의 고르지 않은 결: 부드러운 물결 몇 개를 겹쳐 종이에 스미는 정도를 바꿉니다.
   const grain = Array.from({ length: 6 }, (_, i) => ({
