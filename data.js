@@ -69,7 +69,7 @@ const artists = [
         medium: "",
         description: "연한 꽃잎과 초록 잎이 부드럽게 어우러진, 피어나는 순간의 설렘을 담은 작품입니다."
       },
-      { title: "태양을 닮은 너", src: "assets/lee-gyeonghee/like-the-sun.jpeg", size: "72.7 × 53.0cm", medium: "", description: "" }
+      { title: "태양을 닮은 너", src: "assets/lee-gyeonghee/like-the-sun.jpeg?v=2", size: "72.7 × 53.0cm", medium: "", description: "" }
     ]
   }
 ];
