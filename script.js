@@ -237,7 +237,7 @@ function showHeroText() {
   const DRIFT = 0.53;                  // 글씨가 스크롤을 따라 내려오는 비율
   let driftMax = 90;
   const EARLY = 56;   // 부제·정보 줄이 나타나기 시작하는 시점을 앞당기는 스크롤 거리(px, 두 줄쯤)
-  const PULL = 48, PULL_SPAN = 180;
+  const PULL = 0, PULL_SPAN = 180;   // 위로 당겨 올라가는 움직임 없음: 따라 내려오기가 끝나면 스크롤 속도 그대로
   let artEnd = 0;
   const ramp = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v);
   const smooth01 = (v) => { v = ramp(v); return v * v * (3 - 2 * v); };
@@ -370,7 +370,7 @@ function showHeroText() {
 
   // 표지 글씨가 사라지는 정도는 시간이 아니라 스크롤 위치로 정합니다(튕기지 않고 스크롤을 그대로 따라감).
   // 제목 아래 끝이 화면 위에서 FADE_FROM px 지점에 오면 흐려지기 시작해, FADE_SPAN px 더 올라가면 다 사라집니다.
-  const LIFT = 70, FADE_FROM = 160, FADE_SPAN = 340;
+  const LIFT = 0, FADE_FROM = 160, FADE_SPAN = 340;   // 표지 글씨는 위로 당겨지지 않고 스크롤 속도 그대로 올라가며 흐려지기만 합니다
   const ease = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v));
   // 전시 정보 줄: 각 줄이 떠오르기 시작하는 스크롤 위치(itemAt)부터 INFO_SPAN px 스크롤하는 동안 다 떠오릅니다.
   const RULE_AT = () => Math.max(itemAt[0] + 60, subEnd - RULE_SPAN);   // 초록 선: 부제가 거의 다 올라왔을 때 그어져 부제와 함께 끝남
