@@ -11,11 +11,11 @@
 const ASSET_ROOT = "../";
 
 // 작품의 결에 따라 나눈 네 벽. 순서대로 돌며 봅니다.
-// titleY: 벽 위 끝에서 주제 글씨까지(cm). 높이 걸린 연작이 있는 벽은 글씨를 조금 올립니다.
 const WALLS = [
   { no: "I", theme: "피어나다", note: "장미와 들꽃, 피어나는 순간", titles: ["수줍게 피어나다", "그대 그리고 나", "선물1", "선물2"] },
-  { no: "II", theme: "사계", note: "한 줄로 걸린 봄·여름·가을·겨울, 그 곁의 수국과 해바라기", titles: ["바람의 노래", "봄·여름·가을·겨울", "태양을 닮은 너"], titleY: 10 },
-  { no: "III", theme: "빛나는 밤", note: "촛불과 트리, 겨울밤의 반짝임", titles: ["그대를 위해 2", "Merry Christmas"] },
+  { no: "II", theme: "여름 꽃", note: "바람에 흔들리는 수국과 해바라기", titles: ["바람의 노래", "태양을 닮은 너"] },
+  // 입구 벽: 왼쪽 작품들 | 입구 | 오른쪽 작품들. 연작은 입구 바로 옆에 붙여 겁니다.
+  { no: "III", theme: "사계와 겨울밤", note: "입구 옆 한 줄로 걸린 봄·여름·가을·겨울, 촛불과 트리", titles: ["그대를 위해 2", "봄·여름·가을·겨울", "Merry Christmas"] },
   { no: "IV", theme: "결실", note: "사과와 감, 포도, 햇살 아래 익어가는 열매", titles: ["햇살의 흔적", "달콤한 계절", "풍요를 꿈꾸며", "달콤하게 앙상블"] }
 ];
 // 한 칸에 위에서 아래로 겹쳐 거는 연작. 벽 목록에서는 title 하나로 부르고, 멈춰 서는 자리도 하나입니다.
@@ -133,9 +133,28 @@ wallWorks.forEach((list, s) => {
     sides.forEach((side, h) => {
       // 양쪽 작품 사이, 입구 앞에도 멈춰 서는 칸을 둡니다(여기서 당기면 밖으로 나갑니다).
       if (h === 1) stops.push({ s, door: true, at: ROOM_CM / 2, box: DOOR_BOX });
-      const from = h === 0 ? 0 : d0 + DOOR_BOX;
+      let from = h === 0 ? 0 : d0 + DOOR_BOX;
+      let span = d0;
+      // 연작은 입구 바로 옆(입구 자리에서 10cm)에 겁니다. 나머지는 남은 벽에 고르게.
+      const series = side.find((w) => w.series);
+      if (series) {
+        const bw = boxWidth(series);
+        const at = h === 0 ? d0 - 10 - bw / 2 : d0 + DOOR_BOX + 10 + bw / 2;
+        const rest = side.filter((w) => w !== series);
+        const restStops = [];
+        span = d0 - bw - 10;
+        if (h === 1) from = d0 + DOOR_BOX + 10 + bw;
+        const used = rest.reduce((sum, w) => sum + boxWidth(w), 0);
+        const space = (span - used) / (rest.length + 1);
+        let x = from + space;
+        rest.forEach((work) => { const b = boxWidth(work); restStops.push({ s, k: 0, at: x + b / 2, box: b, work, count: list.length }); x += b + space; });
+        const me = { s, k: 0, at, box: bw, work: series, count: list.length };
+        // 방을 도는 순서대로(벽 왼쪽 → 오른쪽)
+        stops.push(...(h === 0 ? [...restStops, me] : [me, ...restStops]));
+        return;
+      }
       const used = side.reduce((sum, w) => sum + boxWidth(w), 0);
-      const space = (d0 - used) / (side.length + 1);
+      const space = (span - used) / (side.length + 1);
       let x = from + space;
       side.forEach((work) => {
         const bw = boxWidth(work);
@@ -198,7 +217,7 @@ for (let s = 0; s < 4; s++) {
   title.setAttribute("aria-hidden", "true");
   world.append(title);
   // 주제 글씨: III 벽은 입구 위 상인방에
-  things.push({ el: title, g: WALL_G[s], a0: ROOM_CM / 2 - 100, a1: ROOM_CM / 2 + 100, off: 1, y: s === DOOR_WALL ? 18 : WALLS[s].titleY ?? 38, title: true });
+  things.push({ el: title, g: WALL_G[s], a0: ROOM_CM / 2 - 100, a1: ROOM_CM / 2 + 100, off: 1, y: s === DOOR_WALL ? 18 : 38, title: true });
 }
 
 // 로비: 바깥벽(입구 자리 비움), 입구 양옆 문설주(벽 두께)
