@@ -19,7 +19,8 @@ const artists = [
       { title: "봄 「화개 花開」", size: "53.0 × 33.4cm", src: "assets/kang-mijeong/spring-hwagae.jpeg", medium: "", description: "" },
       { title: "여름 「청풍 靑風」", size: "53.0 × 33.4cm", src: "assets/kang-mijeong/summer-cheongpung.jpeg", medium: "", description: "" },
       { title: "가을 「단영 丹影」", size: "53.0 × 33.4cm", src: "assets/kang-mijeong/autumn-danyeong.jpeg", medium: "", description: "" },
-      { title: "겨울 「설야 雪野」", size: "53.0 × 33.4cm", src: "assets/kang-mijeong/winter-seolya.jpeg", medium: "", description: "" }
+      { title: "겨울 「설야 雪野」", size: "53.0 × 33.4cm", src: "assets/kang-mijeong/winter-seolya.jpeg", medium: "", description: "" },
+      { title: "달콤하게 앙상블", size: "72.7 × 53.0cm", src: "assets/kang-mijeong/sweet-ensemble.jpeg", medium: "", description: "" }
     ]
   },
   {
