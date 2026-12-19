@@ -57,7 +57,10 @@ const artists = [
         size: "53.0 × 40.9cm",
         medium: "",
         description: "함께 피어 있는 장미와 부드러운 잎의 조화를 통해 가까운 이들의 온기를 느끼게 하는 작품입니다."
-      }
+      },
+      { title: "선물1", src: "assets/sim-inhee/gift-1.jpeg", size: "44.5 × 35.4cm", medium: "", description: "" },
+      { title: "선물2", src: "assets/sim-inhee/gift-2.jpeg", size: "44.5 × 35.4cm", medium: "", description: "" },
+      { title: "바람의 노래", src: "assets/sim-inhee/song-of-the-wind.jpeg", size: "44.5 × 35.4cm", medium: "", description: "" }
     ]
   },
   {
