@@ -46,7 +46,8 @@ const artists = [
         size: "90.9 × 72.7cm",
         medium: "",
         description: "수확의 계절을 목재 상자와 과일로 그려낸, 고요하지만 생기 있는 자연의 풍경입니다."
-      }
+      },
+      { title: "햇살 바구니", src: "assets/park-jeongsook/sunlit-basket.jpeg", size: "53.0 × 45.5cm", medium: "", description: "" }
     ]
   },
   {
