@@ -323,6 +323,11 @@ a { text-decoration: none; }
   outline: 1px solid #00000026;
   outline-offset: calc(var(--k) * -4);
 }
+/* 연작: 한 칸에 위에서 아래로. 얇은 액자 5cm, 안틀 2.5cm, 사이 6cm */
+.piece.series { display: grid; gap: calc(var(--k) * 6); }
+.piece.series .frame { padding: calc(var(--k) * 5); }
+.piece.series .frame::after { inset: calc(var(--k) * 5); }
+.piece.series .art img { padding: calc(var(--k) * 2.5); outline-offset: calc(var(--k) * -2.5); }
 .caption {
   /* 그림 오른쪽 아래에 붙인 폼보드 명제표(약 16 × 10cm) */
   position: absolute;

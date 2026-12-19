@@ -11,12 +11,26 @@
 const ASSET_ROOT = "../";
 
 // 작품의 결에 따라 나눈 네 벽. 순서대로 돌며 봅니다.
+// titleY: 벽 위 끝에서 주제 글씨까지(cm). 높이 걸린 연작이 있는 벽은 글씨를 조금 올립니다.
 const WALLS = [
-  { no: "I", theme: "피어나다", note: "장미와 들꽃, 피어나는 순간", titles: ["수줍게 피어나다", "그대 그리고 나"] },
-  { no: "II", theme: "봄과 여름", note: "꽃 피는 봄, 바람 부는 여름", titles: ["봄 「화개 花開」", "여름 「청풍 靑風」", "태양을 닮은 너"] },
-  { no: "III", theme: "가을과 겨울", note: "물드는 가을, 눈 덮인 겨울", titles: ["가을 「단영 丹影」", "겨울 「설야 雪野」", "그대를 위해 2", "Merry Christmas"] },
-  { no: "IV", theme: "결실", note: "햇살 아래 익어가는 열매", titles: ["햇살의 흔적", "달콤한 계절", "풍요를 꿈꾸며"] }
+  { no: "I", theme: "피어나다", note: "장미와 들꽃, 피어나는 순간", titles: ["수줍게 피어나다", "그대 그리고 나", "선물1", "선물2"] },
+  { no: "II", theme: "사계", note: "한 줄로 걸린 봄·여름·가을·겨울, 그 곁의 수국과 해바라기", titles: ["바람의 노래", "봄·여름·가을·겨울", "태양을 닮은 너"], titleY: 10 },
+  { no: "III", theme: "빛나는 밤", note: "촛불과 트리, 겨울밤의 반짝임", titles: ["그대를 위해 2", "Merry Christmas"] },
+  { no: "IV", theme: "결실", note: "사과와 감, 포도, 햇살 아래 익어가는 열매", titles: ["햇살의 흔적", "달콤한 계절", "풍요를 꿈꾸며", "달콤하게 앙상블"] }
 ];
+// 한 칸에 위에서 아래로 겹쳐 거는 연작. 벽 목록에서는 title 하나로 부르고, 멈춰 서는 자리도 하나입니다.
+// 세로로 네 점을 걸어야 해서 실제 크기의 scale배로, 액자는 얇게(5cm) 겁니다. 한가운데는 바닥에서 hang cm.
+const SERIES = [
+  {
+    title: "봄·여름·가을·겨울",
+    titles: ["봄 「화개 花開」", "여름 「청풍 靑風」", "가을 「단영 丹影」", "겨울 「설야 雪野」"],
+    sub: "화개 · 청풍 · 단영 · 설야",
+    scale: 0.8,
+    hang: 174
+  }
+];
+const SERIES_FRAME = 5 + 2.5; // 얇은 액자 + 안틀(cm, 한쪽)
+const SERIES_GAP = 6; // 위아래 작품 사이(cm)
 // 실측 기준(cm): 화면의 벽 띠(천장 아래 ~ 마루 위)가 벽 높이 3m가 되도록 1cm당 px(k)를 정합니다.
 const MIN_ROOM_CM = 600; // 벽 길이 최소값. 작품이 늘면 가장 붐비는 벽에 맞춰 방이 커집니다(네 벽이 같은 정사각형)
 const HANG_SCALE = 1.4; // 작품을 실제 크기의 1.4배로 겁니다(화면에서 보기 좋게)
@@ -53,6 +67,20 @@ const allWorks = artists.flatMap((artist) =>
   artist.works.map((work, i) => ({ ...work, artist: artist.name, lead: i === 0 }))
 );
 const byTitle = new Map(allWorks.map((w) => [w.title, w]));
+SERIES.forEach((sr) => {
+  const members = sr.titles.map((t) => byTitle.get(t)).filter(Boolean);
+  if (!members.length) return;
+  const m = /([\d.]+)\s*[×x]\s*([\d.]+)/.exec(members[0].size || "");
+  const w = (m ? +m[1] : 53) * sr.scale;
+  const h = (m ? +m[2] : 33.4) * sr.scale;
+  const stackH = members.length * (h + SERIES_FRAME * 2) + (members.length - 1) * SERIES_GAP;
+  byTitle.set(sr.title, {
+    artist: members[0].artist, title: sr.title, sub: sr.sub, series: members, hang: sr.hang,
+    size: members[0].size ? `각 ${members[0].size}` : "", medium: "", src: members[0].src,
+    // 걸린 폭·높이(cm)를 HANG_SCALE로 나눠 두어 다른 작품과 같은 계산을 탑니다.
+    real: { w: w / HANG_SCALE, h: stackH / HANG_SCALE }
+  });
+});
 
 function el(tag, cls, html) {
   const node = document.createElement(tag);
@@ -63,6 +91,7 @@ function el(tag, cls, html) {
 
 // 작품 실제 크기: "65.1 × 53.0cm" → 가로 65.1cm. 크기가 없으면 20호(72.7cm)로 둡니다.
 function realSize(work) {
+  if (work.real) return work.real;
   const m = /([\d.]+)\s*[×x]\s*([\d.]+)/.exec(work.size || "");
   return m ? { w: +m[1], h: +m[2] } : { w: 72.7, h: 53 };
 }
@@ -71,7 +100,7 @@ const boxWidth = (work) => realSize(work).w * HANG_SCALE + 24 + 30;
 
 // 네 벽에 이름이 없는 새 작품은 작품이 가장 적은 벽 끝에 붙입니다.
 const wallWorks = WALLS.map((wall) => wall.titles.map((t) => byTitle.get(t)).filter(Boolean));
-const placed = new Set(wallWorks.flat());
+const placed = new Set(wallWorks.flat().flatMap((w) => w.series || [w]));
 allWorks.filter((w) => !placed.has(w)).forEach((w) => {
   const s = wallWorks.reduce((best, list, i) => (list.length < wallWorks[best].length ? i : best), 0);
   wallWorks[s].push(w);
@@ -169,7 +198,7 @@ for (let s = 0; s < 4; s++) {
   title.setAttribute("aria-hidden", "true");
   world.append(title);
   // 주제 글씨: III 벽은 입구 위 상인방에
-  things.push({ el: title, g: WALL_G[s], a0: ROOM_CM / 2 - 100, a1: ROOM_CM / 2 + 100, off: 1, y: s === DOOR_WALL ? 18 : 38, title: true });
+  things.push({ el: title, g: WALL_G[s], a0: ROOM_CM / 2 - 100, a1: ROOM_CM / 2 + 100, off: 1, y: s === DOOR_WALL ? 18 : WALLS[s].titleY ?? 38, title: true });
 }
 
 // 로비: 바깥벽(입구 자리 비움), 입구 양옆 문설주(벽 두께)
@@ -213,15 +242,17 @@ stops.forEach((stop, i) => {
   const node = el("section", "work");
   const size = [work.size, work.medium].filter(Boolean).join(" · ");
   stop.real = realSize(work);
+  const members = work.series || [work];
   node.innerHTML = `
     <i class="pool"></i>
-    <div class="piece">
-      <button class="art" type="button" aria-label="${work.artist}, ${work.title} 크게 보기">
-        <span class="frame"><img src="${ASSET_ROOT}${work.src}" alt="${work.artist}의 ${work.title}" decoding="async"></span>
-      </button>
+    <div class="piece${work.series ? " series" : ""}">
+      ${members.map((m) => `<button class="art" type="button" aria-label="${m.artist}, ${m.title} 크게 보기">
+        <span class="frame"><img src="${ASSET_ROOT}${m.src}" alt="${m.artist}의 ${m.title}" decoding="async"></span>
+      </button>`).join("")}
       <div class="caption">
         <b>${work.artist}</b>
         <span>${work.title}</span>
+        ${work.sub ? `<small>${work.sub}</small>` : ""}
         ${size ? `<small>${size}</small>` : ""}
         ${work.lead ? `<em>대표작품</em>` : ""}
       </div>
@@ -229,24 +260,24 @@ stops.forEach((stop, i) => {
   // 크기는 "긴 변 × 짧은 변"으로 적힌 작품도 있어(예: 세로 그림 53.0 × 40.9cm),
   // 사진이 세로인데 가로가 더 길게 적혔으면 가로·세로를 바꿔 겁니다.
   const img = node.querySelector("img");
-  img.addEventListener("load", () => {
+  if (!work.series) img.addEventListener("load", () => {
     const r = stop.real;
     if (img.naturalHeight > img.naturalWidth !== r.h > r.w) { stop.real = { w: r.h, h: r.w }; measure(); }
   }, { once: true });
-  node.querySelector(".art").addEventListener("click", () => {
+  node.querySelectorAll(".art").forEach((art, j) => art.addEventListener("click", () => {
     if (swiped) return;
     // 로비나 한가운데서 누르면 그 작품 앞으로 걸어가고,
-    // 작품 앞에서는 옆 작품을 누르면 그 앞으로, 보고 있는 작품을 누르면 크게 봅니다.
+    // 작품 앞에서는 옆 작품을 누르면 그 앞으로, 보고 있는 작품을 누르면 크게 봅니다(연작은 누른 한 점).
     if (depth >= 1.999) {
       if (current !== i) goTo(i);
-      else openViewer(work, node.querySelector("img"));
+      else openViewer(members[j], art.querySelector("img"));
     } else if (depth < 0.02 || (depth > 0.98 && depth < 1.02)) {
       if (depth < 0.02) { faceYaw = faceYawGoal = near(90 * stops[i].s, 0); doorYaw = 0; }
       aimAt(i);
       move = { from: depth, to: 2 };
       glideDepth(2, 2000);
     }
-  });
+  }));
   world.append(node);
   stop.el = node;
   things.push({ el: node, g: WALL_G[stop.s], a0: stop.at - stop.box / 2 - 20, a1: stop.at + stop.box / 2 + 20, off: 2, y: 0, h: WALL_CM, work: true, stop });
@@ -303,12 +334,12 @@ function measure() {
       t.el.style.transform = `translate3d(${x}px, ${y}px, ${z}px) rotateY(${th}deg)`;
     }
     if (t.stop) {
-      // 작품 한가운데를 바닥에서 150cm에
+      // 작품 한가운데를 바닥에서 150cm에(연작은 정한 높이에)
       const rw = t.stop.real.w * HANG_SCALE;
-      const cy = wallH - k * HANG_CM;
+      const cy = wallH - k * (t.stop.work.hang || HANG_CM);
       const piece = t.el.querySelector(".piece");
       piece.style.top = cy + "px";
-      t.el.querySelector("img").style.width = rw * k + "px";
+      t.el.querySelectorAll("img").forEach((img) => (img.style.width = rw * k + "px"));
       const pool = t.el.querySelector(".pool");
       pool.style.top = cy + "px";
       pool.style.width = k * (rw + 90) + "px"; // 빛 웅덩이는 그림보다 사방 45cm쯤 넓게
