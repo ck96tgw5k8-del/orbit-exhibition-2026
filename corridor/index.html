@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="gallery.css?v=17">
+  <link rel="stylesheet" href="gallery.css?v=18">
 </head>
 <body>
   <header class="bar">
@@ -40,6 +40,8 @@
     <div class="spot" aria-hidden="true"><i class="stem"></i><i class="can"></i></div>
     <div class="beam" aria-hidden="true"></div>
     <p class="hint" id="hint"></p>
+    <!-- 넓게 보는 자리 네 곳(전시실 2×2): 위가 I 벽, 아래가 입구(III 벽) -->
+    <div class="spots" id="spots" role="group" aria-label="전시실에서 설 자리 고르기"></div>
     <nav class="nav" aria-label="작품 넘기기">
       <button class="plan-btn" id="to-plan" type="button" aria-label="입구로 나가기">⌂</button>
       <button class="arrow" id="prev" type="button" aria-label="이전 작품">‹</button>
@@ -70,6 +72,6 @@
 
   <noscript><p class="noscript">이 페이지는 자바스크립트가 필요해요. <a href="../">전시 사이트</a>에서 작품을 볼 수 있어요.</p></noscript>
   <script src="../data.js?v=10"></script>
-  <script src="gallery.js?v=22"></script>
+  <script src="gallery.js?v=23"></script>
 </body>
 </html>
