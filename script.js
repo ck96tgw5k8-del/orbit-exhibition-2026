@@ -182,7 +182,7 @@ function preload(src) {
 // 스크롤해서 화면에 들어올 때 같은 방식으로 떠오릅니다.
 let heroTextStarted = false;
 // 첫 화면(그림 번짐·제목 떠오르기) 진행 속도 배율
-const INTRO_SPEED = 1.2;
+const INTRO_SPEED = 1.33;   // 그림 번짐이 1.2배일 때보다 0.2초 일찍 끝나게
 function showHeroText() {
   if (heroTextStarted || !hero) return;
   heroTextStarted = true;
@@ -287,11 +287,13 @@ function showHeroText() {
     const pre = tabs[which];
     return (pre[b + 1] - pre[a]) / (b - a + 1);
   };
-  // 표지 글씨는 따라 내려오지 않고 제자리에 있습니다(스크롤 그대로 올라감). 사라질 때만 흐려집니다.
-  const STATIC = true;
-  const copyAt = (y) => (STATIC ? 0 : smoothAt(0, linCopy, y));
-  const moreAt = (y) => (STATIC ? 0 : smoothAt(1, linMore, y));
-  const infoAt = (y) => (STATIC ? 0 : smoothAt(2, linInfo, y));
+  // 표지 글씨는 스크롤을 따라 세 줄쯤(FOLLOW px)만 내려온 뒤 스크롤 그대로 올라갑니다. 부제·정보도 같이 붙어 움직입니다.
+  // 사라질 때는 위로 흐려지기만 합니다.
+  const STATIC = true, FOLLOW = 84;
+  const followAt = (y) => (y <= 0 ? 0 : softMin(y * DRIFT, FOLLOW, 70));
+  const copyAt = (y) => (STATIC ? followAt(y) : smoothAt(0, linCopy, y));
+  const moreAt = (y) => (STATIC ? followAt(y) : smoothAt(1, linMore, y));
+  const infoAt = (y) => (STATIC ? followAt(y) : smoothAt(2, linInfo, y));
   const INFO_SPAN = 150;
   const INFO_EASE = (v) => 1 - (1 - v) ** 2;
   const RULE_SPAN = 120;
@@ -336,7 +338,7 @@ function showHeroText() {
     // 부제가 떠오르는 때: 제목 윗끝이 화면 위에서 57% 지점까지 내려왔을 때
     const titleTop = titleEl.getBoundingClientRect().top + sy;
     yT = 2;
-    while (yT < 20000 && titleTop - yT + (STATIC ? 0 : linCopy(yT)) > vh * 0.57) yT += 2;
+    while (yT < 20000 && titleTop - yT + (STATIC ? copyAt(yT) : linCopy(yT)) > vh * 0.57) yT += 2;
     buildTabs();
     // 각 줄(부제·기간·장소·버튼)은 그 줄 윗끝이 화면 아래 5분의 1 지점에 닿을 때 떠오르기 시작합니다.
     // 전시 정보(기간·장소·버튼)는 조금 더 올라온 화면 아래 4분의 1 지점(0.74)에서 시작해, 부제와 한 박자 떨어져 나타납니다.
@@ -1239,7 +1241,7 @@ if (statementWash) {
   const TITLE_IN = 1.0, TITLE_OUT = 1.0;
   // 위로 되돌아갈 때는 나타날 때와 같은 길을 거꾸로: 본문은 아래로 내려가며 흐려지고(배경도 다시 물감색으로),
   // 제목은 다시 번지듯 흐려집니다. 본문은 스크롤 위치에 묶여 드러납니다(아래 bTarget).
-  let pNow = 0, tNow = 0, bNow = 0, titleOn = false, bodyOn = false;
+  let bShift = 0, pNow = 0, tNow = 0, bNow = 0, titleOn = false, bodyOn = false;
   let running = false, lastT = 0, lastTitle = "", lastBody = "";
   const easeOut = (v) => 1 - (1 - v) ** 3;
   const easeInOut = (v) => (v < 0.5 ? 4 * v * v * v : 1 - (-2 * v + 2) ** 3 / 2);
@@ -1257,7 +1259,7 @@ if (statementWash) {
       const tt0 = title.getBoundingClientRect().top;
       const mid = (tt0 + body.getBoundingClientRect().bottom) / 2;
       const travel = vh / 6 + (mid - tt0);
-      const atEnd = -ar.height * 0.05;
+      const atEnd = -ar.height * 0.05 - 60;   // 다 번지는 때를 스크롤 60px(약 0.2초)만큼 늦게
       const atStart = atEnd + 0.85 * 0.88 * travel;
       if (atStart - atEnd > 40) sRaw = (atStart - ar.top) / (atStart - atEnd);
     }
@@ -1278,7 +1280,9 @@ if (statementWash) {
     // 본문은 시간이 아니라 스크롤 위치로 드러납니다: 진행도 0.1에서 시작해 0.6이면 다 드러남.
     // 빠르게 넘기면 빠르게, 천천히 넘기면 천천히 나타나고, 되돌리면 같은 길로 사라집니다.
     // 폰: 본문은 제목보다 늦게, 제목이 70% 또렷해졌을 때부터 떠올라 제목이 다 된 뒤 조금 더 스크롤하면 다 나타납니다.
-    const bTarget = phone && sRaw !== null && !reduceMotion.matches ? clamp01((sRaw - 0.7) / 0.6) : clamp01((P - 0.1) / 0.5);
+    // 폰: 본문 윗끝(움직이기 전 자리)이 화면 위에서 73% 지점에 오면 아래에서 올라오며 나타나, 화면 높이의 14%만큼 더 스크롤하면 다 나타납니다.
+    const bodyTop = body.getBoundingClientRect().top - bShift;
+    const bTarget = phone && !reduceMotion.matches ? clamp01((vh * 0.73 - bodyTop) / (vh * 0.14)) : clamp01((P - 0.1) / 0.5);
     bNow += (bTarget - bNow) * (1 - Math.exp(-dt * 14));
     if (Math.abs(bTarget - bNow) < 0.002) bNow = bTarget;
     bodyOn = bTarget > 0;
@@ -1300,7 +1304,8 @@ if (statementWash) {
     if (bv !== lastBody) {
       lastBody = bv;
       body.style.opacity = bv;
-      body.style.transform = eB < 1 ? `translate3d(0,${((1 - eB) * 22).toFixed(1)}px,0)` : "";
+      bShift = eB < 1 ? (1 - eB) * (phone ? 48 : 22) : 0;
+      body.style.transform = bShift ? `translate3d(0,${bShift.toFixed(1)}px,0)` : "";
     }
     const done = pNow === pTarget && tNow === (tTarget !== null ? tTarget : titleOn ? 1 : 0) && bNow === bTarget && aNow === aTarget;
     if (done) { running = false; lastT = 0; } else requestAnimationFrame(frame);
