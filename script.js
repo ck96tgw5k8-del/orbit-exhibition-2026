@@ -1343,7 +1343,7 @@ if (statementWash) {
   lines.forEach((el) => { el.style.setProperty("--t", "1"); el.classList.add("is-clear"); });
   const bodyLines = lines.slice(1);
   const ART_REF = 0.97, ART_SPEED = 0.6;
-  const LINE_AT = 0.93;   // 본문 줄: 원래 자리가 화면 아래 끝에서 한 줄쯤 올라왔을 때 나타납니다
+  const LINE_AT = 0.895;   // 본문 줄: 원래 자리가 화면 아래 끝에서 두 줄쯤 올라왔을 때 나타납니다
   const lineOn = bodyLines.map(() => false);
   if (reduceMotion.matches) {
     paint(1, 1);
