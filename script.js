@@ -315,7 +315,7 @@ function showHeroText() {
     itemAt = moreItems.map((el, i) => {
       const top = el.getBoundingClientRect().top + sy;
       // 정보 줄은 내려간 만큼(drop) 더 아래 위치에서 뜨기 시작합니다. 그래서 나타나는 스크롤 시점은 이전과 같습니다.
-      const line = i === 0 ? 0.8 : 0.74 + drop / vh;
+      const line = i === 0 ? 0.8 : 0.74 + (drop + 84) / vh;   // 전시 정보: 이전보다 세 줄쯤(84px) 아래에서 시작
       let y = 0;
       const at = i === 0 ? moreAt : infoAt;
       while (y < 20000 && top + G - y + at(y) > vh * line) y += 2;
@@ -1194,10 +1194,13 @@ if (statementWash) {
         if (!L.painted) paintPaper(L);
         const mw = L.mask.width, mh = L.mask.height;
         const live = [];
+        // 물방울이 떨어져 번지는 단계는 진행도 0.65까지, 그 뒤(0.65~1)는 방울들이 합쳐지며 가장자리까지 천천히 더 퍼지는 단계입니다.
+        const sd = s / 0.65;
+        const merge = sm((s - 0.6) / 0.4);
         for (const d of L.drops) {
-          const g = spread((s - d.at) / SPREAD);
+          const g = spread((sd - d.at) / SPREAD);
           if (g <= 0) continue;
-          const reach = d.r * mw * g * REACH;
+          const reach = d.r * mw * g * REACH * (1 + 0.55 * merge);
           live.push({ x: d.x * mw, y: d.y * mh, rr: reach * reach });
         }
         if (!live.length) continue;
@@ -1205,7 +1208,7 @@ if (statementWash) {
         for (let y = 0; y < mh; y += 1) {
           // 위아래 끝에서는 물기가 줄어, 그림 가장자리가 곧은 선 대신 물이 번진 모양으로 끝납니다.
           const fy = y / (mh - 1);
-          const fade = sm(fy / 0.26) * sm((1 - fy) / 0.34);
+          const fade = sm(fy / 0.14) * sm((1 - fy) / 0.34);   // 위끝은 짧게만 옅어져, 다 번졌을 때 그림 윗선이 화면 위끝에 닿습니다
           for (let x = 0; x < mw; x += 1) {
             let f = 0;
             for (const d of live) {
@@ -1291,8 +1294,9 @@ if (statementWash) {
       const tt0 = title.getBoundingClientRect().top;
       const mid = (tt0 + body.getBoundingClientRect().bottom) / 2;
       const travel = vh / 6 + (mid - tt0);
-      const atEnd = -ar.height * 0.05 - 60;   // 다 번지는 때를 스크롤 60px(약 0.2초)만큼 늦게
-      const atStart = atEnd + 0.85 * 0.88 * travel;
+      // 시작 자리는 이전과 같고, 다 번지는 때는 그림의 옅어지는 위끝(14%)이 화면 위로 넘어가 그림 윗선이 화면 위끝에 맞을 때입니다.
+      const atStart = -ar.height * 0.05 - 60 + 0.85 * 0.88 * travel;
+      const atEnd = -ar.height * 0.14;
       if (atStart - atEnd > 40) sRaw = (atStart - ar.top) / (atStart - atEnd);
     }
     const clamp01 = (v) => Math.max(0, Math.min(1, v));
@@ -1305,7 +1309,6 @@ if (statementWash) {
     tNow += (tTarget - tNow) * (1 - Math.exp(-dt * 10));
     if (Math.abs(tTarget - tNow) < 0.002) tNow = tTarget;
     // 본문은 제목이 다 나타났을 때 나타납니다(조금 되돌아가면 다시 숨김).
-    if (tNow >= 1) bodyOn = true; else if (tTarget < 0.94) bodyOn = false;
     pNow += (pTarget - pNow) * (1 - Math.exp(-dt * 3));
     if (Math.abs(pTarget - pNow) < 0.002) pNow = pTarget;
     bNow = bodyOn ? Math.min(1, bNow + dt / BODY_IN) : Math.max(0, bNow - dt / BODY_OUT);
@@ -1321,13 +1324,23 @@ if (statementWash) {
     const tm = titleMask(tNow);
     if (tm !== lastTitle) { lastTitle = tm; title.style.webkitMaskImage = title.style.maskImage = tm; }
     // 서문 본문: 줄마다 0.05초 간격으로, 각 줄은 0.3초 안에 아래에서 올라오며 나타납니다(styles.css).
-    if (bodyOn !== bodyShown) { bodyShown = bodyOn; body.classList.toggle("is-on", bodyOn); }
+    // 서문 본문: 줄마다 자기 자리(윗끝이 화면 위에서 86% 지점)에 오면 0.3초 동안 아래에서 올라오며 나타나고,
+    // 되돌려 그 자리 아래로 내려가면 같은 효과를 거꾸로 하며 사라집니다.
+    const copyTop = copy.getBoundingClientRect().top;
+    bodyLines.forEach((el, i) => {
+      const top = copyTop + el.offsetTop;
+      if (!lineOn[i] && top <= vh * 0.86) { lineOn[i] = true; el.classList.add("st-on"); }
+      else if (lineOn[i] && top > vh * 0.86 + 12) { lineOn[i] = false; el.classList.remove("st-on"); }
+    });
+    const nOn = lineOn.filter(Boolean).length;
+    bodyOn = nOn > 0;
     const done = pNow === pTarget && bNow === (bodyOn ? 1 : 0) && aNow === aTarget && tNow === tTarget;
     if (done) { running = false; lastT = 0; } else requestAnimationFrame(frame);
   }
   const kick = () => { if (!running) { running = true; requestAnimationFrame(frame); } };
   lines.forEach((el) => { el.style.setProperty("--t", "1"); el.classList.add("is-clear"); });
-  lines.slice(1).forEach((el, i) => el.style.setProperty("--d", `${(i * 0.05).toFixed(2)}s`));
+  const bodyLines = lines.slice(1);
+  const lineOn = bodyLines.map(() => false);
   if (reduceMotion.matches) {
     paint(1, 1);
     title.style.setProperty("--t", "1");
