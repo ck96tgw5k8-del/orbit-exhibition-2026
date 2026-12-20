@@ -245,7 +245,8 @@ function showHeroText() {
   const softMin = (a, b, k) => { const h = Math.abs(a - b); return h >= k ? Math.min(a, b) : Math.min(a, b) - ((k - h) ** 2) / (4 * k); };
   const driftAt = (y) => softMin(softMin(y, artEnd, 160) * DRIFT, driftMax, 90) - PULL * smooth01((y - artEnd * 0.85) / PULL_SPAN);
   const titleEl = hero.querySelector("h1");
-  let titleEnd = 0;   // 표지 제목 아래 끝(움직임 없을 때의 문서 위치)
+  let titleEnd = 0, btnEnd = 0;   // btnEnd: 표지 버튼 아래 끝(움직임 없을 때의 문서 위치)
+  const fadeAt = (y) => { const vh = window.innerHeight, b = btnEnd - y + infoAt(y); return (vh * 0.5 - b) / Math.max(120, vh * 0.5 - 60); };   // 버튼 아래 끝이 화면 가운데를 지나면 흐려지기 시작해 화면 위 60px 지점에서 다 사라짐
   // 부제부터는 첫 화면 아래(G px 더 아래)에 놓여 있다가, 화면 아래 3분의 1 지점까지 올라왔을 때 떠오릅니다.
   // 그동안 제목은 부제 쪽으로 끌려 내려와 그 자리에서 만나고, 그다음부터는 둘이 함께 이전과 같이 움직입니다.
   // 전시 정보(기간·장소·버튼)도 같은 방식입니다. 부제보다 G2 px 더 아래에 있다가 스크롤하면 올라오고,
@@ -286,9 +287,11 @@ function showHeroText() {
     const pre = tabs[which];
     return (pre[b + 1] - pre[a]) / (b - a + 1);
   };
-  const copyAt = (y) => smoothAt(0, linCopy, y);
-  const moreAt = (y) => smoothAt(1, linMore, y);
-  const infoAt = (y) => smoothAt(2, linInfo, y);
+  // 표지 글씨는 따라 내려오지 않고 제자리에 있습니다(스크롤 그대로 올라감). 사라질 때만 흐려집니다.
+  const STATIC = true;
+  const copyAt = (y) => (STATIC ? 0 : smoothAt(0, linCopy, y));
+  const moreAt = (y) => (STATIC ? 0 : smoothAt(1, linMore, y));
+  const infoAt = (y) => (STATIC ? 0 : smoothAt(2, linInfo, y));
   const INFO_SPAN = 150;
   const INFO_EASE = (v) => 1 - (1 - v) ** 2;
   const RULE_SPAN = 120;
@@ -312,19 +315,20 @@ function showHeroText() {
     driftMax = Math.max(60, (hero.getBoundingClientRect().bottom - lastEl - 40 + drop) * 0.8);
     artEnd = document.querySelector(".hero-art").getBoundingClientRect().bottom + sy;
     titleEnd = titleEl.getBoundingClientRect().bottom + sy;
+    btnEnd = lastEl + sy;
     const subTop = moreItems[0].getBoundingClientRect().top + sy;
     const stTop0 = about ? about.getBoundingClientRect().top + sy : 0;
     // 이전 배치에서 부제 윗끝이 화면 아래 3분의 1 지점에 닿던 스크롤 위치
     yos = 0;
     while (yos < 20000 && subTop - yos + driftAt(yos) > vh * (2 / 3)) yos += 2;
     // 첫 화면에서 부제가 보이지 않을 만큼 아래로
-    G = Math.max(0, Math.round(vh + 30 - subTop));
+    G = STATIC ? 0 : Math.max(0, Math.round(vh + 30 - subTop));
     yMeet = Math.max(1, yos + G);
     // 전시 정보: 화면 높이의 28%만큼 더 아래에 두고, 이전 배치에서 정보가 떠오르던 자리에 닿을 때(y2s) 묶음과 만납니다.
     G2 = 0; yMeet2 = yMeet + 1;
     if (info) {
       const infoTop = info.getBoundingClientRect().top + sy;
-      G2 = Math.round(vh * 0.28);
+      G2 = STATIC ? 0 : Math.round(vh * 0.28);
       y2s = yos + 40;
       while (y2s < 20000 && infoTop - y2s + driftAt(y2s) > vh * 0.74 + drop) y2s += 2;
       yMeet2 = y2s + G + G2;
@@ -332,7 +336,7 @@ function showHeroText() {
     // 부제가 떠오르는 때: 제목 윗끝이 화면 위에서 57% 지점까지 내려왔을 때
     const titleTop = titleEl.getBoundingClientRect().top + sy;
     yT = 2;
-    while (yT < yMeet && titleTop - yT + linCopy(yT) > vh * 0.57) yT += 2;
+    while (yT < 20000 && titleTop - yT + (STATIC ? 0 : linCopy(yT)) > vh * 0.57) yT += 2;
     buildTabs();
     // 각 줄(부제·기간·장소·버튼)은 그 줄 윗끝이 화면 아래 5분의 1 지점에 닿을 때 떠오르기 시작합니다.
     // 전시 정보(기간·장소·버튼)는 조금 더 올라온 화면 아래 4분의 1 지점(0.74)에서 시작해, 부제와 한 박자 떨어져 나타납니다.
@@ -385,7 +389,7 @@ function showHeroText() {
   // 표지 글씨가 사라지는 정도는 시간이 아니라 스크롤 위치로 정합니다(튕기지 않고 스크롤을 그대로 따라감).
   // 제목 아래 끝이 화면 위에서 FADE_FROM px 지점에 오면 흐려지기 시작해, FADE_SPAN px 더 올라가면 다 사라집니다.
   // 표지 글씨가 사라질 때: 부제가 나타날 때와 같은 효과를 반대로(SUB_RISE px 아래로 내려가며 흐려짐). 스크롤 속도 그대로 올라가는 위에 더해집니다.
-  const LIFT = -SUB_RISE, FADE_FROM = 160, FADE_SPAN = 340;
+  const LIFT = 0, FADE_FROM = 160, FADE_SPAN = 340;   // 위치는 그대로, 화면 위로 벗어날 때 흐려지기만
   const ease = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v));
   // 전시 정보 줄: 각 줄이 떠오르기 시작하는 스크롤 위치(itemAt)부터 INFO_SPAN px 스크롤하는 동안 다 떠오릅니다.
   const RULE_AT = () => Math.max(itemAt[0] + 60, subEnd - RULE_SPAN);   // 초록 선: 부제가 거의 다 올라왔을 때 그어져 부제와 함께 끝남
@@ -395,14 +399,14 @@ function showHeroText() {
     if (!scrollAnim) return;
     const vh = window.innerHeight;
     let end = yMeet2 + 200;
-    while (end < 20000 && ease((FADE_FROM - (titleEnd - end + copyAt(end))) / FADE_SPAN) < 1) end += 20;
+    while (end < 20000 && ease(fadeAt(end)) < 1) end += 20;
     end += 40;
     const STEP = 8, kc = [], km = [], ki = [], ka = [];
     end = Math.ceil(end / STEP) * STEP;   // 마지막 키프레임(100%)이 꼭 들어가도록
     for (let y = 0; y <= end; y += STEP) {
       const pct = ((y / end) * 100).toFixed(3);
-      const f = ease((FADE_FROM - (titleEnd - y + copyAt(y))) / FADE_SPAN);
-      const op = Math.min(1, (1 - f) / 0.5).toFixed(3);   // 부제가 나타날 때의 반대: 먼저 내려가기 시작하고 뒤 절반에서 흐려짐
+      const f = ease(fadeAt(y));
+      const op = (1 - f).toFixed(3);
       const c = copyAt(y) - LIFT * f, m = moreAt(y) - LIFT * f, i = infoAt(y) - LIFT * f;
       kc.push(`${pct}%{transform:translate3d(0,${c.toFixed(1)}px,0);opacity:${op}}`);
       ka.push(`${pct}%{transform:translate3d(0,${c.toFixed(1)}px,0)}`);
@@ -453,11 +457,11 @@ function showHeroText() {
       faded = coverGone = gone;
       window.dispatchEvent(new Event("covergone"));
     }
-    const f = ease((FADE_FROM - titleBottom) / FADE_SPAN);
+    const f = ease(fadeAt(y));
     const tC = copyAt(y) - LIFT * f;
     const tM = moreAt(y) - LIFT * f;
     const tI = infoAt(y) - LIFT * f;
-    const tO = Math.min(1, (1 - f) / 0.5);
+    const tO = 1 - f;
     if (scrollAnim) { running = false; lastT = 0; return; }   // 움직임은 CSS가 맡습니다
     // 목표 위치로 부드럽게 다가갑니다(물에 뜬 듯 살짝만 뒤따름).
     const k = 1 - Math.exp(-dt * 6);
@@ -1090,10 +1094,12 @@ if (statementWash) {
   const artCanvas = copy.querySelector(".statement-art");
   const art = (() => {
     if (!artCanvas || typeof artists === "undefined") return null;
-    const pool = artists.filter((a) => a.name !== window.heroArtist).sort(() => Math.random() - 0.5);
+    // 대표작(각 작가의 첫 작품)을 뺀 나머지 작품 가운데서 무작위로 한 점
+    const pool = artists.flatMap((a) => a.works.slice(1));
     if (!pool.length) return null;
+    const pickWork = pool[Math.floor(Math.random() * pool.length)];
     const LAYERS = [
-      { src: pool[0].works[0].src, box: [-0.04, -0.06, 1.08, 1.04], drops: [
+      { src: pickWork.src, box: [-0.04, -0.06, 1.08, 1.04], drops: [
         { x: 0.30, y: 0.30, r: 0.30, at: 0 },
         { x: 0.70, y: 0.24, r: 0.28, at: 0.08 },
         { x: 0.50, y: 0.58, r: 0.22, at: 0.2 },
@@ -1244,11 +1250,23 @@ if (statementWash) {
     const vh = window.innerHeight;
     const pTarget = Math.max(0, Math.min(1, (vh - rect.top) / (vh * 0.95)));
     const P = statementProgress();
-    // 폰: 제목은 스크롤 위치로(화면 아래 92% → 66% 지점을 지나는 동안) 또렷해집니다. 표지 글씨가 흐려지는 구간과 겹쳐 자연스럽게 바뀝니다.
+    // 그림 번짐 진행(sRaw): 그림 맨 윗줄(칠해지는 윗끝)이 화면 맨 위에 닿을 때 1. 1을 넘어서도 계속 늘어납니다(본문 타이밍에 씀).
+    let sRaw = null;
+    if (artCanvas) {
+      const ar = artCanvas.getBoundingClientRect();
+      const tt0 = title.getBoundingClientRect().top;
+      const mid = (tt0 + body.getBoundingClientRect().bottom) / 2;
+      const travel = vh / 6 + (mid - tt0);
+      const atEnd = -ar.height * 0.05;
+      const atStart = atEnd + 0.85 * 0.88 * travel;
+      if (atStart - atEnd > 40) sRaw = (atStart - ar.top) / (atStart - atEnd);
+    }
+    const clamp01 = (v) => Math.max(0, Math.min(1, v));
+    // 폰: 서문 제목은 그림과 같은 속도·같은 진행으로, 물감이 번지듯 흐릿한 데서 또렷해집니다.
     let tTarget = null;
     if (phone && !reduceMotion.matches) {
-      const tt = title.getBoundingClientRect().top;
-      tTarget = Math.max(0, Math.min(1, (vh * 0.92 - tt) / (vh * 0.26)));
+      if (sRaw !== null) tTarget = clamp01(sRaw);
+      else { const tt = title.getBoundingClientRect().top; tTarget = clamp01((vh * 0.92 - tt) / (vh * 0.26)); }
       titleOn = tTarget > 0;
     } else if (P > 0.02) titleOn = true; else if (P <= 0) titleOn = false;
     pNow += (pTarget - pNow) * (1 - Math.exp(-dt * 3));
@@ -1259,7 +1277,8 @@ if (statementWash) {
     } else tNow = titleOn ? Math.min(1, tNow + dt / TITLE_IN) : Math.max(0, tNow - dt / TITLE_OUT);
     // 본문은 시간이 아니라 스크롤 위치로 드러납니다: 진행도 0.1에서 시작해 0.6이면 다 드러남.
     // 빠르게 넘기면 빠르게, 천천히 넘기면 천천히 나타나고, 되돌리면 같은 길로 사라집니다.
-    const bTarget = Math.max(0, Math.min(1, (P - 0.1) / 0.5));
+    // 폰: 본문은 제목보다 늦게, 제목이 70% 또렷해졌을 때부터 떠올라 제목이 다 된 뒤 조금 더 스크롤하면 다 나타납니다.
+    const bTarget = phone && sRaw !== null && !reduceMotion.matches ? clamp01((sRaw - 0.7) / 0.6) : clamp01((P - 0.1) / 0.5);
     bNow += (bTarget - bNow) * (1 - Math.exp(-dt * 14));
     if (Math.abs(bTarget - bNow) < 0.002) bNow = bTarget;
     bodyOn = bTarget > 0;
@@ -1267,16 +1286,7 @@ if (statementWash) {
     if (rect.bottom > -vh && rect.top < vh * 2) paint(pNow, easeInOut(bNow));
     // 그림 번짐: 진행도 0.02에서 떨어지기 시작해 0.9면 다 번집니다.
     // 그림 맨 윗줄(칠해지는 윗끝)이 화면 맨 위에 닿을 때 다 번지고, 번지는 거리는 이전의 0.85배입니다.
-    let aTarget = Math.max(0, Math.min(1, (P - 0.02) / 0.88));
-    if (artCanvas) {
-      const ar = artCanvas.getBoundingClientRect();
-      const tt = title.getBoundingClientRect().top;
-      const mid = (tt + body.getBoundingClientRect().bottom) / 2;
-      const travel = vh / 6 + (mid - tt);
-      const atEnd = -ar.height * 0.05;                     // 칠해지는 윗끝이 화면 맨 위에 닿을 때 완성
-      const atStart = atEnd + 0.85 * 0.88 * travel;        // 이전보다 조금(0.85배 거리) 빠르게 번지도록 거꾸로 잡은 시작점
-      if (atStart - atEnd > 40) aTarget = Math.max(0, Math.min(1, (atStart - ar.top) / (atStart - atEnd)));
-    }
+    const aTarget = sRaw !== null ? clamp01(sRaw) : clamp01((P - 0.02) / 0.88);
     aNow += (aTarget - aNow) * (1 - Math.exp(-dt * 10));
     if (Math.abs(aTarget - aNow) < 0.002) aNow = aTarget;
     if (art && rect.bottom > -vh && rect.top < vh * 2) art.draw(aNow);
@@ -1284,7 +1294,7 @@ if (statementWash) {
     if (tv !== lastTitle) {
       lastTitle = tv;
       title.style.setProperty("--t", tv);
-      title.classList.toggle("is-clear", phone || tNow >= 1);   // 폰은 흐림 없이 투명도·색만
+      title.classList.toggle("is-clear", tNow >= 1);   // 다 될 때까지 번지듯 흐릿했다가 또렷해짐
     }
     const bv = eB.toFixed(3);
     if (bv !== lastBody) {
