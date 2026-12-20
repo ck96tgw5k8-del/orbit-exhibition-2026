@@ -194,7 +194,7 @@ a { color: inherit; text-decoration: none; }
 .hero-line { display: inline-block; white-space: nowrap; }
 .hero .is-in:not(.hero-rule) { animation: ink-in 1.42s cubic-bezier(.25,.6,.25,1) var(--d, 0s) both; }
 /* 부제 아래 글씨는 스크롤에 맞춰 조금 더 빠르게 */
-.hero-eyebrow.is-in, .hero-line.is-in { animation-duration: 1.92s; }   /* 첫 화면 효과 1.2배 빠르게 */
+.hero-eyebrow.is-in, .hero-line.is-in { animation-duration: 1.82s; }   /* 첫 화면 제목: 이전보다 0.2초 일찍 다 떠오름 */
 .hero-more .is-in:not(.hero-rule) { animation-duration: 1.53s; }
 /* 부제·기간·장소·버튼(PC, 움직임 줄이기 설정): 살짝 떠오르며 또렷해집니다. 튕김·흐림 없이 차분하게.
    폰에서는 같은 효과를 스크롤 위치에 묶어 script.js가 맡습니다. */
