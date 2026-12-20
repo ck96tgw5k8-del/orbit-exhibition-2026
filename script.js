@@ -1267,7 +1267,7 @@ if (statementWash) {
     // 폰: 서문 제목은 그림과 같은 속도·같은 진행으로, 물감이 번지듯 흐릿한 데서 또렷해집니다.
     let tTarget = null;
     if (phone && !reduceMotion.matches) {
-      if (sRaw !== null) tTarget = clamp01(sRaw);
+      if (sRaw !== null) tTarget = clamp01(sRaw / 0.5);   // 그림이 반쯤 번졌을 때 제목은 다 또렷해짐
       else { const tt = title.getBoundingClientRect().top; tTarget = clamp01((vh * 0.92 - tt) / (vh * 0.26)); }
       titleOn = tTarget > 0;
     } else if (P > 0.02) titleOn = true; else if (P <= 0) titleOn = false;
@@ -1280,9 +1280,9 @@ if (statementWash) {
     // 본문은 시간이 아니라 스크롤 위치로 드러납니다: 진행도 0.1에서 시작해 0.6이면 다 드러남.
     // 빠르게 넘기면 빠르게, 천천히 넘기면 천천히 나타나고, 되돌리면 같은 길로 사라집니다.
     // 폰: 본문은 제목보다 늦게, 제목이 70% 또렷해졌을 때부터 떠올라 제목이 다 된 뒤 조금 더 스크롤하면 다 나타납니다.
-    // 폰: 본문 윗끝(움직이기 전 자리)이 화면 위에서 73% 지점에 오면 아래에서 올라오며 나타나, 화면 높이의 14%만큼 더 스크롤하면 다 나타납니다.
+    // 폰: 본문 윗끝(움직이기 전 자리)이 화면 위에서 73% 지점에 오면 아래에서 올라오며 흐림이 걷히고 나타나, 화면 높이의 14% + 90px(약 0.3초 더) 스크롤하면 다 나타납니다.
     const bodyTop = body.getBoundingClientRect().top - bShift;
-    const bTarget = phone && !reduceMotion.matches ? clamp01((vh * 0.73 - bodyTop) / (vh * 0.14)) : clamp01((P - 0.1) / 0.5);
+    const bTarget = phone && !reduceMotion.matches ? clamp01((vh * 0.73 - bodyTop) / (vh * 0.14 + 90)) : clamp01((P - 0.1) / 0.5);
     bNow += (bTarget - bNow) * (1 - Math.exp(-dt * 14));
     if (Math.abs(bTarget - bNow) < 0.002) bNow = bTarget;
     bodyOn = bTarget > 0;
@@ -1306,6 +1306,7 @@ if (statementWash) {
       body.style.opacity = bv;
       bShift = eB < 1 ? (1 - eB) * (phone ? 48 : 22) : 0;
       body.style.transform = bShift ? `translate3d(0,${bShift.toFixed(1)}px,0)` : "";
+      body.style.filter = phone && eB < 1 ? `blur(${((1 - eB) * 8).toFixed(1)}px)` : "";
     }
     const done = pNow === pTarget && tNow === (tTarget !== null ? tTarget : titleOn ? 1 : 0) && bNow === bTarget && aNow === aTarget;
     if (done) { running = false; lastT = 0; } else requestAnimationFrame(frame);
