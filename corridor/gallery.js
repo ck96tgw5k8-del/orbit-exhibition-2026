@@ -12,25 +12,26 @@ const ASSET_ROOT = "../";
 
 // 작품의 결에 따라 나눈 네 벽. 순서대로 돌며 봅니다.
 const WALLS = [
-  { no: "I", theme: "피어나다", note: "장미와 들꽃, 피어나는 순간", titles: ["수줍게 피어나다", "그대 그리고 나", "선물1", "선물2"] },
-  { no: "II", theme: "여름 꽃", note: "바람에 흔들리는 수국과 해바라기", titles: ["바람의 노래", "태양을 닮은 너"] },
+  { no: "I", theme: "분홍빛 속삭임", note: "연분홍 꽃잎과 장미, 마음을 건네는 선물", titles: ["수줍게 피어나다", "그대 그리고 나", "선물1", "선물2"] },
+  { no: "II", theme: "햇살과 바람", note: "바람에 흔들리는 수국, 해를 닮은 해바라기, 햇살 머금은 감과 사과", titles: ["바람의 노래", "태양을 닮은 너", "햇살의 흔적", "햇살 바구니"] },
   // 입구 벽: 왼쪽 작품들 | 입구 | 오른쪽 작품들. 연작은 입구 바로 옆에 붙여 겁니다.
-  { no: "III", theme: "사계와 겨울밤", note: "입구 옆 한 줄로 걸린 봄·여름·가을·겨울, 촛불과 트리", titles: ["그대를 위해 2", "봄·여름·가을·겨울", "Merry Christmas"] },
-  { no: "IV", theme: "결실", note: "사과와 감, 포도, 햇살 아래 익어가는 열매", titles: ["햇살의 흔적", "달콤한 계절", "햇살 바구니", "풍요를 꿈꾸며", "달콤하게 앙상블"] }
+  { no: "III", theme: "계절이 지나는 자리", note: "입구 옆 네 칸으로 걸린 봄·여름·가을·겨울, 촛불과 트리", titles: ["그대를 위해 2", "봄·여름·가을·겨울", "Merry Christmas"] },
+  { no: "IV", theme: "달콤한 결실", note: "상자 가득한 과일, 붉은 사과, 알알이 익은 포도", titles: ["달콤한 계절", "풍요를 꿈꾸며", "달콤하게 앙상블"] }
 ];
-// 한 칸에 위에서 아래로 겹쳐 거는 연작. 벽 목록에서는 title 하나로 부르고, 멈춰 서는 자리도 하나입니다.
-// 세로로 네 점을 걸어야 해서 실제 크기의 scale배로, 액자는 얇게(5cm) 겁니다. 한가운데는 바닥에서 hang cm.
+// 한 칸에 모아 거는 연작. 벽 목록에서는 title 하나로 부르고, 멈춰 서는 자리도 하나입니다.
+// cols 줄로 나눠(2면 봄·여름 / 가을·겨울 네 칸) 실제 크기의 scale배로, 액자는 얇게(5cm) 겁니다.
+// 한가운데는 바닥에서 hang cm(없으면 다른 작품과 같은 높이).
 const SERIES = [
   {
     title: "봄·여름·가을·겨울",
     titles: ["봄 「화개 花開」", "여름 「청풍 靑風」", "가을 「단영 丹影」", "겨울 「설야 雪野」"],
     sub: "화개 · 청풍 · 단영 · 설야",
-    scale: 0.8,
-    hang: 174
+    cols: 2,
+    scale: 1.4
   }
 ];
 const SERIES_FRAME = 5 + 2.5; // 얇은 액자 + 안틀(cm, 한쪽)
-const SERIES_GAP = 6; // 위아래 작품 사이(cm)
+const SERIES_GAP = 6; // 작품 사이(cm, 위아래·좌우)
 // 실측 기준(cm): 화면의 벽 띠(천장 아래 ~ 마루 위)가 벽 높이 3m가 되도록 1cm당 px(k)를 정합니다.
 const MIN_ROOM_CM = 600; // 벽 길이 최소값. 작품이 늘면 가장 붐비는 벽에 맞춰 방이 커집니다(네 벽이 같은 정사각형)
 const HANG_SCALE = 1.4; // 작품을 실제 크기의 1.4배로 겁니다(화면에서 보기 좋게)
@@ -74,12 +75,16 @@ SERIES.forEach((sr) => {
   const m = /([\d.]+)\s*[×x]\s*([\d.]+)/.exec(members[0].size || "");
   const w = (m ? +m[1] : 53) * sr.scale;
   const h = (m ? +m[2] : 33.4) * sr.scale;
-  const stackH = members.length * (h + SERIES_FRAME * 2) + (members.length - 1) * SERIES_GAP;
+  const cols = sr.cols || 1;
+  const rows = Math.ceil(members.length / cols);
+  const gridW = cols * (w + SERIES_FRAME * 2) + (cols - 1) * SERIES_GAP;
+  const stackH = rows * (h + SERIES_FRAME * 2) + (rows - 1) * SERIES_GAP;
   byTitle.set(sr.title, {
     artist: members[0].artist, title: sr.title, sub: sr.sub, series: members, hang: sr.hang,
+    cols, memberW: w, // 한 점의 걸린 그림 폭(cm)
     size: members[0].size ? `각 ${members[0].size}` : "", medium: "", src: members[0].src,
     // 걸린 폭·높이(cm)를 HANG_SCALE로 나눠 두어 다른 작품과 같은 계산을 탑니다.
-    real: { w: w / HANG_SCALE, h: stackH / HANG_SCALE }
+    real: { w: gridW / HANG_SCALE, h: stackH / HANG_SCALE }
   });
 });
 
@@ -265,7 +270,7 @@ stops.forEach((stop, i) => {
   const members = work.series || [work];
   node.innerHTML = `
     <i class="pool"></i>
-    <div class="piece${work.series ? " series" : ""}">
+    <div class="piece${work.series ? " series" : ""}"${work.cols > 1 ? ` style="grid-template-columns: repeat(${work.cols}, auto)"` : ""}>
       ${members.map((m) => `<button class="art" type="button" aria-label="${m.artist}, ${m.title} 크게 보기">
         <span class="frame"><img src="${ASSET_ROOT}${m.src}" alt="${m.artist}의 ${m.title}" decoding="async"></span>
       </button>`).join("")}
@@ -359,7 +364,8 @@ function measure() {
       const cy = wallH - k * (t.stop.work.hang || HANG_CM);
       const piece = t.el.querySelector(".piece");
       piece.style.top = cy + "px";
-      t.el.querySelectorAll("img").forEach((img) => (img.style.width = rw * k + "px"));
+      const iw = t.stop.work.memberW || rw; // 연작은 한 점 폭으로
+      t.el.querySelectorAll("img").forEach((img) => (img.style.width = iw * k + "px"));
       const pool = t.el.querySelector(".pool");
       pool.style.top = cy + "px";
       pool.style.width = k * (rw + 90) + "px"; // 빛 웅덩이는 그림보다 사방 45cm쯤 넓게
