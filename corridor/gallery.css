@@ -589,3 +589,57 @@ body:not(.is-inside) .nav { pointer-events: none; }
 .notice-text small { color: #6e4f1c; }
 .notice-text h2 { margin: 0 0 4px; font-size: clamp(22px, 6vw, 28px); line-height: 1.3; color: #231912; }
 .notice-text p { margin: 0; font-size: 15px; line-height: 1.75; color: #3a2d22; }
+
+/* ── 넓게 보는 자리 네 곳: 전시실을 위에서 본 2×2 평면도(위 I 벽, 아래 입구) ── */
+.spots {
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 66px);
+  z-index: 8;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+  width: 92px;
+  height: 92px;
+  padding: 6px 6px 9px;
+  border-radius: 10px;
+  background: #fbf8f2e8;
+  box-shadow: 0 6px 20px #0005;
+  opacity: var(--nav);
+  transition: opacity .4s ease;
+}
+/* 입구 자리: 아래 가장자리 가운데 틈 */
+.spots::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  width: 22px;
+  height: 3px;
+  margin-left: -11px;
+  border-radius: 2px;
+  background: #9c7634;
+}
+.spot-cell {
+  position: relative;
+  border: 0;
+  border-radius: 6px;
+  background: #2b1d1614;
+  cursor: pointer;
+}
+.spot-cell:hover { background: #2b1d1626; }
+.spot-cell.is-here { background: #2b1d16; }
+/* 바라보는 쪽 화살표: 선 칸 위에, 한가운데에 서 있으면 평면도 한가운데에 */
+.spot-arrow {
+  position: absolute;
+  width: 0;
+  height: 0;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-bottom: 13px solid #9c7634;
+  pointer-events: none;
+  transition: transform .5s ease, left .5s ease, top .5s ease;
+  margin: -7px 0 0 -6px;
+}
+body:not(.is-inside) .spots, body.at-work .spots { opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .spot-arrow, .spots { transition: none; } }
