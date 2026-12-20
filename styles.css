@@ -574,7 +574,7 @@ dialog:not(.has-many) .ring-nav, dialog:not(.has-many) .ring-dots { display: non
   .subtitle { font-size: clamp(36px, 10.5vw, 44px); font-weight: 700; }
   .hero-rule { margin: 29px 0 31px; }
   /* 전시 정보는 초록 선 아래 두 줄쯤(56px) 더 떨어져 놓입니다. 나타나는 시점은 script.js가 그대로 맞춥니다. */
-  .hero-meta { margin: 28px 0 0; line-height: 1.8; }
+  .hero-meta { margin: 0; line-height: 1.8; }   /* 부제와 한 줄(28px) 더 가깝게 */
   .meta-line + .meta-line { margin-top: 7px; }
   .hero-more .primary-button { margin-top: 43px; }
   .hero-caption { font-size: 12px; top: auto; bottom: 6px; left: auto; right: 20px; text-shadow: 0 0 6px var(--paper), 0 0 2px var(--paper); }
