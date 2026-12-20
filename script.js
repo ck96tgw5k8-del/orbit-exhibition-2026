@@ -1288,7 +1288,7 @@ if (statementWash) {
     const pTarget = Math.max(0, Math.min(1, (vh - rect.top) / (vh * 0.95)));
     const P = statementProgress();
     // 그림 번짐 진행(sRaw): 그림 맨 윗줄(칠해지는 윗끝)이 화면 맨 위에 닿을 때 1. 1을 넘어서도 계속 늘어납니다(본문 타이밍에 씀).
-    let sRaw = null;
+    let sRaw = null, sTitle = null;
     if (artCanvas) {
       const ar = artCanvas.getBoundingClientRect();
       const tt0 = title.getBoundingClientRect().top;
@@ -1296,8 +1296,13 @@ if (statementWash) {
       const travel = vh / 6 + (mid - tt0);
       // 시작 자리는 이전과 같고, 다 번지는 때는 그림의 옅어지는 위끝(14%)이 화면 위로 넘어가 그림 윗선이 화면 위끝에 맞을 때입니다.
       const atStart = -ar.height * 0.05 - 60 + 0.85 * 0.88 * travel;
-      const atEnd = -ar.height * 0.14;
-      if (atStart - atEnd > 40) sRaw = (atStart - ar.top) / (atStart - atEnd);
+      const atEndOld = -ar.height * 0.14;
+      if (atStart - atEndOld > 40) sTitle = (atStart - ar.top) / (atStart - atEndOld);
+      // 그림은 본문이 반쯤 나올 때(가운데 줄의 원래 자리가 화면 아래 끝에 닿을 때)까지 천천히 다 번집니다.
+      const midLine = bodyLines[Math.floor(bodyLines.length / 2)];
+      const offMid = copy.getBoundingClientRect().top + midLine.offsetTop - ar.top;
+      const atEnd = Math.min(atStart - 60, vh * LINE_AT - offMid);
+      sRaw = (atStart - ar.top) / (atStart - atEnd);
     }
     const clamp01 = (v) => Math.max(0, Math.min(1, v));
     // 글씨는 PR 61 때와 같이: 제목은 표지 글씨가 사라지는 순간(PC는 진행도 0.02) 1초 동안 또렷해지고,
@@ -1305,7 +1310,7 @@ if (statementWash) {
     if (phone && !reduceMotion.matches) titleOn = coverGone;   // 폰: 표지 글씨가 사라지는 순간 함께
     else if (P > 0.02) titleOn = true; else if (P <= 0) titleOn = false;
     // 서문 제목: 그림과 같은 번짐을 그림의 0.5배 속도로(그림이 다 번지는 데 드는 스크롤의 두 배 동안) 드러냅니다.
-    const tTarget = clamp01((sRaw !== null ? sRaw : (P - 0.02) / 0.88) * 0.5);
+    const tTarget = clamp01((sTitle !== null ? sTitle : (P - 0.02) / 0.88) * 0.5);
     tNow += (tTarget - tNow) * (1 - Math.exp(-dt * 10));
     if (Math.abs(tTarget - tNow) < 0.002) tNow = tTarget;
     // 본문은 제목이 다 나타났을 때 나타납니다(조금 되돌아가면 다시 숨김).
@@ -1323,14 +1328,13 @@ if (statementWash) {
     // 서문 제목: 그림과 같은 물방울 번짐으로, 그림과 같은 진행(aNow)에 맞춰 드러납니다.
     const tm = titleMask(tNow);
     if (tm !== lastTitle) { lastTitle = tm; title.style.webkitMaskImage = title.style.maskImage = tm; }
-    // 서문 본문: 줄마다 0.05초 간격으로, 각 줄은 0.3초 안에 아래에서 올라오며 나타납니다(styles.css).
-    // 서문 본문: 줄마다 자기 자리(윗끝이 화면 위에서 86% 지점)에 오면 0.3초 동안 아래에서 올라오며 나타나고,
+    // 서문 본문: 줄마다 원래 자리(윗끝)가 화면 아래 끝에 들어오면 0.3초 동안 아래에서 올라오며 나타나고,
     // 되돌려 그 자리 아래로 내려가면 같은 효과를 거꾸로 하며 사라집니다.
     const copyTop = copy.getBoundingClientRect().top;
     bodyLines.forEach((el, i) => {
       const top = copyTop + el.offsetTop;
-      if (!lineOn[i] && top <= vh * 0.86) { lineOn[i] = true; el.classList.add("st-on"); }
-      else if (lineOn[i] && top > vh * 0.86 + 12) { lineOn[i] = false; el.classList.remove("st-on"); }
+      if (!lineOn[i] && top <= vh * LINE_AT) { lineOn[i] = true; el.classList.add("st-on"); }
+      else if (lineOn[i] && top > vh * LINE_AT + 12) { lineOn[i] = false; el.classList.remove("st-on"); }
     });
     const nOn = lineOn.filter(Boolean).length;
     bodyOn = nOn > 0;
@@ -1340,6 +1344,7 @@ if (statementWash) {
   const kick = () => { if (!running) { running = true; requestAnimationFrame(frame); } };
   lines.forEach((el) => { el.style.setProperty("--t", "1"); el.classList.add("is-clear"); });
   const bodyLines = lines.slice(1);
+  const LINE_AT = 0.97;
   const lineOn = bodyLines.map(() => false);
   if (reduceMotion.matches) {
     paint(1, 1);
