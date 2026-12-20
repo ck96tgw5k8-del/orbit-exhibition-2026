@@ -1214,7 +1214,34 @@ if (statementWash) {
   const TITLE_IN = 1.0, BODY_IN = 3.0, TITLE_OUT = 1.0, BODY_OUT = 1.8;
   // 위로 되돌아갈 때는 나타날 때와 같은 길을 거꾸로: 본문은 아래로 내려가며 흐려지고(배경도 다시 물감색으로),
   // 제목은 다시 번지듯 흐려집니다. 본문은 스크롤 위치에 묶여 드러납니다(아래 bTarget).
-  let pNow = 0, tNow = 0, bNow = 0, titleOn = false, bodyOn = false;
+  let pNow = 0, tNow = 0, bNow = 0, titleOn = false, bodyOn = false, bodyShown = false;
+  // 제목 위에 떨어지는 물방울(제목 상자 기준 비율, r은 가로 기준). 그림과 같은 번짐 곡선을 씁니다.
+  const T_DROPS = [
+    { x: 0.08, y: 0.28, r: 0.15, at: 0 },
+    { x: 0.42, y: 0.24, r: 0.15, at: 0.06 },
+    { x: 0.26, y: 0.30, r: 0.13, at: 0.16 },
+    { x: 0.62, y: 0.30, r: 0.13, at: 0.22 },
+    { x: 0.14, y: 0.76, r: 0.15, at: 0.1 },
+    { x: 0.40, y: 0.74, r: 0.14, at: 0.2 },
+    { x: 0.66, y: 0.78, r: 0.14, at: 0.3 },
+    { x: 0.86, y: 0.50, r: 0.14, at: 0.4 }
+  ];
+  const T_SPREAD = 0.6, T_REACH = 1.7;
+  const tSpread = (u) => {
+    if (u <= 0) return 0;
+    if (u < 0.06) return (u / 0.06) * 0.22;
+    return 0.22 + 0.78 * (1 - Math.pow(1 - Math.min(1, (u - 0.06) / 0.94), 2.3));
+  };
+  function titleMask(s) {
+    if (s >= 1) return "none";
+    const w = title.offsetWidth || 300;
+    const parts = T_DROPS.map((d) => {
+      const g = tSpread((s - d.at) / T_SPREAD);
+      const R = Math.max(0.01, d.r * w * g * T_REACH);
+      return `radial-gradient(circle ${R.toFixed(1)}px at ${(d.x * 100).toFixed(0)}% ${(d.y * 100).toFixed(0)}%, #000 45%, rgba(0,0,0,.35) 75%, transparent 100%)`;
+    });
+    return parts.join(",");
+  }
   let running = false, lastT = 0, lastTitle = "", lastBody = "";
   const easeOut = (v) => 1 - (1 - v) ** 3;
   const easeInOut = (v) => (v < 0.5 ? 4 * v * v * v : 1 - (-2 * v + 2) ** 3 / 2);
@@ -1241,7 +1268,7 @@ if (statementWash) {
     // 본문은 진행도 0.45를 지나면 3초 동안 아래에서 당겨 올라오며 나타납니다.
     if (phone && !reduceMotion.matches) titleOn = coverGone;   // 폰: 표지 글씨가 사라지는 순간 함께
     else if (P > 0.02) titleOn = true; else if (P <= 0) titleOn = false;
-    if (P > 0.45 && tNow > 0.4) bodyOn = true; else if (P < 0.33) bodyOn = false;
+    if (P > 0.45 && aNow > 0.4) bodyOn = true; else if (P < 0.33) bodyOn = false;
     pNow += (pTarget - pNow) * (1 - Math.exp(-dt * 3));
     if (Math.abs(pTarget - pNow) < 0.002) pNow = pTarget;
     tNow = titleOn ? Math.min(1, tNow + dt / TITLE_IN) : Math.max(0, tNow - dt / TITLE_OUT);
@@ -1254,29 +1281,24 @@ if (statementWash) {
     aNow += (aTarget - aNow) * (1 - Math.exp(-dt * 10));
     if (Math.abs(aTarget - aNow) < 0.002) aNow = aTarget;
     if (art && rect.bottom > -vh && rect.top < vh * 2) art.draw(aNow);
-    const tv = easeInOut(tNow).toFixed(3);
-    if (tv !== lastTitle) {
-      lastTitle = tv;
-      title.style.setProperty("--t", tv);
-      title.classList.toggle("is-clear", tNow >= 1);   // 다 될 때까지 번지듯 흐릿했다가 또렷해짐
-    }
-    const bv = eB.toFixed(3);
-    if (bv !== lastBody) {
-      lastBody = bv;
-      body.style.opacity = bv;
-      body.style.transform = eB < 1 ? `translate3d(0,${((1 - eB) * 36).toFixed(1)}px,0)` : "";
-    }
-    const done = pNow === pTarget && tNow === (titleOn ? 1 : 0) && bNow === (bodyOn ? 1 : 0) && aNow === aTarget;
+    // 서문 제목: 그림과 같은 물방울 번짐으로, 그림과 같은 진행(aNow)에 맞춰 드러납니다.
+    const tm = titleMask(aNow);
+    if (tm !== lastTitle) { lastTitle = tm; title.style.webkitMaskImage = title.style.maskImage = tm; }
+    // 서문 본문: 줄마다 0.05초 간격으로, 각 줄은 0.3초 안에 아래에서 올라오며 나타납니다(styles.css).
+    if (bodyOn !== bodyShown) { bodyShown = bodyOn; body.classList.toggle("is-on", bodyOn); }
+    const done = pNow === pTarget && bNow === (bodyOn ? 1 : 0) && aNow === aTarget;
     if (done) { running = false; lastT = 0; } else requestAnimationFrame(frame);
   }
   const kick = () => { if (!running) { running = true; requestAnimationFrame(frame); } };
-  lines.slice(1).forEach((el) => { el.style.setProperty("--t", "1"); el.classList.add("is-clear"); });
+  lines.forEach((el) => { el.style.setProperty("--t", "1"); el.classList.add("is-clear"); });
+  lines.slice(1).forEach((el, i) => el.style.setProperty("--d", `${(i * 0.05).toFixed(2)}s`));
   if (reduceMotion.matches) {
     paint(1, 1);
     title.style.setProperty("--t", "1");
     title.classList.add("is-clear");
   } else {
-    body.style.opacity = "0";
+    body.classList.add("by-line");
+    title.style.webkitMaskImage = title.style.maskImage = titleMask(0);
     window.addEventListener("scroll", kick, { passive: true });
     window.addEventListener("covergone", kick);
     window.addEventListener("resize", () => { W = 0; drawnAt = -1; if (art) art.place(); kick(); });
