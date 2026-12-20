@@ -374,8 +374,7 @@ function showHeroText() {
         const sy2 = window.scrollY;
         const btnLate = btn.getBoundingClientRect().bottom + sy2 + after(1e5) + SUB_RISE * 0.5;
         const labMid = label.getBoundingClientRect().top + sy2 + label.offsetHeight * 0.5;
-        const w = Math.min(document.documentElement.clientWidth, 960);
-        const artH = Math.round(Math.min(vh * 0.5, w * 1.05, 540));
+        const artH = statementArtH();
         // 겹치지 않을 만큼에 더해, 그림부터 서문 전체를 세 줄쯤(84px) 더 아래로 둡니다.
         const extra = Math.max(0, Math.ceil(btnLate + 28 - (labMid - artH))) + 84;
         if (extra > 0) about.style.marginTop = `${(parseFloat(about.style.marginTop) || 0) + extra}px`;
@@ -909,6 +908,23 @@ window.addEventListener("DOMContentLoaded", () => {
 // ---------------------------------------------------------------------------
 // 서문 진행도(0~1): 서문 제목이 화면 아래 3분의 1 지점에 닿을 때 0, 서문 글 묶음의 가운데가 화면 가운데에 올 때 1.
 // 표지 글씨가 사라지는 때와 서문 글이 드러나는 때를 이 값 하나로 맞춥니다.
+// 폰: 서문은 화면에 고정된 채(그림·제목·본문이 한 화면에) 본문이 한 줄씩 나타날 때까지 기다립니다.
+// 그래서 서문 그림 높이는 '그림 + 제목 + 본문'이 한 화면에 들어가도록 줄어들 수 있습니다.
+const ST_PIN_TOP = 16, ST_PIN_BOTTOM = 24;   // 고정됐을 때 그림 위·본문 아래 여백(px)
+function statementPinOn() {
+  return window.matchMedia("(max-width: 780px)").matches && !reduceMotion.matches;
+}
+function statementArtH() {
+  const vh = window.innerHeight;
+  const w = Math.min(document.documentElement.clientWidth, 960);
+  const base = Math.round(Math.min(vh * 0.5, w * 1.05, 540));
+  const copy = document.querySelector("#about .statement-copy");
+  if (!copy || !statementPinOn()) return base;
+  const label = copy.querySelector(".section-label"), body = copy.querySelector(".statement");
+  const labMid = label.offsetTop + label.offsetHeight * 0.5;
+  const bodyBot = body.offsetTop + body.offsetHeight;
+  return Math.round(Math.max(vh * 0.28, Math.min(base, vh - ST_PIN_TOP - ST_PIN_BOTTOM - (bodyBot - labMid))));
+}
 function statementProgress() {
   const title = document.querySelector("#about-title");
   const body = document.querySelector("#about .statement");
@@ -930,7 +946,16 @@ if (statementWash) {
   const copy = about.querySelector(".statement-copy");
   const lines = [...about.querySelectorAll(".st-line")];
   const wctx = statementWash.getContext("2d");
+  // 폰에서는 물감 바탕도 서문 글 묶음 안에 넣어, 서문이 화면에 고정된 동안 글과 함께 머뭅니다.
+  const washInCopy = statementPinOn();
+  const placeWash = () => {
+    if (!washInCopy) return;
+    statementWash.style.left = `${Math.round(-copy.getBoundingClientRect().left)}px`;
+    statementWash.style.width = `${document.documentElement.clientWidth}px`;
+  };
+  if (washInCopy) { copy.prepend(statementWash); placeWash(); }
   const PAPER = [251, 249, 243];
+  const WHITE_K = washInCopy ? 0.3 : 1;
   const r = (a, b) => a + Math.random() * (b - a);
   const waves = Array.from({ length: 7 }, (_, i) => [r(0.05, 0.16) * (i < 4 ? 1 : 2.6), r(0.05, 0.16) * (i < 4 ? 1 : 2.6), r(0, 6.3), r(0, 6.3), i < 4 ? 0.2 : 0.07]);
   // 좌표는 가로 100 기준. 세로 길이는 칸 비율에 따라 정해집니다.
@@ -939,9 +964,11 @@ if (statementWash) {
 
   function size() {
     // 캔버스는 서문 칸보다 위아래로 28vh씩 더 큽니다(CSS와 같은 값).
-    const sec = about.getBoundingClientRect();
+    const sec = (washInCopy ? copy : about).getBoundingClientRect();
     const ext = window.innerHeight * 0.28;
-    const rect = { left: sec.left, top: sec.top - ext, width: sec.width, height: sec.height + ext * 2 };
+    const rect = washInCopy
+      ? { left: 0, top: sec.top - ext, width: document.documentElement.clientWidth, height: sec.height + ext * 2 }
+      : { left: sec.left, top: sec.top - ext, width: sec.width, height: sec.height + ext * 2 };
     const w = Math.max(48, Math.round(rect.width / 8));
     const h = Math.max(64, Math.round(rect.height / 8));
     if (w === W && h === H) return;
@@ -988,7 +1015,43 @@ if (statementWash) {
     drawnAt = -1;
   }
 
+  // 서문 그림에서 뽑은 물감색 세 가지(그림이 불러와지면 채워집니다). 없으면 표지 작품 색을 씁니다.
+  let artCols = null;
+  function extractColors(img) {
+    const c = document.createElement("canvas");
+    const n = 48;
+    c.width = c.height = n;
+    const g = c.getContext("2d", { willReadFrequently: true });
+    g.drawImage(img, 0, 0, n, n);
+    let d;
+    try { d = g.getImageData(0, 0, n, n).data; } catch (e) { return null; }
+    // 색상(hue)을 12칸으로 나눠, 채도가 있는 픽셀을 칸마다 모읍니다(채도가 높을수록 무게를 더 줌).
+    const bins = Array.from({ length: 12 }, () => ({ w: 0, r: 0, g: 0, b: 0 }));
+    for (let i = 0; i < d.length; i += 4) {
+      const R = d[i], G = d[i + 1], B = d[i + 2];
+      const mx = Math.max(R, G, B), mn = Math.min(R, G, B);
+      const sat = mx ? (mx - mn) / mx : 0;
+      if (sat < 0.18 || mx < 60 || mn > 235) continue;
+      let h;
+      if (mx === R) h = ((G - B) / (mx - mn)) % 6; else if (mx === G) h = (B - R) / (mx - mn) + 2; else h = (R - G) / (mx - mn) + 4;
+      const k = Math.floor(((h * 60 + 360) % 360) / 30);
+      const w = sat * sat;
+      bins[k].w += w; bins[k].r += R * w; bins[k].g += G * w; bins[k].b += B * w;
+    }
+    const order = bins.map((b, k) => ({ ...b, k })).filter((b) => b.w > 0).sort((a, b) => b.w - a.w);
+    const pick = [];
+    for (const b of order) {
+      if (pick.every((p) => Math.min(Math.abs(p.k - b.k), 12 - Math.abs(p.k - b.k)) >= 2)) pick.push(b);
+      if (pick.length === 3) break;
+    }
+    for (const b of order) { if (pick.length >= 3) break; if (!pick.includes(b)) pick.push(b); }
+    if (!pick.length) return null;
+    while (pick.length < 3) pick.push(pick[pick.length - 1]);
+    // 종이에 옅게 스민 물감처럼 조금 밝게
+    return pick.map((b) => [b.r, b.g, b.b].map((v, j) => Math.round((v / b.w) * 0.78 + PAPER[j] * 0.22)));
+  }
   function colorsNow() {
+    if (artCols) return artCols;
     const st = getComputedStyle(document.documentElement);
     return ["--wash-1", "--wash-2", "--wash-3"].map((v, i) => {
       const m = (st.getPropertyValue(v) || ["rgb(207 146 125)", "rgb(233 194 122)", "rgb(155 167 141)"][i]).match(/\d+/g);
@@ -1036,7 +1099,7 @@ if (statementWash) {
         }
         const sum = f[0] + f[1] + f[2];
         const paint = smooth((sum * grain[i] - 0.02) / 1.15);
-        const white = smooth((field(reserve, dx, dy, growWhite) * (2 - grain[i]) - 0.02) / 1.1);
+        const white = smooth((field(reserve, dx, dy, growWhite) * (2 - grain[i]) - 0.02) / 1.1) * WHITE_K;   // 폰: 글 뒤로도 그림 색 얼룩이 비치게 하얀 자리를 옅게
         let rr = PAPER[0], gg = PAPER[1], bb = PAPER[2];
         if (sum > 0) {
           rr = (cols[0][0] * f[0] + cols[1][0] * f[1] + cols[2][0] * f[2]) / sum;
@@ -1127,7 +1190,7 @@ if (statementWash) {
       img.src = L.src;
       const waves = Array.from({ length: 7 }, (_, i) => [r(0.04, 0.12) * (i < 4 ? 1 : 3.5), r(0.04, 0.12) * (i < 4 ? 1 : 3.5), r(0, 6.3), r(0, 6.3), i < 4 ? 0.16 : 0.11]);
       const L2 = { ...L, img, waves, paper: document.createElement("canvas"), mask: document.createElement("canvas"), layer: document.createElement("canvas") };
-      img.onload = () => { L2.ready = true; at = -1; place(); if (reduceMotion.matches) draw(1); else kick(); };
+      img.onload = () => { L2.ready = true; at = -1; artCols = extractColors(img) || artCols; drawnAt = -1; place(); if (reduceMotion.matches) draw(1); else kick(); };
       return L2;
     });
     let cw = 0, ch = 0, at = -1;
@@ -1135,7 +1198,7 @@ if (statementWash) {
       // 너비는 화면 가득(PC는 최대 960px), 옅어지는 아래 끝이 'Exhibition Statement' 글자에 살짝 걸치게 둡니다.
       const vw = document.documentElement.clientWidth;
       const w = Math.min(vw, 960);
-      const h = Math.round(Math.min(window.innerHeight * 0.5, w * 1.05, 540));
+      const h = statementArtH();
       artCanvas.style.width = `${w}px`;
       artCanvas.style.height = `${h}px`;
       artCanvas.style.left = `${Math.round((copy.clientWidth - w) / 2)}px`;
@@ -1241,6 +1304,33 @@ if (statementWash) {
   const TITLE_IN = 1.0, TITLE_OUT = 1.0;
   // 위로 되돌아갈 때는 나타날 때와 같은 길을 거꾸로: 본문은 아래로 내려가며 흐려지고(배경도 다시 물감색으로),
   // 제목은 다시 번지듯 흐려집니다. 본문은 스크롤 위치에 묶여 드러납니다(아래 bTarget).
+  // 폰: 서문 고정. 글 묶음(그림 위 16px ~ 본문 아래 24px)이 한 화면에 들어오는 자리에 오면 화면에 멈추고(sticky),
+  // 본문이 위에서부터 한 줄씩(LINE_STEP px 스크롤마다 한 줄, 한 줄은 LINE_DUR px 동안) 블러가 걷히며 올라오듯 나타납니다.
+  // 다 나타나고 HOLD px 더 스크롤하면 다시 스크롤을 따라 올라갑니다.
+  const pinOn = statementPinOn();
+  const bodyLines = lines.slice(1);
+  const LINE_STEP = 42, LINE_DUR = 120, HOLD = 80;
+  let pinY = 0, pinLen = 0, artSpan = 300, spacer = null;
+  function setupPin() {
+    if (!pinOn) return;
+    const vh = window.innerHeight;
+    pinLen = (bodyLines.length - 1) * LINE_STEP + LINE_DUR + HOLD;
+    if (!spacer) { spacer = document.createElement("div"); spacer.setAttribute("aria-hidden", "true"); copy.after(spacer); }
+    spacer.style.height = `${pinLen}px`;
+    const bodyBot = body.offsetTop + body.offsetHeight;
+    const pinTop = Math.round(vh - ST_PIN_BOTTOM - bodyBot);
+    copy.style.position = "sticky";
+    copy.style.top = `${pinTop}px`;
+    // 고정되기 시작하는 스크롤 위치(서문 칸 윗끝 = 글 묶음 윗끝이 pinTop에 닿을 때)
+    pinY = Math.round(about.getBoundingClientRect().top + window.scrollY - pinTop);
+    // 그림은 이전과 같은 거리만큼 번지다가, 서문이 멈추는 순간 다 번집니다.
+    const travel = vh / 6 + (bodyBot - title.offsetTop) / 2;
+    artSpan = Math.max(120, 0.85 * 0.88 * travel + 60);
+    window.__stBodyAfterPin = Math.round(about.getBoundingClientRect().top + window.scrollY + body.offsetTop + pinLen);
+  }
+  window.__stSetupPin = setupPin;
+  if (pinOn) body.classList.add("by-line");
+  let lpNow = -1, lastLines = "";
   let bShift = 0, pNow = 0, tNow = 0, bNow = 0, titleOn = false, bodyOn = false;
   let running = false, lastT = 0, lastTitle = "", lastBody = "";
   const easeOut = (v) => 1 - (1 - v) ** 3;
@@ -1254,7 +1344,8 @@ if (statementWash) {
     const P = statementProgress();
     // 그림 번짐 진행(sRaw): 그림 맨 윗줄(칠해지는 윗끝)이 화면 맨 위에 닿을 때 1. 1을 넘어서도 계속 늘어납니다(본문 타이밍에 씀).
     let sRaw = null;
-    if (artCanvas) {
+    if (pinOn) sRaw = (window.scrollY - (pinY - artSpan)) / artSpan;
+    else if (artCanvas) {
       const ar = artCanvas.getBoundingClientRect();
       const tt0 = title.getBoundingClientRect().top;
       const mid = (tt0 + body.getBoundingClientRect().bottom) / 2;
@@ -1282,7 +1373,20 @@ if (statementWash) {
     // 폰: 본문은 제목보다 늦게, 제목이 70% 또렷해졌을 때부터 떠올라 제목이 다 된 뒤 조금 더 스크롤하면 다 나타납니다.
     // 폰: 본문 윗끝(움직이기 전 자리)이 화면 위에서 73% 지점에 오면 아래에서 올라오며 흐림이 걷히고 나타나, 화면 높이의 14% + 90px(약 0.3초 더) 스크롤하면 다 나타납니다.
     const bodyTop = body.getBoundingClientRect().top - bShift;
-    const bTarget = phone && !reduceMotion.matches ? clamp01((vh * 0.73 - bodyTop) / (vh * 0.14 + 90)) : clamp01((P - 0.1) / 0.5);
+    let bTarget = phone && !reduceMotion.matches ? clamp01((vh * 0.73 - bodyTop) / (vh * 0.14 + 90)) : clamp01((P - 0.1) / 0.5);
+    let lpT = -1;
+    if (pinOn) {
+      lpT = Math.max(-1, Math.min(pinLen, window.scrollY - pinY));
+      lpNow += (lpT - lpNow) * (1 - Math.exp(-dt * 14));
+      if (Math.abs(lpT - lpNow) < 0.5) lpNow = lpT;
+      bTarget = clamp01(lpT / (pinLen - HOLD));
+      const vals = bodyLines.map((el, i) => easeOut(clamp01((lpNow - i * LINE_STEP) / LINE_DUR)));
+      const key = vals.map((v) => v.toFixed(3)).join();
+      if (key !== lastLines) {
+        lastLines = key;
+        bodyLines.forEach((el, i) => { el.style.setProperty("--t", vals[i].toFixed(3)); el.classList.toggle("is-clear", vals[i] >= 1); });
+      }
+    }
     bNow += (bTarget - bNow) * (1 - Math.exp(-dt * 14));
     if (Math.abs(bTarget - bNow) < 0.002) bNow = bTarget;
     bodyOn = bTarget > 0;
@@ -1301,28 +1405,32 @@ if (statementWash) {
       title.classList.toggle("is-clear", tNow >= 1);   // 다 될 때까지 번지듯 흐릿했다가 또렷해짐
     }
     const bv = eB.toFixed(3);
-    if (bv !== lastBody) {
+    if (!pinOn && bv !== lastBody) {
       lastBody = bv;
       body.style.opacity = bv;
       bShift = eB < 1 ? (1 - eB) * (phone ? 48 : 22) : 0;
       body.style.transform = bShift ? `translate3d(0,${bShift.toFixed(1)}px,0)` : "";
       body.style.filter = phone && eB < 1 ? `blur(${((1 - eB) * 8).toFixed(1)}px)` : "";
     }
-    const done = pNow === pTarget && tNow === (tTarget !== null ? tTarget : titleOn ? 1 : 0) && bNow === bTarget && aNow === aTarget;
+    const done = pNow === pTarget && tNow === (tTarget !== null ? tTarget : titleOn ? 1 : 0) && bNow === bTarget && aNow === aTarget && lpNow === lpT;
     if (done) { running = false; lastT = 0; } else requestAnimationFrame(frame);
   }
   const kick = () => { if (!running) { running = true; requestAnimationFrame(frame); } };
-  lines.slice(1).forEach((el) => { el.style.setProperty("--t", "1"); el.classList.add("is-clear"); });
+  if (!pinOn) lines.slice(1).forEach((el) => { el.style.setProperty("--t", "1"); el.classList.add("is-clear"); });
+  else bodyLines.forEach((el) => { el.style.setProperty("--t", "0"); el.classList.remove("is-clear"); });
   if (reduceMotion.matches) {
     paint(1, 1);
     title.style.setProperty("--t", "1");
     title.classList.add("is-clear");
   } else {
-    body.style.opacity = "0";
+    if (!pinOn) body.style.opacity = "0";
+    setupPin();
     window.addEventListener("scroll", kick, { passive: true });
     window.addEventListener("covergone", kick);
-    window.addEventListener("resize", () => { W = 0; drawnAt = -1; if (art) art.place(); kick(); });
-    window.addEventListener("herolayout", () => { if (art) art.place(); });
+    window.addEventListener("resize", () => { W = 0; drawnAt = -1; placeWash(); if (art) art.place(); setupPin(); kick(); });
+    window.addEventListener("herolayout", () => { placeWash(); if (art) art.place(); setupPin(); W = 0; kick(); });
+    window.addEventListener("load", () => { if (art) art.place(); setupPin(); W = 0; kick(); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => window.dispatchEvent(new Event("resize")));
     kick();
   }
 }
@@ -1364,6 +1472,9 @@ if (statementWash) {
         // 움직임(transform)에 흔들리지 않는 문서상 위치로 잽니다.
         let top = 0;
         for (let el = stBody; el; el = el.offsetParent) top += el.offsetTop;
+        if (window.__stSetupPin) window.__stSetupPin();
+        // 서문이 화면에 고정됐다 풀린 뒤의 자리로 잽니다.
+        if (window.__stBodyAfterPin) top = window.__stBodyAfterPin;
         const start = Math.max(0, Math.round(top + stBody.offsetHeight * (2 / 3) - FADE_FROM));
         setScrollAnimCss("statement-scroll-anim", `@keyframes st-out-k{from{opacity:1;translate:0 0}to{opacity:0;translate:0 ${-LIFT}px}}`
           + `@media (max-width:780px){#about .statement-copy{animation:st-out-k cubic-bezier(.45,0,.55,1) both;animation-timeline:scroll(root block);animation-range:${start}px ${start + FADE_SPAN}px;}}`);

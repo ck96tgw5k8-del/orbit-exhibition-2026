@@ -300,6 +300,20 @@ a { color: inherit; text-decoration: none; }
   /* 폰 본문: 읽기 편하게 한 단계 크게, 줄 간격 넉넉히 */
   .statement-copy .statement { font-size: 18px; line-height: 1.9; }
 }
+/* 폰(움직임 허용): 서문 그림·제목·본문이 한 화면에 들어가도록 줄 간격을 조금 좁힙니다. */
+@media (max-width: 780px) and (prefers-reduced-motion: no-preference) {
+  .statement-copy #about-title { margin: 10px 0 22px; line-height: 1.38; }
+  .statement-copy .statement { line-height: 1.72; }
+  .statement-copy .st-gap { margin-top: 10px; }
+}
+/* 폰: 서문이 화면에 멈춘 동안 본문이 한 줄씩, 아래에서 올라오며 블러가 걷히고 페이드인됩니다(--t는 script.js). */
+.statement.by-line .st-line {
+  -webkit-mask-image: none; mask-image: none;
+  opacity: var(--t);
+  filter: blur(calc((1 - var(--t)) * 7px));
+  translate: 0 calc((1 - var(--t)) * 18px);
+}
+.statement.by-line .st-line.is-clear { filter: none; translate: none; }
 @media (prefers-reduced-motion: reduce) {
   .st-line { --t: 1; }
 }
