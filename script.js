@@ -181,12 +181,14 @@ function preload(src) {
 // 첫 화면 글씨: 위에서부터 차례로 떠오릅니다. 화면 밖에 있는 줄은 숨어 있다가
 // 스크롤해서 화면에 들어올 때 같은 방식으로 떠오릅니다.
 let heroTextStarted = false;
+// 첫 화면(그림 번짐·제목 떠오르기) 진행 속도 배율
+const INTRO_SPEED = 1.8;
 function showHeroText() {
   if (heroTextStarted || !hero) return;
   heroTextStarted = true;
   hero.classList.add("show-text");
   const reveal = (els) => els.forEach((el, i) => {
-    el.style.setProperty("--d", `${(i * 0.3).toFixed(2)}s`);
+    el.style.setProperty("--d", `${(i * 0.3 / INTRO_SPEED).toFixed(2)}s`);
     el.classList.add("is-in");
   });
 
@@ -217,7 +219,7 @@ function showHeroText() {
     const el = moreItems[i];
     el.style.setProperty("--d", `${delay.toFixed(2)}s`);
     el.classList.remove("sink");
-    el.classList.add("is-in", i === 0 ? "rise" : "rise-soft");
+    el.classList.add("is-in", "rise");   // 부제와 전시 정보 모두 같은 효과(아래에서 올라오며 페이드인)
     if (i === 0 && rule) {
       rule.classList.remove("sink");
       rule.style.setProperty("--d", `${(delay + 0.5).toFixed(2)}s`);
@@ -286,13 +288,14 @@ function showHeroText() {
     yos = 0;
     while (yos < 20000 && subTop - yos + driftAt(yos) > vh * (2 / 3)) yos += 2;
     // 첫 화면에서 부제가 보이지 않을 만큼 아래로
-    G = Math.max(0, Math.round(vh + 30 - subTop));
+    // 부제는 제목 바로 아래 제자리에 두고(숨겨 둠), 스크롤을 시작하자마자 아래에서 올라오며 나타납니다.
+    G = 0;
     yMeet = Math.max(1, yos + G);
     // 전시 정보: 화면 높이의 28%만큼 더 아래에 두고, 이전 배치에서 정보가 떠오르던 자리에 닿을 때(y2s) 묶음과 만납니다.
     G2 = 0; yMeet2 = yMeet + 1;
     if (info) {
       const infoTop = info.getBoundingClientRect().top + sy;
-      G2 = Math.round(vh * 0.28);
+      G2 = Math.round(vh * 0.14);   // 이전(28%)의 절반: 두 배 위에서 올라옵니다
       y2s = yos + 40;
       while (y2s < 20000 && infoTop - y2s + driftAt(y2s) > vh * 0.74 + drop) y2s += 2;
       yMeet2 = y2s + G + G2;
@@ -309,6 +312,7 @@ function showHeroText() {
       // 모든 줄을 스크롤 두 줄(56px)만큼 일찍 시작합니다.
       return Math.max(1, y - EARLY);
     });
+    itemAt[0] = 1;   // 부제: 스크롤을 시작하자마자
     moreBlock.style.paddingTop = `${(parseFloat(getComputedStyle(moreBlock).paddingTop) || 0) + G}px`;
     // 늘어난 만큼 서문도 정확히 G만큼 아래로(모든 타이밍이 G만큼 뒤로 밀림)
     if (about) {
@@ -603,7 +607,7 @@ if (hero && bleedCanvas) {
 
     const start = performance.now();
     const frame = (now) => {
-      const sec = (now - start) / 1000;
+      const sec = (now - start) / 1000 * INTRO_SPEED;   // 첫 화면 효과 1.8배 빠르게
       draw(Math.min(sec, END));
       if (sec > TEXT_AT) showHeroText();
       if (sec < END) requestAnimationFrame(frame);
