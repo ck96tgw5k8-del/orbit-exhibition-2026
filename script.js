@@ -346,7 +346,8 @@ function showHeroText() {
     [copyBlock, moreBlock, info, heroArt, rule, ...moreItems].forEach((el) => { if (el) el.style.animation = ""; });
     // 부제·전시 정보 줄이 스크롤에 맞춰 떠오르는 구간: 부제는 스크롤을 시작하자마자(0px부터),
     // 정보 줄은 각자 자리에 닿을 때부터, 앞 줄보다 최소 ITEM_GAP px 뒤에 차례로 ITEM_SPAN px 동안 떠오릅니다.
-    itemStart = itemAt.map((v, i) => (i === 0 ? 0 : v));
+    // 부제도 전시 정보와 같은 효과로, 전시 정보가 나타나는 때에 맞춰 맨 앞 줄로 차례에 섞여 나타납니다.
+    itemStart = itemAt.map((v, i) => (i === 0 ? (itemAt[1] !== undefined ? itemAt[1] : 0) : v));
     for (let i = 1; i < itemStart.length; i += 1) itemStart[i] = Math.max(itemStart[i], itemStart[i - 1] + ITEM_GAP);
     if (typeof buildHeroAnim === "function") buildHeroAnim();
     window.dispatchEvent(new Event("herolayout"));
@@ -1104,21 +1105,21 @@ if (statementWash) {
     const pool = artists.flatMap((a) => a.works.slice(1));
     if (!pool.length) return null;
     const pickWork = pool[Math.floor(Math.random() * pool.length)];
+    // 표지 그림과 같은 번짐: 큰 물방울 세 개가 차례로 떨어져 번지다가 맞닿아 하나로 합쳐집니다.
+    // 좌표는 표지와 같은 설계 좌표(500×425)이고, 캔버스에 '꽉 채우기'로 맞춥니다.
+    const DW = 500, DH = 425;
     const LAYERS = [
-      { src: pickWork.src, box: [-0.04, -0.06, 1.08, 1.04], drops: [
-        { x: 0.30, y: 0.30, r: 0.30, at: 0 },
-        { x: 0.70, y: 0.24, r: 0.28, at: 0.08 },
-        { x: 0.50, y: 0.58, r: 0.22, at: 0.2 },
-        { x: 0.12, y: 0.62, r: 0.15, at: 0.3 },
-        { x: 0.88, y: 0.50, r: 0.13, at: 0.26 },
-        { x: 0.84, y: 0.68, r: 0.14, at: 0.4 }
+      { src: pickWork.src, drops: [
+        { x: 135, y: 115, r: 190, at: 0 },
+        { x: 375, y: 135, r: 190, at: 0.4 },
+        { x: 250, y: 240, r: 150, at: 0.8 }
       ] }
     ];
-    const SPREAD = 0.6;                                  // 한 방울이 다 번지는 데 드는 진행도
+    const SPREAD = 1.7;                                  // 한 방울이 다 번지는 시간(표지와 같은 단위)
+    const END = 0.8 + SPREAD;                            // 진행도 1 = 표지 번짐이 끝나는 때
     const REACH = 1.7;
     const LEVEL = Math.pow(1 - 1 / (REACH * REACH), 2);
-    const LO = LEVEL * 0.32, HI = LEVEL * 1.05;          // 그림 가장자리: 넓게 흐려지며 끝이 자연스럽게
-    const HALO_LO = LEVEL * 0.08;                        // 그 바깥으로 옅게 번진 물기(더 멀리까지)
+    const LO = LEVEL * 0.5, HI = LEVEL * 1.35;           // 표지와 같은 가장자리
     const spread = (u) => {
       if (u <= 0) return 0;
       if (u < 0.06) return (u / 0.06) * 0.22;            // 똑 떨어지며 작게 퍼지고
@@ -1129,7 +1130,7 @@ if (statementWash) {
       const img = new Image();
       img.decoding = "async";
       img.src = L.src;
-      const waves = Array.from({ length: 7 }, (_, i) => [r(0.04, 0.12) * (i < 4 ? 1 : 3.5), r(0.04, 0.12) * (i < 4 ? 1 : 3.5), r(0, 6.3), r(0, 6.3), i < 4 ? 0.16 : 0.11]);
+      const waves = Array.from({ length: 6 }, (_, i) => [r(0.012, 0.05) * (i < 4 ? 1 : 2.4), r(0.012, 0.05) * (i < 4 ? 1 : 2.4), r(0, 6.3), r(0, 6.3), i < 4 ? 0.14 : 0.05]);
       const L2 = { ...L, img, waves, paper: document.createElement("canvas"), mask: document.createElement("canvas"), layer: document.createElement("canvas") };
       img.onload = () => { L2.ready = true; at = -1; artCols = extractColors(img) || artCols; drawnAt = -1; place(); if (reduceMotion.matches) draw(1); else kick(); };
       return L2;
@@ -1155,12 +1156,15 @@ if (statementWash) {
         L.mask.width = Math.max(1, Math.round(cw / 4));
         L.mask.height = Math.max(1, Math.round(ch / 4));
         L.maskData = L.mask.getContext("2d").createImageData(L.mask.width, L.mask.height);
-        const mw = L.mask.width, mh = L.mask.height, u = 100 / mw;
+        const mw = L.mask.width, mh = L.mask.height;
+        const sc = Math.max(mw / DW, mh / DH);
+        L.fit = { sc, ox: (mw - DW * sc) / 2, oy: (mh - DH * sc) / 2 };
         L.noise = new Float32Array(mw * mh);
         for (let y = 0; y < mh; y += 1) {
           for (let x = 0; x < mw; x += 1) {
             let n = 1;
-            for (const [fx, fy, px, py, amp] of L.waves) n += amp * Math.sin(x * u * fx + px) * Math.sin(y * u * fy + py);
+            const dx = (x - L.fit.ox) / sc, dy = (y - L.fit.oy) / sc;
+            for (const [fx, fy, px, py, amp] of L.waves) n += amp * Math.sin(dx * fx + px) * Math.sin(dy * fy + py);
             L.noise[y * mw + x] = n;
           }
         }
@@ -1171,15 +1175,9 @@ if (statementWash) {
     function paintPaper(L) {
       // 그림은 크기에 맞춰 한 번만 줄여 두고, 매번 그대로 옮겨 그립니다.
       L.paper.width = cw; L.paper.height = ch;
-      const [bx, by, bw, bh] = L.box;
-      const dw = bw * cw, dh = bh * ch;
-      const s = Math.max(dw / L.img.naturalWidth, dh / L.img.naturalHeight);
+      const s = Math.max(cw / L.img.naturalWidth, ch / L.img.naturalHeight);
       const iw = L.img.naturalWidth * s, ih = L.img.naturalHeight * s;
-      const g = L.paper.getContext("2d");
-      g.save();
-      g.beginPath(); g.rect(bx * cw, by * ch, dw, dh); g.clip();
-      g.drawImage(L.img, bx * cw + (dw - iw) / 2, by * ch + (dh - ih) / 2, iw, ih);
-      g.restore();
+      L.paper.getContext("2d").drawImage(L.img, (cw - iw) / 2, (ch - ih) / 2, iw, ih);
       L.painted = true;
     }
     const sm = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v));
@@ -1194,21 +1192,22 @@ if (statementWash) {
         if (!L.painted) paintPaper(L);
         const mw = L.mask.width, mh = L.mask.height;
         const live = [];
-        // 물방울이 떨어져 번지는 단계는 진행도 0.65까지, 그 뒤(0.65~1)는 방울들이 합쳐지며 가장자리까지 천천히 더 퍼지는 단계입니다.
-        const sd = s / 0.65;
-        const merge = sm((s - 0.6) / 0.4);
+        // 표지와 같은 시간 흐름: 진행도 0~1을 표지 번짐의 0~END초에 맞춥니다.
+        const sec = s * END;
+        const { sc, ox, oy } = L.fit;
         for (const d of L.drops) {
-          const g = spread((sd - d.at) / SPREAD);
+          const g = spread((sec - d.at) / SPREAD);
           if (g <= 0) continue;
-          const reach = d.r * mw * g * REACH * (1 + 0.55 * merge);
-          live.push({ x: d.x * mw, y: d.y * mh, rr: reach * reach });
+          const reach = d.r * sc * g * REACH;
+          live.push({ x: ox + d.x * sc, y: oy + d.y * sc, rr: reach * reach });
         }
         if (!live.length) continue;
         const px = L.maskData.data;
         for (let y = 0; y < mh; y += 1) {
-          // 위아래 끝에서는 물기가 줄어, 그림 가장자리가 곧은 선 대신 물이 번진 모양으로 끝납니다.
+          // 표지 그림은 윗끝이 화면 위끝이라 곧은 선이 보이지 않지만, 서문 그림은 화면 가운데서 보이므로
+          // 윗끝도 아래 끝처럼 물기가 줄어 물이 번진 모양으로 끝나게 합니다.
           const fy = y / (mh - 1);
-          const fade = sm(fy / 0.14) * sm((1 - fy) / 0.34);   // 위끝은 짧게만 옅어져, 다 번졌을 때 그림 윗선이 화면 위끝에 닿습니다
+          const topWet = sm(fy / 0.22);
           for (let x = 0; x < mw; x += 1) {
             let f = 0;
             for (const d of live) {
@@ -1217,10 +1216,8 @@ if (statementWash) {
               if (k < 1) f += (1 - k) * (1 - k);
             }
             const i = y * mw + x;
-            const fx = x / (mw - 1);
-            const v = f * L.noise[i] * fade * sm(fx / 0.1) * sm((1 - fx) / 0.1);   // 좌우 끝도 물기가 줄어 흐릿하게
-            const a = Math.max(sm((v - LO) / (HI - LO)), 0.32 * sm((v - HALO_LO) / (LO - HALO_LO)));
-            px[i * 4 + 3] = Math.round(a * 255);
+            const v = (f * topWet * L.noise[i] - LO) / (HI - LO);
+            px[i * 4 + 3] = v <= 0 ? 0 : v >= 1 ? 255 : Math.round(v * v * (3 - 2 * v) * 255);
           }
         }
         L.mask.getContext("2d").putImageData(L.maskData, 0, 0);
@@ -1301,8 +1298,9 @@ if (statementWash) {
       // 그림은 본문이 반쯤 나올 때(가운데 줄의 원래 자리가 화면 아래 끝에 닿을 때)까지 천천히 다 번집니다.
       const midLine = bodyLines[Math.floor(bodyLines.length / 2)];
       const offMid = copy.getBoundingClientRect().top + midLine.offsetTop - ar.top;
-      const atEnd = Math.min(atStart - 60, vh * LINE_AT - offMid);
-      sRaw = (atStart - ar.top) / (atStart - atEnd);
+      const atEnd0 = Math.min(atStart - 60, vh * ART_REF - offMid);
+      // 퍼지는 속도는 0.6배: 다 번지는 데 드는 스크롤을 1/0.6배로 늘립니다.
+      sRaw = (atStart - ar.top) / ((atStart - atEnd0) / ART_SPEED);
     }
     const clamp01 = (v) => Math.max(0, Math.min(1, v));
     // 글씨는 PR 61 때와 같이: 제목은 표지 글씨가 사라지는 순간(PC는 진행도 0.02) 1초 동안 또렷해지고,
@@ -1310,7 +1308,7 @@ if (statementWash) {
     if (phone && !reduceMotion.matches) titleOn = coverGone;   // 폰: 표지 글씨가 사라지는 순간 함께
     else if (P > 0.02) titleOn = true; else if (P <= 0) titleOn = false;
     // 서문 제목: 그림과 같은 번짐을 그림의 0.5배 속도로(그림이 다 번지는 데 드는 스크롤의 두 배 동안) 드러냅니다.
-    const tTarget = clamp01((sTitle !== null ? sTitle : (P - 0.02) / 0.88) * 0.5);
+    const tTarget = clamp01((sTitle !== null ? sTitle : (P - 0.02) / 0.88) * 0.5 * ART_SPEED);   // 제목도 0.6배 느리게
     tNow += (tTarget - tNow) * (1 - Math.exp(-dt * 10));
     if (Math.abs(tTarget - tNow) < 0.002) tNow = tTarget;
     // 본문은 제목이 다 나타났을 때 나타납니다(조금 되돌아가면 다시 숨김).
@@ -1344,7 +1342,8 @@ if (statementWash) {
   const kick = () => { if (!running) { running = true; requestAnimationFrame(frame); } };
   lines.forEach((el) => { el.style.setProperty("--t", "1"); el.classList.add("is-clear"); });
   const bodyLines = lines.slice(1);
-  const LINE_AT = 0.97;
+  const ART_REF = 0.97, ART_SPEED = 0.6;
+  const LINE_AT = 0.93;   // 본문 줄: 원래 자리가 화면 아래 끝에서 한 줄쯤 올라왔을 때 나타납니다
   const lineOn = bodyLines.map(() => false);
   if (reduceMotion.matches) {
     paint(1, 1);
