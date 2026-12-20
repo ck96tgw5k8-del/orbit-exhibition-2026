@@ -582,21 +582,16 @@ dialog:not(.has-many) .ring-nav, dialog:not(.has-many) .ring-dots { display: non
   .works { padding-left: 20px; padding-right: 20px; }
   .gallery { grid-template-columns: 1fr; }
   .work-card { min-height: 360px; }
-  .artist-row,
-  .artist-row:nth-child(even) {
-    min-height: 0;
-    grid-template-columns: 1fr;
-  }
-
-  .artist-row:nth-child(even) .artist-image,
-  .artist-row:nth-child(even) .artist-meta {
-    grid-column: 1;
-  }
-  .artist-row:nth-child(even) .artist-image { grid-row: 1; }
-  .artist-row:nth-child(even) .artist-meta { grid-row: 2; }
-  .artist-image { height: 150px; }
-  .artist-meta { min-height: 120px; padding: 20px 24px; }
-  .artist-meta b { font-size: 34px; }
+  /* 폰: 한 줄을 예전(그림 150px + 이름 120px)의 절반 높이로. 대표작품은 왼쪽·오른쪽 번갈아, 이름은 그 반대쪽에. */
+  .artist-row { min-height: 0; grid-template-columns: 1fr 1fr; }
+  .artist-row:nth-child(even) { min-height: 0; grid-template-columns: 1fr 1fr; }
+  .artist-image { height: 136px; }
+  .artist-meta { min-height: 0; padding: 14px 18px; }
+  .artist-row:nth-child(even) .artist-meta { text-align: right; align-items: flex-end; }
+  .artist-row:nth-child(even) .artist-meta em { align-self: flex-end; }
+  .artist-meta small { font-size: 11px; margin-bottom: 4px; }
+  .artist-meta b { font-size: 26px; }
+  .artist-meta em { font-size: 13px; }
   .section-heading { align-items: end; }
   .info { grid-template-columns: 1fr; gap: 28px; }
   .info-panel dl div { grid-template-columns: 72px 1fr; }
