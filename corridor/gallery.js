@@ -297,7 +297,7 @@ stops.forEach((stop, i) => {
       if (current !== i) goTo(i);
       else openViewer(members[j], art.querySelector("img"));
     } else if (depth < 0.02 || (depth > 0.98 && depth < 1.02)) {
-      if (depth < 0.02) { faceYaw = faceYawGoal = near(90 * stops[i].s, 0); doorYaw = 0; }
+      if (depth < 0.02) { faceYaw = faceYawGoal = near(90 * stops[i].s, 0) + VIEW_TILT; spot = spotFor(stops[i].s); doorYaw = 0; }
       aimAt(i);
       move = { from: depth, to: 2 };
       glideDepth(2, 2000);
@@ -388,13 +388,20 @@ function lobbyCam() {
 // 입구 바로 바깥(로비 쪽), 입구를 막 지난 자리(방 안), 방 한가운데
 const doorCam = () => ({ x: (ROOM_CM / 2) * geo.k, z: (ROOM_CM + THICK_CM + 110) * geo.k });
 const inCam = () => ({ x: (ROOM_CM / 2) * geo.k, z: (ROOM_CM - 120) * geo.k });
-// 넓게 보는 자리: 전시실 바닥을 2×2로 나눈 네 칸의 한가운데(0: 안쪽 왼편, 1: 안쪽 오른편, 2: 입구 쪽 왼편, 3: 입구 쪽 오른편).
-// 왼쪽·오른쪽은 I 벽을 바라보고 섰을 때입니다. 들어오면 방 한가운데(-1)에 서고, 칸을 고르면 그리로 걸어가 네 벽을 돌아봅니다.
+// 넓게 보는 자리: 전시실 바닥을 2×2로 나눈 네 칸. 벽마다 그 벽을 멀리서 비스듬히 넓게 보는 칸이 하나씩 있어,
+// 옆으로 밀면 90도 돌며 옆 칸으로 걸어가 다음 벽을 봅니다(방을 한 바퀴 돕니다).
+// 벽 s를 볼 때는 그 벽 왼쪽 끝에서 SPOT_FR[0], 벽에서 SPOT_FR[1]만큼 떨어진 칸 가운데에 서서 벽 한가운데를 봅니다.
 const SPOT_FR = [0.27, 0.73];
-const SPOT_NAMES = ["안쪽 왼편", "안쪽 오른편", "입구 쪽 왼편", "입구 쪽 오른편"];
-const spotAt = (c) => (c < 0 ? { x: ROOM_CM / 2, z: ROOM_CM / 2 } : { x: ROOM_CM * SPOT_FR[c % 2], z: ROOM_CM * SPOT_FR[Math.floor(c / 2)] });
-let spotCell = -1;
-let spot = spotAt(-1); // 지금 선 자리(cm). 자리를 옮기는 동안 그 사이를 지납니다
+const VIEW_TILT = (Math.atan2(0.5 - SPOT_FR[0], SPOT_FR[1]) * 180) / Math.PI; // 벽 한가운데를 보려고 오른쪽으로 트는 각도
+function spotFor(s) {
+  const [ox, oz] = ORIGINS[s];
+  const [dx, dz] = DIRS[s];
+  const [nx, nz] = NORMS[s];
+  const a = ROOM_CM * SPOT_FR[0];
+  const b = ROOM_CM * SPOT_FR[1];
+  return { x: ox + dx * a + nx * b, z: oz + dz * a + nz * b };
+}
+let spot = spotFor(0); // 지금 선 자리(cm). 자리를 옮기는 동안 그 사이를 지납니다
 const centerCam = () => ({ x: spot.x * geo.k, z: spot.z * geo.k });
 
 // 작품 앞 자리: 그림에서 2.5m 물러서서 정면으로
@@ -444,7 +451,7 @@ function reach(px, pz, a) {
 // 걸음: depth 0 로비 → 1 방 한가운데 → 2 작품 앞.
 // 한가운데서는 faceYaw(바라보는 벽)만 돌리고, 작품 앞에서는 cam이 작품 사이를 옮겨 다닙니다.
 // ---------------------------------------------------------------------------
-let faceYaw = 0; // 한가운데서 바라보는 방향(0: I 벽, 90: II, 180: III 입구 쪽, 270: IV). 돌수록 누적됩니다
+let faceYaw = VIEW_TILT; // 넓게 볼 때 바라보는 방향(0: I 벽, 90: II, 180: III 입구 쪽, 270: IV, 여기에 VIEW_TILT만큼 틉니다). 돌수록 누적됩니다
 let doorYaw = 0; // 입구를 지날 때 바라보는 방향: 들어올 때 0, 입구 쪽을 보고 나갈 때 180
 let lastF = -1;
 let viaDoor = false; // 입구 앞 칸에서 바로 나가는 중: 한가운데 대신 그 칸을 지납니다
@@ -537,15 +544,19 @@ function moveCam(to, ms) {
   anim = requestAnimationFrame(step);
 }
 // 한가운데서 돌아보기
-function turnTo(yaw, ms = 1100) {
+function turnTo(yaw, ms = 1700) {
   cancelAnimationFrame(anim);
   const from = faceYaw;
-  if (reduceMotion) { faceYaw = yaw; render(); light(); return; }
+  const p0 = { ...spot };
+  const p1 = spotFor(wallOf(yaw - VIEW_TILT));
+  if (reduceMotion) { faceYaw = yaw; spot = p1; faceYawGoal = yaw; render(); light(); return; }
   const t0 = performance.now();
   moving = true;
   const step = (now) => {
     const t = Math.min(1, (now - t0) / ms);
-    faceYaw = from + (yaw - from) * ease(t);
+    const e = ease(t);
+    faceYaw = from + (yaw - from) * e;
+    spot = { x: p0.x + (p1.x - p0.x) * e, z: p0.z + (p1.z - p0.z) * e }; // 돌면서 옆 칸으로 걸어갑니다
     if (t >= 1) moving = false;
     render();
     if (t < 1) anim = requestAnimationFrame(step);
@@ -554,7 +565,7 @@ function turnTo(yaw, ms = 1100) {
   faceYawGoal = yaw;
   light();
 }
-let faceYawGoal = 0;
+let faceYawGoal = VIEW_TILT;
 
 // 작품은 순서 없이 양쪽으로 이어집니다(마지막 다음은 처음, 모서리에서는 90도 돌아 옆 벽으로).
 function goTo(i, ms) {
@@ -566,15 +577,15 @@ function goTo(i, ms) {
   const to = camFor(i);
   to.yaw = near(to.yaw, cam.yaw);
   moveCam(to, ms ?? (turning ? 1300 : 700));
-  faceYaw = faceYawGoal = to.yaw;
+  faceYaw = faceYawGoal = to.yaw + VIEW_TILT; // 돌아 나오면 이 벽을 넓게 보는 칸으로
+  spot = spotFor(stops[i].s);
   light();
 }
-// 바라보는 벽에서 지금 선 자리 바로 앞에 가장 가까운 작품
+// 바라보는 벽 가운데 작품(가운데에 가장 가까운 것)
 function middleStop(s) {
-  const along = [spot.x, spot.z, ROOM_CM - spot.x, ROOM_CM - spot.z][s]; // 벽 s의 왼쪽 끝에서 잰 내 자리
   let best = -1;
   stops.forEach((st, i) => {
-    if (st.s === s && !st.door && (best < 0 || Math.abs(st.at - along) < Math.abs(stops[best].at - along))) best = i;
+    if (st.s === s && !st.door && (best < 0 || Math.abs(st.at - ROOM_CM / 2) < Math.abs(stops[best].at - ROOM_CM / 2))) best = i;
   });
   return best;
 }
@@ -595,13 +606,8 @@ function light() {
   stops.forEach((x, k) => x.el && x.el.classList.toggle("is-lit", k === current));
   const inCenter = depth < 1.5;
   const face = wallOf(faceYawGoal);
-  spotBtns.forEach((b, c) => b.classList.toggle("is-here", c === spotCell));
-  spotArrow.style.transform = `rotate(${faceYawGoal}deg)`;
-  // 화살표 자리: 평면도 안에서 선 칸 가운데(한가운데면 평면도 가운데)
-  spotArrow.style.left = (spotCell < 0 ? 50 : [27, 73][spotCell % 2]) + "%";
-  spotArrow.style.top = `calc(${spotCell < 0 ? 50 : [27, 73][Math.floor(spotCell / 2)]}% - 1.5px)`;
   if (inCenter) {
-    countEl.textContent = `${WALLS[face].no} ${WALLS[face].theme} · ${face === DOOR_WALL ? "입구 쪽 · " : ""}${spotCell < 0 ? "전시실 가운데" : SPOT_NAMES[spotCell]}`;
+    countEl.textContent = face === DOOR_WALL ? `${WALLS[face].no} ${WALLS[face].theme} · 입구` : `${WALLS[face].no} ${WALLS[face].theme} · 넓게 보기`;
     hint.textContent = face === DOOR_WALL ? `입구 쪽이에요. ${PULL} 밖으로 나가요` : `옆으로 밀어 둘러보고, ${PULL} 이 벽 작품 앞으로 가요`;
   } else if (st.door) {
     countEl.textContent = `${WALLS[st.s].no} ${WALLS[st.s].theme} · 입구`;
@@ -644,9 +650,9 @@ function glideDepth(to, ms = 2600, curve = ease) {
 // 멈춰 선 자리에 맞춰 정리합니다.
 function arrive() {
   move = null;
-  if (depth <= 0.001) { faceYaw = faceYawGoal = 0; doorYaw = 0; viaDoor = false; spotCell = -1; spot = spotAt(-1); } // 로비로 나오면 다시 입구를 보고, 다음엔 한가운데로 들어갑니다
+  if (depth <= 0.001) { faceYaw = faceYawGoal = VIEW_TILT; doorYaw = 0; viaDoor = false; spot = spotFor(0); } // 로비로 나오면 다시 입구를 보고, 다음엔 I 벽을 넓게 보는 칸으로 들어갑니다
   if (viaDoor && depth >= 0.999) { viaDoor = false; depth = 2; } // 나가다 되돌아오면 다시 입구 앞 칸에
-  if (depth >= 1.999) { faceYaw = faceYawGoal = cam.yaw; }
+  if (depth >= 1.999) { faceYaw = faceYawGoal = cam.yaw + VIEW_TILT; spot = spotFor(stops[current].s); }
   render();
   light();
 }
@@ -696,48 +702,6 @@ function side(dir) {
   if (depth >= 1.999) goTo(current + dir);
   else if (depth > 0.98 && depth < 1.02) turnTo(faceYawGoal + 90 * dir);
 }
-
-// 네 칸 평면도: 누르면 그 자리로 걸어갑니다. 작품 앞이나 로비에서 누르면 그 자리로 바로 나옵니다.
-const spotMap = document.getElementById("spots");
-const spotArrow = el("i", "spot-arrow");
-const spotBtns = SPOT_NAMES.map((name, c) => {
-  const b = el("button", "spot-cell");
-  b.type = "button";
-  b.setAttribute("aria-label", `${name}에 서기`);
-  b.addEventListener("click", () => goSpot(c));
-  spotMap.append(b);
-  return b;
-});
-let spotAnim = 0;
-function goSpot(c) {
-  if (c === spotCell && depth > 0.98 && depth < 1.02) c = -1; // 선 칸을 다시 누르면 한가운데로
-  const to = spotAt(c);
-  spotCell = c;
-  cancelAnimationFrame(spotAnim);
-  if (depth < 0.98 || depth > 1.02) {
-    // 작품 앞·로비에서는 자리만 바꿔 두고 그 자리로 걸어 나옵니다.
-    spot = to;
-    if (depth > 1.02) { move = { from: depth, to: 1 }; glideDepth(1, 2600); }
-    else { doorYaw = 0; move = { from: depth, to: 1 }; glideDepth(1, 3200); }
-    light();
-    return;
-  }
-  const from = { ...spot };
-  const dist = Math.hypot(to.x - from.x, to.z - from.z);
-  light();
-  if (reduceMotion || dist < 1) { spot = to; render(); return; }
-  const t0 = performance.now();
-  const dur = 900 + dist * 2.2; // 1m에 0.22초쯤
-  const step = (now) => {
-    const t = Math.min(1, (now - t0) / dur);
-    const e = ease(t);
-    spot = { x: from.x + (to.x - from.x) * e, z: from.z + (to.z - from.z) * e };
-    render();
-    if (t < 1) spotAnim = requestAnimationFrame(step);
-  };
-  spotAnim = requestAnimationFrame(step);
-}
-spotBtns[0].parentNode.append(spotArrow);
 
 prevBtn.addEventListener("click", () => side(-1));
 nextBtn.addEventListener("click", () => side(1));
