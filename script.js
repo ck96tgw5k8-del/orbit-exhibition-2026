@@ -1345,7 +1345,7 @@ if (statementWash) {
   lines.forEach((el) => { el.style.setProperty("--t", "1"); el.classList.add("is-clear"); });
   const bodyLines = lines.slice(1);
   const ART_REF = 0.97, ART_SPEED = 0.6;
-  const LINE_AT = 0.79;   // 본문 줄: 원래 자리가 이전보다 세 줄(약 93px) 더 올라왔을 때 나타납니다
+  const LINE_AT = 0.8;   // 본문 줄: 원래 자리가 화면 위에서 80% 지점(보내주신 사진의 첫 줄 자리)에 오면 나타납니다
   const lineOn = bodyLines.map(() => false);
   if (reduceMotion.matches) {
     paint(1, 1);
