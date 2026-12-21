@@ -931,8 +931,8 @@ if (statementWash) {
     drops = [];
     const rows = Math.max(3, Math.round(tall / 34));
     for (let row = 0; row < rows; row += 1) {
-      for (let col = 0; col < 4; col += 1) {
-        drops.push({ x: col * 33 + r(-10, 10), y: (row + 0.5) * (tall / rows) + r(-10, 10), r: r(16, 26), c: (row + col) % 3, at: Math.min(0.45, row * 0.08 + r(0, 0.08)) });
+      for (let col = 0; col < 3; col += 1) {
+        drops.push({ x: col * 50 + r(-10, 10), y: (row + 0.5) * (tall / rows) + r(-10, 10), r: r(16, 26), c: (row + col) % 3, at: Math.min(0.45, row * 0.08 + r(0, 0.08)) });
       }
     }
     // 하얗게 남길 자리: 서문 글씨를 넉넉히 감싸는 물방울 몇 개(가장자리는 물이 번진 듯 흐릿하게).
@@ -1043,16 +1043,18 @@ if (statementWash) {
         const white = smooth((field(reserve, dx, dy, growWhite) * (2 - grain[i]) - 0.02) / 1.1);
         let rr = PAPER[0], gg = PAPER[1], bb = PAPER[2];
         if (sum > 0) {
-          rr = (cols[0][0] * f[0] + cols[1][0] * f[1] + cols[2][0] * f[2]) / sum;
-          gg = (cols[0][1] * f[0] + cols[1][1] * f[1] + cols[2][1] * f[2]) / sum;
-          bb = (cols[0][2] * f[0] + cols[1][2] * f[1] + cols[2][2] * f[2]) / sum;
+          // 세 색이 서로 섞여 중간색이 많이 생기지 않도록, 더 진한 쪽 색이 또렷하게 남게 섞습니다.
+          const w0 = f[0] ** 3, w1 = f[1] ** 3, w2 = f[2] ** 3, ws = w0 + w1 + w2;
+          rr = (cols[0][0] * w0 + cols[1][0] * w1 + cols[2][0] * w2) / ws;
+          gg = (cols[0][1] * w0 + cols[1][1] * w1 + cols[2][1] * w2) / ws;
+          bb = (cols[0][2] * w0 + cols[1][2] * w1 + cols[2][2] * w2) / ws;
         }
         // 물감 위로 하얀 자리가 흐릿하게 번져 덮습니다(경계가 드러나지 않게).
         const wk = white * WHITE_K;   // 글 뒤 하얀 자리는 옅게만: 물감색이 글 뒤로도 진하게 비칩니다
         px[i * 4] = Math.round(rr + (PAPER[0] - rr) * wk);
         px[i * 4 + 1] = Math.round(gg + (PAPER[1] - gg) * wk);
         px[i * 4 + 2] = Math.round(bb + (PAPER[2] - bb) * wk);
-        px[i * 4 + 3] = Math.round(Math.max(paint * 245 * (1 - WHITE_K * white), white * 120));
+        px[i * 4 + 3] = Math.round(Math.max(paint * 215 * (1 - WHITE_K * white), white * 120));
       }
     }
     soften(px);
@@ -1343,7 +1345,7 @@ if (statementWash) {
   lines.forEach((el) => { el.style.setProperty("--t", "1"); el.classList.add("is-clear"); });
   const bodyLines = lines.slice(1);
   const ART_REF = 0.97, ART_SPEED = 0.6;
-  const LINE_AT = 0.93;   // 본문 줄: 원래 자리가 화면 아래 끝에서 한 줄쯤 올라왔을 때 나타납니다
+  const LINE_AT = 0.8;   // 본문 줄: 원래 자리가 화면 위에서 80% 지점(보내주신 사진의 첫 줄 자리)에 오면 나타납니다
   const lineOn = bodyLines.map(() => false);
   if (reduceMotion.matches) {
     paint(1, 1);
