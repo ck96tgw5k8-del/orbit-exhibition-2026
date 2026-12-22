@@ -183,7 +183,7 @@ function preload(src) {
 let heroTextStarted = false;
 // 첫 화면(그림 번짐·제목 떠오르기) 진행 속도 배율
 const INTRO_SPEED = 1.8;
-const INFO_ART_EXTRA = 570;   // 표지 버튼과 서문 그림 사이에 더 띄우는 거리(px)
+const INFO_ART_EXTRA = 190;   // 표지 버튼과 서문 그림 사이에 더 띄우는 거리(px): 약 380px 간격
 const ART_LIFT = 52;   // 서문 그림을 원래 자리(옅어지는 아래 끝이 'Exhibition Statement'에 걸침)보다 위로 올리는 거리(px)
 
 function showHeroText() {
@@ -347,7 +347,7 @@ function showHeroText() {
         const artH = Math.round(Math.min(vh * 0.5, w * 1.05, 540));
         const extra = Math.max(0, Math.ceil(btnLate + 28 - (labMid - artH - ART_LIFT)));
         if (extra > 0) about.style.marginTop = `${(parseFloat(about.style.marginTop) || 0) + extra}px`;
-        // 전시 정보(버튼)와 서문 그림 사이를 이전(약 190px)의 네 배로 띄웁니다.
+        // 전시 정보(버튼)와 서문 그림 사이를 약 380px로 띄웁니다.
         about.style.marginTop = `${(parseFloat(about.style.marginTop) || 0) + INFO_ART_EXTRA}px`;
       }
     }
