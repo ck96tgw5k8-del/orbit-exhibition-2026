@@ -1330,11 +1330,15 @@ if (statementWash) {
     aNow = artGo ? Math.min(1, aNow + dt / ART_DUR) : Math.max(0, aNow - dt / ART_DUR);
     if (art && rect.bottom > -vh && rect.top < vh * 2) art.draw(aNow);
     // 서문 제목: 그림과 같은 물방울 번짐으로, 그림과 같은 진행(aNow)에 맞춰 드러납니다.
-    const tm = titleMask(tNow);
-    if (tm !== lastTitle) { lastTitle = tm; title.style.webkitMaskImage = title.style.maskImage = tm; }
+    // 서문 제목: 본문 줄과 같은 효과(아래에서 올라오며 0.5초 페이드인)로, 같은 자리에서 나타나고 되돌리면 거꾸로 사라집니다.
     // 서문 본문: 줄마다 원래 자리(윗끝)가 화면 아래 끝에 들어오면 0.3초 동안 아래에서 올라오며 나타나고,
     // 되돌려 그 자리 아래로 내려가면 같은 효과를 거꾸로 하며 사라집니다.
     const copyTop = copy.getBoundingClientRect().top;
+    {
+      const top = copyTop + title.offsetTop;
+      if (!titleLineOn && top <= vh * LINE_AT) { titleLineOn = true; title.classList.add("st-on"); }
+      else if (titleLineOn && top > vh * LINE_AT + 12) { titleLineOn = false; title.classList.remove("st-on"); }
+    }
     bodyLines.forEach((el, i) => {
       const top = copyTop + el.offsetTop;
       if (!lineOn[i] && top <= vh * LINE_AT) { lineOn[i] = true; el.classList.add("st-on"); }
@@ -1349,7 +1353,8 @@ if (statementWash) {
   lines.forEach((el) => { el.style.setProperty("--t", "1"); el.classList.add("is-clear"); });
   const bodyLines = lines.slice(1);
   const ART_REF = 0.97, ART_SPEED = 0.6;
-  const LINE_AT = 0.8;   // 본문 줄: 원래 자리가 화면 위에서 80% 지점(보내주신 사진의 첫 줄 자리)에 오면 나타납니다
+  const LINE_AT = 0.84;   // 서문 제목·본문 줄: 원래 자리가 화면 위에서 84% 지점(이전 80%에서 한 줄 아래)에 오면 나타납니다
+  let titleLineOn = false;
   const lineOn = bodyLines.map(() => false);
   if (reduceMotion.matches) {
     paint(1, 1);
@@ -1357,7 +1362,7 @@ if (statementWash) {
     title.classList.add("is-clear");
   } else {
     body.classList.add("by-line");
-    title.style.webkitMaskImage = title.style.maskImage = titleMask(0);
+    title.classList.add("st-fade");
     window.addEventListener("scroll", kick, { passive: true });
     window.addEventListener("covergone", kick);
     window.addEventListener("resize", () => { W = 0; drawnAt = -1; if (art) art.place(); kick(); });
