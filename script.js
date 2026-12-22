@@ -1235,7 +1235,8 @@ if (statementWash) {
     }
     return { draw, place, ready: () => layers.some((L) => L.ready) };
   })();
-  let aNow = 0;
+  let aNow = 0, artGo = false;
+  const ART_DUR = 0.5;   // 서문 그림·제목이 다 번지는 시간(초)
 
   // 서문은 스크롤 위치에 바로 묶지 않고, 정해진 자리에 이르면 시간에 맞춰 천천히 나타납니다.
   // - 물감 번짐(p)은 스크롤을 부드럽게 뒤따라갑니다.
@@ -1310,9 +1311,12 @@ if (statementWash) {
     if (phone && !reduceMotion.matches) titleOn = coverGone;   // 폰: 표지 글씨가 사라지는 순간 함께
     else if (P > 0.02) titleOn = true; else if (P <= 0) titleOn = false;
     // 서문 제목: 그림과 같은 번짐을 그림의 0.5배 속도로(그림이 다 번지는 데 드는 스크롤의 두 배 동안) 드러냅니다.
-    const tTarget = clamp01((sTitle !== null ? sTitle : (P - 0.02) / 0.88) * 0.5 * ART_SPEED);   // 제목도 0.6배 느리게
-    tNow += (tTarget - tNow) * (1 - Math.exp(-dt * 10));
-    if (Math.abs(tTarget - tNow) < 0.002) tNow = tTarget;
+    // 서문 그림·제목: 스크롤로 시작 자리에 닿으면 시작하고, 그다음은 스크롤과 상관없이 0.5초 동안 끝까지 번집니다.
+    // 시작 자리 위로 되돌아가면 같은 0.5초 동안 거꾸로 줄어듭니다.
+    const sGo = sRaw !== null ? sRaw : (P - 0.02) / 0.88;
+    if (!artGo && sGo > 0) artGo = true; else if (artGo && sGo < -0.02) artGo = false;
+    const tTarget = artGo ? 1 : 0;
+    tNow = artGo ? Math.min(1, tNow + dt / ART_DUR) : Math.max(0, tNow - dt / ART_DUR);
     // 본문은 제목이 다 나타났을 때 나타납니다(조금 되돌아가면 다시 숨김).
     pNow += (pTarget - pNow) * (1 - Math.exp(-dt * 3));
     if (Math.abs(pTarget - pNow) < 0.002) pNow = pTarget;
@@ -1321,9 +1325,8 @@ if (statementWash) {
     if (rect.bottom > -vh && rect.top < vh * 2) paint(pNow, easeInOut(bNow));
     // 그림 번짐: 진행도 0.02에서 떨어지기 시작해 0.9면 다 번집니다.
     // 그림 맨 윗줄(칠해지는 윗끝)이 화면 맨 위에 닿을 때 다 번지고, 번지는 거리는 이전의 0.85배입니다.
-    const aTarget = sRaw !== null ? clamp01(sRaw) : clamp01((P - 0.02) / 0.88);   // 그림은 PR 104와 같이
-    aNow += (aTarget - aNow) * (1 - Math.exp(-dt * 10));
-    if (Math.abs(aTarget - aNow) < 0.002) aNow = aTarget;
+    const aTarget = artGo ? 1 : 0;
+    aNow = artGo ? Math.min(1, aNow + dt / ART_DUR) : Math.max(0, aNow - dt / ART_DUR);
     if (art && rect.bottom > -vh && rect.top < vh * 2) art.draw(aNow);
     // 서문 제목: 그림과 같은 물방울 번짐으로, 그림과 같은 진행(aNow)에 맞춰 드러납니다.
     const tm = titleMask(tNow);
