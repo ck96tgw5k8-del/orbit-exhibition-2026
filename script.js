@@ -183,6 +183,7 @@ function preload(src) {
 let heroTextStarted = false;
 // 첫 화면(그림 번짐·제목 떠오르기) 진행 속도 배율
 const INTRO_SPEED = 1.8;
+const INFO_ART_EXTRA = 570;   // 표지 버튼과 서문 그림 사이에 더 띄우는 거리(px)
 const ART_LIFT = 52;   // 서문 그림을 원래 자리(옅어지는 아래 끝이 'Exhibition Statement'에 걸침)보다 위로 올리는 거리(px)
 
 function showHeroText() {
@@ -259,7 +260,7 @@ function showHeroText() {
   // 그동안 제목·부제 묶음은 정보 쪽으로 끌려 내려와 만나며, 그다음부터 모두 함께 움직입니다.
   let G = 0, yos = 0, yMeet = 0, itemAt = [], itemStart = [], itemTop = [], ruleTop = 0;
   const FADE_TOP = 40;   // 글씨 윗끝이 화면 위끝에서 이만큼에 닿으면 사라지기 시작
-  const ITEM_SPAN = 75, ITEM_GAP = 45, ITEM_RISE = 44;   // 한 줄이 떠오르는 스크롤 길이(이전 150의 절반)
+  const ITEM_SPAN = 150, ITEM_GAP = 45, ITEM_RISE = 44;   // 한 줄이 떠오르는 스크롤 길이(0.5배 속도로 150px)
   // 한 줄이 떠오르는 정도(0~1)에 따른 모습: 아래에서 올라오며 흐림이 걷히고 페이드인
   const itemLook = (v) => {
     const e = 1 - (1 - v) ** 3;
@@ -346,6 +347,8 @@ function showHeroText() {
         const artH = Math.round(Math.min(vh * 0.5, w * 1.05, 540));
         const extra = Math.max(0, Math.ceil(btnLate + 28 - (labMid - artH - ART_LIFT)));
         if (extra > 0) about.style.marginTop = `${(parseFloat(about.style.marginTop) || 0) + extra}px`;
+        // 전시 정보(버튼)와 서문 그림 사이를 이전(약 190px)의 네 배로 띄웁니다.
+        about.style.marginTop = `${(parseFloat(about.style.marginTop) || 0) + INFO_ART_EXTRA}px`;
       }
     }
     [copyBlock, moreBlock, info, heroArt, rule, ...moreItems].forEach((el) => { if (el) el.style.animation = ""; });
@@ -1250,7 +1253,7 @@ if (statementWash) {
     return { draw, place, ready: () => layers.some((L) => L.ready) };
   })();
   let aNow = 0, artGo = false;
-  const ART_DUR = 0.5 / 0.5;   // 서문 그림·제목이 다 번지는 시간(초): 0.5배 속도로 1초
+  const ART_DUR = 2;   // 서문 그림이 다 번지는 시간(초)
 
   // 서문은 스크롤 위치에 바로 묶지 않고, 정해진 자리에 이르면 시간에 맞춰 천천히 나타납니다.
   // - 물감 번짐(p)은 스크롤을 부드럽게 뒤따라갑니다.
@@ -1309,7 +1312,8 @@ if (statementWash) {
       const mid = (tt0 + body.getBoundingClientRect().bottom) / 2;
       const travel = vh / 6 + (mid - tt0);
       // 시작 자리는 이전과 같고, 다 번지는 때는 그림의 옅어지는 위끝(14%)이 화면 위로 넘어가 그림 윗선이 화면 위끝에 맞을 때입니다.
-      const atStart = -ar.height * 0.05 - 60 + 0.85 * 0.88 * travel;
+      // 시작 자리: 이전보다 절반 더 아래(그림 윗끝이 화면 위에서 약 190px → 285px일 때)
+      const atStart = 1.75 * (-ar.height * 0.05 - 60 + 0.85 * 0.88 * travel);
       const atEndOld = -ar.height * 0.14;
       if (atStart - atEndOld > 40) sTitle = (atStart - ar.top) / (atStart - atEndOld);
       // 그림은 본문이 반쯤 나올 때(가운데 줄의 원래 자리가 화면 아래 끝에 닿을 때)까지 천천히 다 번집니다.
