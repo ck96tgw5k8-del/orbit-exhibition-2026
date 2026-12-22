@@ -256,7 +256,7 @@ function showHeroText() {
   // 전시 정보(기간·장소·버튼)도 같은 방식입니다. 부제보다 G2 px 더 아래에 있다가 스크롤하면 올라오고,
   // 그동안 제목·부제 묶음은 정보 쪽으로 끌려 내려와 만나며, 그다음부터 모두 함께 움직입니다.
   let G = 0, yos = 0, yMeet = 0, itemAt = [], itemStart = [];
-  const ITEM_SPAN = 150, ITEM_GAP = 45, ITEM_RISE = 44;
+  const ITEM_SPAN = 75, ITEM_GAP = 45, ITEM_RISE = 44;   // 한 줄이 떠오르는 스크롤 길이(이전 150의 절반)
   // 한 줄이 떠오르는 정도(0~1)에 따른 모습: 아래에서 올라오며 흐림이 걷히고 페이드인
   const itemLook = (v) => {
     const e = 1 - (1 - v) ** 3;
@@ -357,7 +357,8 @@ function showHeroText() {
 
   // 표지 글씨가 사라지는 정도는 시간이 아니라 스크롤 위치로 정합니다(튕기지 않고 스크롤을 그대로 따라감).
   // 제목 아래 끝이 화면 위에서 FADE_FROM px 지점에 오면 흐려지기 시작해, FADE_SPAN px 더 올라가면 다 사라집니다.
-  const LIFT = 70, FADE_FROM = 160, FADE_SPAN = 340;
+  // 사라지기 시작하는 자리는 이전(160px)의 두 배 아래(320px), 사라지는 속도는 두 배(340px → 170px)
+  const LIFT = 70, FADE_FROM = 320, FADE_SPAN = 170;
   const ease = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v));
   const shownItem = moreItems.map(() => false);
   let lastStart = -10;
@@ -1374,7 +1375,8 @@ if (statementWash) {
   const stCopy = document.querySelector("#about .statement-copy");
   const stBody = document.querySelector("#about .statement");
   if (stCopy && stBody && window.matchMedia("(max-width: 780px)").matches && !reduceMotion.matches) {
-    const LIFT = 70, FADE_FROM = 160, FADE_SPAN = 340;
+    // 사라지기 시작하는 자리는 이전(160px)의 두 배 아래(320px), 사라지는 속도는 두 배(340px → 170px)
+  const LIFT = 70, FADE_FROM = 320, FADE_SPAN = 170;
     const ease = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v));
     let cur = 0, running = false, lastT = 0;
     const target = () => {
