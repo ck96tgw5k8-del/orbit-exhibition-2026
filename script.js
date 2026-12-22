@@ -1349,10 +1349,17 @@ if (statementWash) {
       if (!titleLineOn && top <= vh * LINE_AT) { titleLineOn = true; title.classList.add("st-on"); }
       else if (titleLineOn && top > vh * LINE_AT + 12) { titleLineOn = false; title.classList.remove("st-on"); }
     }
+    // 서문 본문: 줄마다 화면 위 84% 지점보다 LINE_RUN px 아래에서 떠오르기 시작해, 84% 지점에 오면 다 나타납니다.
+    // 효과 길이가 줄 간격(약 34px)보다 길어서, 앞 줄이 다 나타나기 전에 다음 줄이 이어서 겹쳐 시작됩니다.
     bodyLines.forEach((el, i) => {
       const top = copyTop + el.offsetTop;
-      if (!lineOn[i] && top <= vh * LINE_AT) { lineOn[i] = true; el.classList.add("st-on"); }
-      else if (lineOn[i] && top > vh * LINE_AT + 12) { lineOn[i] = false; el.classList.remove("st-on"); }
+      const v = Math.max(0, Math.min(1, (vh * LINE_AT + LINE_RUN - top) / LINE_RUN));
+      const e = 1 - (1 - v) ** 3;
+      if (lineP[i] === e) return;
+      lineP[i] = e;
+      lineOn[i] = e > 0;
+      el.style.opacity = e.toFixed(3);
+      el.style.translate = e >= 1 ? "none" : `0 ${((1 - e) * 36).toFixed(1)}px`;
     });
     const nOn = lineOn.filter(Boolean).length;
     bodyOn = nOn > 0;
@@ -1366,6 +1373,8 @@ if (statementWash) {
   const LINE_AT = 0.84;   // 서문 제목·본문 줄: 원래 자리가 화면 위에서 84% 지점(이전 80%에서 한 줄 아래)에 오면 나타납니다
   let titleLineOn = false;
   const lineOn = bodyLines.map(() => false);
+  const lineP = bodyLines.map(() => -1);
+  const LINE_RUN = 100;   // 본문 한 줄이 떠오르는 스크롤 길이(px, 0.5초짜리 효과의 두 배쯤 길게)
   if (reduceMotion.matches) {
     paint(1, 1);
     title.style.setProperty("--t", "1");
