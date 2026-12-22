@@ -1236,7 +1236,7 @@ if (statementWash) {
     return { draw, place, ready: () => layers.some((L) => L.ready) };
   })();
   let aNow = 0, artGo = false;
-  const ART_DUR = 0.5;   // 서문 그림·제목이 다 번지는 시간(초)
+  const ART_DUR = 0.5 / 0.7;   // 서문 그림·제목이 다 번지는 시간(초): 0.7배 속도로 약 0.71초
 
   // 서문은 스크롤 위치에 바로 묶지 않고, 정해진 자리에 이르면 시간에 맞춰 천천히 나타납니다.
   // - 물감 번짐(p)은 스크롤을 부드럽게 뒤따라갑니다.
