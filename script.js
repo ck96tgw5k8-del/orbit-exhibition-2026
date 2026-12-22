@@ -255,7 +255,8 @@ function showHeroText() {
   // 그동안 제목은 부제 쪽으로 끌려 내려와 그 자리에서 만나고, 그다음부터는 둘이 함께 이전과 같이 움직입니다.
   // 전시 정보(기간·장소·버튼)도 같은 방식입니다. 부제보다 G2 px 더 아래에 있다가 스크롤하면 올라오고,
   // 그동안 제목·부제 묶음은 정보 쪽으로 끌려 내려와 만나며, 그다음부터 모두 함께 움직입니다.
-  let G = 0, yos = 0, yMeet = 0, itemAt = [], itemStart = [];
+  let G = 0, yos = 0, yMeet = 0, itemAt = [], itemStart = [], itemTop = [], ruleTop = 0;
+  const FADE_TOP = 40;   // 글씨 윗끝이 화면 위끝에서 이만큼에 닿으면 사라지기 시작
   const ITEM_SPAN = 75, ITEM_GAP = 45, ITEM_RISE = 44;   // 한 줄이 떠오르는 스크롤 길이(이전 150의 절반)
   // 한 줄이 떠오르는 정도(0~1)에 따른 모습: 아래에서 올라오며 흐림이 걷히고 페이드인
   const itemLook = (v) => {
@@ -263,19 +264,17 @@ function showHeroText() {
     return { op: e, ty: (1 - e) * ITEM_RISE, bl: (1 - e) * 5 };
   };
   // 표지 그림: 제목과 같은 거리를 유지하며 따라 내려오다가, 제목 묶음이 전시 정보와 만나는 때(yMeet2)부터는 멈춰 스크롤과 함께 올라갑니다.
-  const artAt = (y) => copyAt(Math.min(y, yMeet2));
+  const artAt = () => 0;   // 표지 그림도 고정
   let G2 = 0, y2s = 0, yMeet2 = 2;
   const about = document.querySelector("#about");
   const info = hero.querySelector(".hero-info");
   const lerpAt = (y, y0, v0, y1, v1) => v0 + (v1 - v0) * ((y - y0) / Math.max(1, y1 - y0));
   const after = (y) => driftAt(y - G - G2) + G2;   // 정보와 만난 뒤
-  const copyAt = (y) => (y < yMeet ? (driftAt(yos) + G) * (y / yMeet)
-    : y < yMeet2 ? lerpAt(y, yMeet, driftAt(yos) + G, yMeet2, driftAt(y2s) + G + G2) : after(y) + G);
-  const moreAt = (y) => (y < yMeet ? driftAt(yos) * (y / yMeet)
-    : y < yMeet2 ? lerpAt(y, yMeet, driftAt(yos), yMeet2, driftAt(y2s) + G2) : after(y));
-  // 정보 줄의 움직임(부제 묶음 안에서 따로 G2만큼 더 아래에서 시작)
-  const infoAt = (y) => (y < yMeet ? driftAt(yos) * (y / yMeet) + G2
-    : y < yMeet2 ? lerpAt(y, yMeet, driftAt(yos) + G2, yMeet2, driftAt(y2s) + G2) : after(y));
+  // 표지 글씨 위치는 고정합니다(스크롤을 따라 내려오거나 끌려가지 않고 페이지와 함께 그대로 올라감).
+  // 전시 정보만 처음 배치대로 G2만큼 아래에 둡니다.
+  const copyAt = () => 0;
+  const moreAt = () => 0;
+  const infoAt = () => G2;
   const measure = () => {
     copyBlock.style.transform = moreBlock.style.transform = "";
     if (info) info.style.transform = "";
@@ -323,6 +322,9 @@ function showHeroText() {
       return Math.max(1, y - EARLY);
     });
     itemAt[0] = 1;   // 부제: 스크롤을 시작하자마자
+    // 줄마다 사라지기 시작하는 스크롤 위치: 그 줄 윗끝이 화면 위끝에서 FADE_TOP px에 닿을 때
+    itemTop = moreItems.map((el) => el.getBoundingClientRect().top + sy + (info && info.contains(el) ? G2 : 0));
+    ruleTop = rule ? rule.getBoundingClientRect().top + sy : 0;
     moreBlock.style.paddingTop = `${(parseFloat(getComputedStyle(moreBlock).paddingTop) || 0) + G}px`;
     // 늘어난 만큼 서문도 정확히 G만큼 아래로(모든 타이밍이 G만큼 뒤로 밀림)
     if (about) {
@@ -357,8 +359,10 @@ function showHeroText() {
 
   // 표지 글씨가 사라지는 정도는 시간이 아니라 스크롤 위치로 정합니다(튕기지 않고 스크롤을 그대로 따라감).
   // 제목 아래 끝이 화면 위에서 FADE_FROM px 지점에 오면 흐려지기 시작해, FADE_SPAN px 더 올라가면 다 사라집니다.
-  // 사라지기 시작하는 자리는 이전(160px)의 두 배 아래(320px), 사라지는 속도는 두 배(340px → 170px)
-  const LIFT = 70, FADE_FROM = 320, FADE_SPAN = 170;
+  // 표지 글씨는 제자리에 고정되어 페이지와 함께 올라가다가, 각 줄 윗끝이 화면 위끝에서 40px쯤에 닿으면
+  // 위로 살짝(30px) 올라가며 흐려지기 시작해, 170px 더 스크롤하면 다 사라집니다(제목, 부제, 정보 줄마다 따로).
+  const LIFT = 30, FADE_SPAN = 170;
+  const FADE_FROM = titleEl.offsetHeight + FADE_TOP;
   const ease = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v));
   const shownItem = moreItems.map(() => false);
   let lastStart = -10;
@@ -377,24 +381,29 @@ function showHeroText() {
       const pct = ((y / end) * 100).toFixed(3);
       const f = ease((FADE_FROM - (titleEnd - y + copyAt(y))) / FADE_SPAN);
       const op = (1 - f).toFixed(3);
-      const c = copyAt(y) - LIFT * f, m = moreAt(y) - LIFT * f, i = infoAt(y) - LIFT * f;
+      const c = copyAt(y) - LIFT * f;
       kc.push(`${pct}%{transform:translate3d(0,${c.toFixed(1)}px,0);opacity:${op}}`);
-      km.push(`${pct}%{transform:translate3d(0,${m.toFixed(1)}px,0);opacity:${op}}`);
-      ki.push(`${pct}%{transform:translate3d(0,${(i - m).toFixed(1)}px,0)}`);
+      km.push(`${pct}%{transform:translate3d(0,${moreAt(y).toFixed(1)}px,0)}`);
+      ki.push(`${pct}%{transform:translate3d(0,${(infoAt(y) - moreAt(y)).toFixed(1)}px,0)}`);
       ka.push(`${pct}%{transform:translate3d(0,${artAt(y).toFixed(1)}px,0)}`);
     }
     // 부제·정보 줄: 줄마다 자기 구간(itemStart ~ +ITEM_SPAN)에서 떠오릅니다.
     const kf = [];
     for (let k = 0; k <= 10; k += 1) {
       const L = itemLook(k / 10);
-      kf.push(`${k * 10}%{opacity:${L.op.toFixed(3)};transform:translate3d(0,${L.ty.toFixed(1)}px,0);filter:blur(${L.bl.toFixed(2)}px)}`);
+      // 떠오를 때의 투명도는 filter로 줍니다(opacity는 사라질 때 씀).
+      kf.push(`${k * 10}%{transform:translate3d(0,${L.ty.toFixed(1)}px,0);filter:blur(${L.bl.toFixed(2)}px) opacity(${L.op.toFixed(3)})}`);
     }
     moreItems.forEach((el, n) => el.setAttribute("data-hi", n));
-    const itemRules = moreItems.map((el, n) => `[data-hi="${n}"]{animation:hero-item-k linear both;animation-timeline:scroll(root block);animation-range:${itemStart[n]}px ${itemStart[n] + ITEM_SPAN}px;}`).join("")
-      + `.hero-rule{animation:hero-rule-k linear both;animation-timeline:scroll(root block);animation-range:${itemStart[0] + ITEM_SPAN * 0.3}px ${itemStart[0] + ITEM_SPAN}px;}`;
+    const outAt = (top) => Math.max(0, Math.round(top - FADE_TOP));
+    const tl = "scroll(root block)";
+    const itemRules = moreItems.map((el, n) => `[data-hi="${n}"]{animation:hero-item-k linear both,hero-out-k linear both;animation-timeline:${tl},${tl};animation-range:${itemStart[n]}px ${itemStart[n] + ITEM_SPAN}px,${outAt(itemTop[n])}px ${outAt(itemTop[n]) + FADE_SPAN}px;}`).join("")
+      + `.hero-rule{animation:hero-rule-k linear both,hero-out-k linear both;animation-timeline:${tl},${tl};animation-range:${itemStart[0] + ITEM_SPAN * 0.3}px ${itemStart[0] + ITEM_SPAN}px,${outAt(ruleTop)}px ${outAt(ruleTop) + FADE_SPAN}px;}`;
+    const ko = [];
+    for (let k = 0; k <= 10; k += 1) { const f = ease(k / 10); ko.push(`${k * 10}%{opacity:${(1 - f).toFixed(3)};translate:0 ${(-LIFT * f).toFixed(1)}px}`); }
     const run = (name) => `animation:${name} linear both;animation-timeline:scroll(root block);animation-range:0px ${end}px;`;
     setScrollAnimCss("hero-scroll-anim", `@keyframes hero-copy-k{${kc.join("")}}@keyframes hero-more-k{${km.join("")}}@keyframes hero-info-k{${ki.join("")}}@keyframes hero-art-k{${ka.join("")}}`
-      + `@keyframes hero-item-k{${kf.join("")}}@keyframes hero-rule-k{from{opacity:0;transform:scaleX(0)}to{opacity:1;transform:scaleX(1)}}`
+      + `@keyframes hero-item-k{${kf.join("")}}@keyframes hero-out-k{${ko.join("")}}@keyframes hero-rule-k{from{filter:opacity(0);transform:scaleX(0)}to{filter:opacity(1);transform:scaleX(1)}}`
       + `@media (max-width:780px){.hero-copy{${run("hero-copy-k")}}.hero-more{${run("hero-more-k")}}.hero-info{${run("hero-info-k")}}.hero-art{${run("hero-art-k")}}${itemRules}}`);
     copyBlock.style.transform = moreBlock.style.transform = copyBlock.style.opacity = moreBlock.style.opacity = "";
     if (info) info.style.transform = "";
@@ -410,13 +419,14 @@ function showHeroText() {
       moreItems.forEach((el, i) => {
         const v = Math.max(0, Math.min(1, (y - itemStart[i]) / ITEM_SPAN));
         const L = itemLook(v);
-        el.style.opacity = L.op.toFixed(3);
-        el.style.transform = L.ty > 0.05 ? `translate3d(0,${L.ty.toFixed(1)}px,0)` : "";
+        const fo = ease((FADE_TOP - (itemTop[i] - y)) / FADE_SPAN);   // 이 줄이 화면 위끝에 닿아 사라지는 정도
+        el.style.opacity = (L.op * (1 - fo)).toFixed(3);
+        el.style.transform = L.ty > 0.05 || fo > 0 ? `translate3d(0,${(L.ty - LIFT * fo).toFixed(1)}px,0)` : "";
         el.style.filter = L.bl > 0.02 ? `blur(${L.bl.toFixed(2)}px)` : "";
       });
       if (rule) {
         const v = Math.max(0, Math.min(1, (y - itemStart[0] - ITEM_SPAN * 0.3) / (ITEM_SPAN * 0.7)));
-        rule.style.opacity = v.toFixed(3);
+        rule.style.opacity = (v * (1 - ease((FADE_TOP - (ruleTop - y)) / FADE_SPAN))).toFixed(3);
         rule.style.transform = `scaleX(${v.toFixed(3)})`;
       }
       if (heroArt) heroArt.style.transform = `translate3d(0,${artAt(y).toFixed(1)}px,0)`;
@@ -431,8 +441,8 @@ function showHeroText() {
     }
     const f = ease((FADE_FROM - titleBottom) / FADE_SPAN);
     const tC = copyAt(y) - LIFT * f;
-    const tM = moreAt(y) - LIFT * f;
-    const tI = infoAt(y) - LIFT * f;
+    const tM = moreAt(y);   // 부제·정보는 줄마다 따로 사라집니다(위)
+    const tI = infoAt(y);
     const tO = 1 - f;
     if (scrollAnim) { running = false; lastT = 0; return; }   // 움직임은 CSS가 맡습니다
     // 목표 위치로 부드럽게 다가갑니다(물에 뜬 듯 살짝만 뒤따름).
@@ -445,7 +455,7 @@ function showHeroText() {
     if (Math.abs(tM - curM) < 0.2) curM = tM;
     if (Math.abs(tI - curI) < 0.2) curI = tI;
     if (Math.abs(tO - curO) < 0.003) curO = tO;
-    copyBlock.style.opacity = moreBlock.style.opacity = curO < 1 ? curO.toFixed(3) : "";
+    copyBlock.style.opacity = curO < 1 ? curO.toFixed(3) : "";
     copyBlock.style.transform = curC ? `translate3d(0,${curC.toFixed(2)}px,0)` : "";
     moreBlock.style.transform = curM ? `translate3d(0,${curM.toFixed(2)}px,0)` : "";
     if (info) {
@@ -1380,8 +1390,8 @@ if (statementWash) {
   const stCopy = document.querySelector("#about .statement-copy");
   const stBody = document.querySelector("#about .statement");
   if (stCopy && stBody && window.matchMedia("(max-width: 780px)").matches && !reduceMotion.matches) {
-    // 사라지기 시작하는 자리는 이전(160px)의 두 배 아래(320px), 사라지는 속도는 두 배(340px → 170px)
-  const LIFT = 70, FADE_FROM = 320, FADE_SPAN = 170;
+    // 서문 글이 빠지는 효과(이전 표지와 같은 값)
+    const LIFT = 70, FADE_FROM = 320, FADE_SPAN = 170;
     const ease = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v));
     let cur = 0, running = false, lastT = 0;
     const target = () => {
