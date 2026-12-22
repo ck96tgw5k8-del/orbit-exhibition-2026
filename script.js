@@ -1068,7 +1068,7 @@ if (statementWash) {
         px[i * 4] = Math.round(rr + (PAPER[0] - rr) * wk);
         px[i * 4 + 1] = Math.round(gg + (PAPER[1] - gg) * wk);
         px[i * 4 + 2] = Math.round(bb + (PAPER[2] - bb) * wk);
-        px[i * 4 + 3] = Math.round(Math.max(paint * 215 * (1 - WHITE_K * white), white * 120));
+        px[i * 4 + 3] = Math.round(Math.max(paint * 150 * (1 - WHITE_K * white), white * 120));
       }
     }
     soften(px);
