@@ -183,6 +183,8 @@ function preload(src) {
 let heroTextStarted = false;
 // 첫 화면(그림 번짐·제목 떠오르기) 진행 속도 배율
 const INTRO_SPEED = 1.8;
+const ART_LIFT = 52;   // 서문 그림을 원래 자리(옅어지는 아래 끝이 'Exhibition Statement'에 걸침)보다 위로 올리는 거리(px)
+
 function showHeroText() {
   if (heroTextStarted || !hero) return;
   heroTextStarted = true;
@@ -304,7 +306,8 @@ function showHeroText() {
     G2 = 0; yMeet2 = yMeet + 1;
     if (info) {
       const infoTop = info.getBoundingClientRect().top + sy;
-      G2 = Math.round(vh * 0.14);   // 이전(28%)의 절반: 두 배 위에서 올라옵니다
+      // 부제와 전시 정보 사이 간격을 이전(G2 = 화면 14%)의 절반으로: 초록 선 위아래 여백(약 82px)까지 합친 간격이 반이 되게
+      G2 = Math.max(0, Math.round(vh * 0.07 - 41));
       y2s = yos + 40;
       while (y2s < 20000 && infoTop - y2s + driftAt(y2s) > vh * 0.74 + drop) y2s += 2;
       yMeet2 = y2s + G + G2;
@@ -341,7 +344,7 @@ function showHeroText() {
         const labMid = label.getBoundingClientRect().top + sy2 + label.offsetHeight * 0.5;
         const w = Math.min(document.documentElement.clientWidth, 960);
         const artH = Math.round(Math.min(vh * 0.5, w * 1.05, 540));
-        const extra = Math.max(0, Math.ceil(btnLate + 28 - (labMid - artH)));
+        const extra = Math.max(0, Math.ceil(btnLate + 28 - (labMid - artH - ART_LIFT)));
         if (extra > 0) about.style.marginTop = `${(parseFloat(about.style.marginTop) || 0) + extra}px`;
       }
     }
@@ -1158,7 +1161,7 @@ if (statementWash) {
       artCanvas.style.height = `${h}px`;
       artCanvas.style.left = `${Math.round((copy.clientWidth - w) / 2)}px`;
       const label = copy.querySelector(".section-label") || title;
-      artCanvas.style.top = `${Math.round(label.offsetTop + label.offsetHeight * 0.5 - h)}px`;
+      artCanvas.style.top = `${Math.round(label.offsetTop + label.offsetHeight * 0.5 - h - ART_LIFT)}px`;   // 서문 제목과의 간격을 두 배로(그림을 ART_LIFT px 위로)
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const nw = Math.round(w * dpr), nh = Math.round(h * dpr);
       if (nw === cw && nh === ch) return;
